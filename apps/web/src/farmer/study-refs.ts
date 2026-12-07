@@ -55,7 +55,7 @@ export function studyReference(no: StudyNo): StudyReference {
       return {
         no,
         authors: L("김유석", "Y.-S. Kim"),
-        title: "근거 기반 선택적 제어를 적용한 스마트팜 RAG 운영 지원 시스템",
+        title: "AI 응답 신뢰성 향상을 위한 질의 적응형 RAG와 영상 및 센서 모니터링 기반 응답 처리 연구",
         titleLang: "ko",
         venue: L("제주대학교 석사학위논문, 2027년 2월 예정", "M.S. thesis, Jeju National University, expected Feb. 2027 (in Korean)"),
       };
