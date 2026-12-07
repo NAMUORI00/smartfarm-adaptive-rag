@@ -48,7 +48,8 @@ export function studyReference(no: StudyNo): StudyReference {
         no,
         authors,
         title: "Role-Separated Selective Response for Question Answering in Multi-View Video Surveillance",
-        venue: L("IEEE Access, Minor Revision", "IEEE Access, minor revision"),
+        venue: "IEEE Access, 2026",
+        doi: "10.1109/ACCESS.2026.3752095",
       };
     default:
       return {
@@ -56,7 +57,7 @@ export function studyReference(no: StudyNo): StudyReference {
         authors: L("김유석", "Y.-S. Kim"),
         title: "근거 기반 선택적 제어를 적용한 스마트팜 RAG 운영 지원 시스템",
         titleLang: "ko",
-        venue: L("제주대학교 석사학위논문, 작성 중", "M.S. thesis in preparation, Jeju National University (in Korean)"),
+        venue: L("제주대학교 석사학위논문, 2027년 2월 예정", "M.S. thesis, Jeju National University, expected Feb. 2027 (in Korean)"),
       };
   }
 }
