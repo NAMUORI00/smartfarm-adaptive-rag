@@ -87,7 +87,7 @@ React 19, TypeScript, Three.js로 만들었습니다. 온실 배치도와 AI 브
 | 질의 적응형 검색 채널 제어 | 김유석, 김용운, 변영철, 「스마트팜 RAG를 위한 질의 적응형 검색 채널 제어」, *한국정보기술학회논문지*, 24(6), pp. 99–108, 2026. [doi:10.14801/jkiit.2026.24.6.99](https://doi.org/10.14801/jkiit.2026.24.6.99) | KCI 등재지 게재, 제1저자 | 이 저장소 [`services/api`](services/api) |
 | 근거 조건부 응답과 기권 | 김유석, 김용운, 변영철, "Role-Separated Selective Response for Question Answering in Multi-View Video Surveillance", *IEEE Access*, 2026. [doi:10.1109/ACCESS.2026.3752095](https://doi.org/10.1109/ACCESS.2026.3752095) | SCIE 게재, 제1저자 | [multiview-selective-vqa](https://github.com/NAMUORI00/multiview-selective-vqa) |
 | 센서 변화 기반 선택적 답변 수정 | 김유석, 김용운, 윤찬엽, 변영철, 「센서 및 장치 상태 변화에 따른 LLM 답변의 부분 갱신 기법」, 한국정보기술학회 추계종합학술대회, 2026 | 학술대회 발표, 제1저자 | [smartfarm-state-revalidation](https://github.com/NAMUORI00/smartfarm-state-revalidation) |
-| 선택적 답변 수정과 시스템 통합 | 김유석, 「적응형 검색과 선택적 답변 처리를 적용한 스마트팜 AI 운영 지원 시스템의 설계 및 구현」, 제주대학교 석사학위논문 | 심사 발표 완료, 2027년 2월 학위 취득 예정 | [smartfarm-state-revalidation](https://github.com/NAMUORI00/smartfarm-state-revalidation), 이 저장소 |
+| 세 연구의 시스템 통합 | 김유석, 「AI 응답 신뢰성 향상을 위한 질의 적응형 RAG와 영상 및 센서 모니터링 기반 응답 처리 연구」, 제주대학교 석사학위논문 | 심사 발표 완료, 2027년 2월 학위 취득 예정 | [smartfarm-state-revalidation](https://github.com/NAMUORI00/smartfarm-state-revalidation), 이 저장소 |
 
 연구 배경과 관련 연구 비교, 참고문헌은 [docs/background.md](docs/background.md)에 있습니다.
 
