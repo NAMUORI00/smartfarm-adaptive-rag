@@ -4306,3 +4306,5 @@ details.fm-setting-row > .fm-location { padding: 0 0 12px; border-top: 0; }
 .farmer-workspace .fm-answer .fm-answer-how { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 6px 8px; border-radius: var(--radius); background: var(--research-soft); color: var(--research-ink); font-size: 13px; line-height: 1.45; }
 .fm-answer-read .fm-readings { margin-top: 6px; }
 .fm-quick { flex-wrap: wrap; overflow: visible; }
+.fm-tc-plot svg { position: absolute; inset: 0; }
+.fm-trend-grid { grid-auto-rows: minmax(170px, 1fr); }

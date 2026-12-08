@@ -269,11 +269,11 @@ export function AnswerCard({ turn, turns, busy, onReview, onRecheck, zoneLabel =
       {(() => {
         // The readings the answer stands on, read in place: the values to check first, the rest folded.
         const live = groups.find((g) => !isDocumentGroup(g));
-        const parsed = live ? parseTelemetryPassages(live.passages.map((p) => ({ source: p.source, excerpt: p.excerpt }))) : null;
+        const parsed = live ? parseTelemetryPassages(live.passages.map((p) => ({ source: p.source, excerpt: p.excerpt }))) ?? parseReadings(live.representative.excerpt) : null;
         return parsed && parsed.rows.length ? (
           <section className="fm-answer-read">
             <h4 className="fm-answer-sub">{L("AI가 읽은 관측값", "Readings the AI used")}</h4>
-            <ReadingsTable parsed={parsed} zoneLabel={zoneLabel} observedAt={parsed.observedAt} />
+            <ReadingsTable parsed={parsed} zoneLabel={zoneLabel} observedAt={"observedAt" in parsed ? (parsed.observedAt as string | null) : null} />
           </section>
         ) : null;
       })()}
