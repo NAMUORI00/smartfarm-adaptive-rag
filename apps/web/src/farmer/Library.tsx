@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { deleteKnowledge, getKnowledge, updateKnowledgeRetrievalState, uploadKnowledge } from "../api";
 import type { FarmId, KnowledgeDocument } from "../types";
-import { documentCitations, forgetKnowledgeDocuments, libraryStats, metricReferenceSources, retrievalPolicy, searchPassages } from "./assist-api";
-import type { LibraryStats, MetricReferenceSources, PassageCitations, PassageHit, RetrievalPolicy } from "./assist-api";
+import { documentCitations, forgetKnowledgeDocuments, libraryStats, metricReferenceSources, searchPassages } from "./assist-api";
+import type { LibraryStats, MetricReferenceSources, PassageCitations, PassageHit } from "./assist-api";
 import { AiMark } from "./AiBrief";
 import { askedPlace, BookReader, readingHistory } from "./BookReader";
 import type { AskedPlace, BookStart } from "./BookReader";
@@ -69,7 +69,6 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
   const [docs, setDocs] = useState<KnowledgeDocument[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [stats, setStats] = useState<LibraryStats | null>(null);
-  const [policy, setPolicy] = useState<RetrievalPolicy | null>(null);
   const [mode, setMode] = useState<"read" | "manage">("read");
   const [expanded, setExpanded] = useState<string[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
@@ -94,7 +93,6 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
   }
   function refreshCounts() {
     libraryStats(farmId).then(setStats).catch(() => undefined);
-    retrievalPolicy(farmId).then(setPolicy).catch(() => undefined);
   }
   useEffect(() => { void load(); refreshCounts(); }, [farmId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -152,8 +150,8 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
     setHistory(readingHistory(farmId));
   }
   function ask(next: Change) {
-    // Removing always asks; using or not using asks when it turns off the pinned search policy.
-    if (next.kind === "remove" || policy?.changes_fall_back) setChange(next);
+    // Removing always asks; using or not using applies at once.
+    if (next.kind === "remove") setChange(next);
     else void apply(next);
   }
   async function apply({ kind, entry }: Change) {
@@ -215,7 +213,6 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
               citations={citations}
               busy={busy === openEntry.id}
               change={change && change.entry.id === openEntry.id ? change : null}
-              fallsBack={!!policy?.changes_fall_back}
               onAsk={ask}
               onApply={(c) => void apply(c)}
               onCancel={() => setChange(null)}
@@ -374,11 +371,6 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
   };
   const manage = (
     <div className="fm-lib-manage">
-      {policy?.active && (
-        <p className="fm-lib-policy">
-          {L("답변은 지금 고정된 자료 목록에 맞춘 검색 방식(질문별 검색 방법 고르기)으로 자료를 찾습니다. 자료를 더하거나 빼거나 사용을 바꾸면 기본 검색으로 돌아갑니다.", "Answers now search with the policy tuned to this exact set of guides (choosing a search method per question). Adding, removing or changing any guide switches answers back to the default search.")}
-        </p>
-      )}
       <div className="fm-lib-tools">
         <div className="fm-segment fm-lib-states" role="group" aria-label={L("답변 사용 여부", "Use in answers")}>
           {stateTabs.map(([key, label, n]) => (
@@ -431,7 +423,6 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
       {adding && (
         <LibraryUpload
           farmId={farmId}
-          warnFallback={!!policy?.changes_fall_back}
           onCancel={() => setAdding(false)}
           onDone={async (title) => {
             setAdding(false);
@@ -490,14 +481,13 @@ function GuideRow({ entry, stats, onOpen }: { entry: LibraryEntry; stats: EntryS
 }
 
 /** Beside the text: whether answers use the guide, where it was used, how its text was extracted. */
-function BookInfo({ farmId, entry, stats, citations, busy, change, fallsBack, onAsk, onApply, onCancel, metricKeys, metricLabel, onOpenReading, onOpenAnswer, placeOf }: {
+function BookInfo({ farmId, entry, stats, citations, busy, change, onAsk, onApply, onCancel, metricKeys, metricLabel, onOpenReading, onOpenAnswer, placeOf }: {
   farmId: FarmId;
   entry: LibraryEntry;
   stats: EntryStats;
   citations: PassageCitations | null;
   busy: boolean;
   change: Change | null;
-  fallsBack: boolean;
   onAsk: (change: Change) => void;
   onApply: (change: Change) => void;
   onCancel: () => void;
@@ -552,7 +542,6 @@ function BookInfo({ farmId, entry, stats, citations, busy, change, fallsBack, on
                 ? L(`'${entry.title}'${josa(entry.title, "을", "를")} 답변에 씁니다.`, `Answers will use '${entry.title}'.`)
                 : L(`'${entry.title}'${josa(entry.title, "을", "를")} 답변에서 뺍니다.`, `Answers will stop using '${entry.title}'.`)}
           </p>
-          {fallsBack && <p className="fm-lib-confirm-warn">{L("이 변경으로 자료 목록이 검색 방식을 맞춘 때와 달라져, 질문별 검색 방법 고르기가 꺼지고 모든 질문을 기본 검색으로 찾습니다.", "This changes the set of guides the search policy was tuned to: choosing a search method per question turns off, and every question uses the default search.")}</p>}
           <div>
             <button type="button" className={change.kind === "remove" ? "fm-danger" : "fm-primary"} onClick={() => onApply(change)}>{change.kind === "remove" ? L("지우기 확인", "Confirm remove") : L("계속", "Continue")}</button>
             <button type="button" onClick={onCancel}>{L("취소", "Cancel")}</button>
@@ -606,7 +595,7 @@ function BookInfo({ farmId, entry, stats, citations, busy, change, fallsBack, on
 }
 
 /** Adding the farm's own document: farm-only by default, so it never goes to an outside AI unless the farm allows it. */
-function LibraryUpload({ farmId, onCancel, onDone, warnFallback }: { farmId: FarmId; onCancel: () => void; onDone: (title: string) => void | Promise<void>; warnFallback: boolean }) {
+function LibraryUpload({ farmId, onCancel, onDone }: { farmId: FarmId; onCancel: () => void; onDone: (title: string) => void | Promise<void> }) {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [scope, setScope] = useState<"private" | "public">("private");
@@ -638,7 +627,6 @@ function LibraryUpload({ farmId, onCancel, onDone, warnFallback }: { farmId: Far
         <label>{L("발행 기관 (선택)", "Issuer (optional)")}<input value={issuer} maxLength={120} onChange={(e) => setIssuer(e.target.value)} /></label>
         <label>{L("발행 연도 (선택)", "Year (optional)")}<input inputMode="numeric" value={year} maxLength={4} onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} /></label>
       </div>
-      {warnFallback && <p className="fm-lib-confirm-warn">{L("올리면 자료 목록이 검색 방식을 맞춘 때와 달라져, 질문별 검색 방법 고르기가 꺼지고 모든 질문을 기본 검색으로 찾습니다.", "Uploading changes the set of guides the search policy was tuned to: choosing a search method per question turns off, and every question uses the default search.")}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="fm-library-add-actions">
         <button className="fm-primary" disabled={!file || !title.trim() || busy}>{busy ? L("올리는 중…", "Uploading…") : L("올리기", "Upload")}</button>
