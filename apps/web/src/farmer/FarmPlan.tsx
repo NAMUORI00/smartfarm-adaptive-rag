@@ -468,8 +468,12 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
                 return (
                   <g key={tier} className={`fm-pb-tier ${plant !== undefined ? "is-planted" : ""}`} aria-hidden="true">
                     <text x={x + 10} y={ty + 6} textAnchor="middle" className="fm-pb-tier-num">{tier}</text>
-                    <rect x={trackX} y={ty} width={trackW} height={7} className="fm-pb-track" />
-                    {plant !== undefined && <rect x={trackX} y={ty} width={trackW * Math.max(0.18, Math.min(1, plant))} height={7} className="fm-pb-crop" />}
+                    {plant === undefined
+                      ? <line x1={trackX} y1={ty + 3.5} x2={trackX + trackW} y2={ty + 3.5} className="fm-pb-shelf" />
+                      : <>
+                          <rect x={trackX} y={ty} width={trackW} height={7} className="fm-pb-track" />
+                          <rect x={trackX} y={ty} width={trackW * Math.max(0.18, Math.min(1, plant))} height={7} className="fm-pb-crop" />
+                        </>}
                   </g>
                 );
               })}

@@ -2313,7 +2313,8 @@ html[data-fm-theme="light"] body { background: #f1f2ee; }
 .fm-pb.is-empty .fm-pb-post { fill: var(--stage-line); }
 .fm-pb.is-selected .fm-pb-post { fill: var(--stage-ink); }
 .fm-pb-tier-num { fill: var(--stage-muted); font-size: 9.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.fm-pb-track { fill: var(--stage-floor, var(--stage-fill-2)); }
+.fm-pb-shelf { stroke: var(--stage-line); stroke-width: 1; stroke-dasharray: 2 3; }
+.fm-pb-track { fill: var(--stage-on); }
 .fm-pb-crop { fill: var(--stage-ok); }
 .fm-pb-tier:not(.is-planted) .fm-pb-tier-num { opacity: 0.6; }
 .fm-pb-num { fill: var(--stage-ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
