@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { feedHeadline, feedTone, openCameraEvents, outcomesFor, readingNote, checkBadge, eventText, feedTitle } from "./farmer/camera-feeds.ts";
-import { buildBrief } from "./farmer/ai-brief.ts";
+import { buildBrief, placeAndTitle } from "./farmer/ai-brief.ts";
 import { setLang } from "./farmer/i18n.ts";
 import type { CameraCheckRow, CameraSegment } from "./video-api.ts";
 
@@ -67,4 +67,13 @@ test("open camera records become brief items in place of the saved example findi
   assert.equal(camera[0].ask, "관수 배관 누수 점검 방법");
   assert.equal(camera[0].example, true, "a generated example is never handed over as this farm's record");
   assert.deepEqual(camera[0].anchor, { kind: "camera", zoneId: "zone-b", cameraId: "cam-b1", bedId: null });
+  // The place's last word is not said twice: "A구역 통로" + "통로 막힘 확인".
+  const aisle = buildBrief({ ...base, cameraEvents: [{ id: "e2", checkId: "aisle", cameraId: "cam-a1", cameraTitle: "A구역 통로", zoneId: "zone-a", bedId: null, title: "통로 막힘 확인", text: "통로에 수레가 있습니다.", ask: "통로 정리 방법", synthetic: true, createdAt: "2026-10-06T05:20:00Z" }] });
+  assert.equal(aisle.find((i) => i.go === "camera")?.what, "A구역 통로 막힘 확인");
+});
+
+test("a place and its finding join without a doubled word", () => {
+  assert.equal(placeAndTitle("A구역 통로", "통로 막힘 확인"), "A구역 통로 막힘 확인");
+  assert.equal(placeAndTitle("B구역 재배실", "바닥 물 고임 확인"), "B구역 재배실 바닥 물 고임 확인");
+  assert.equal(placeAndTitle("통로", "통로막힘"), "통로 통로막힘", "only a whole word is dropped");
 });

@@ -1,6 +1,6 @@
 import { assetUrl } from "./asset-url";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { FarmPlan, FarmPlanList } from "./FarmPlan";
+import { FarmPlan, FarmPlanList, PlanReadouts } from "./FarmPlan";
 import { RecentWork } from "./RecentWork";
 import { FarmIcon } from "./FarmIcon";
 import { RepairControl } from "./RepairControl";
@@ -786,8 +786,10 @@ export function FarmerWorkspace({
     : start.kind === "library" ? view === "library"
     : false);
   // An item already shown in the open panel ("AI 판단") is not said again in a bubble.
-  // Management pages (settings, library, report) are left alone; the camera page and open panels still hear it.
-  const nudgeItem = !onMain && !onStartCase && !narrow && (view === "map" || view === "camera") && !reader ? brief.find((i) => i.tone !== "info" && !dismissed.includes(i.id) && !(view === "map" && !!i.anchor && i.anchor.zoneId === selectedZone)) ?? null : null;
+  // Only an urgent item elsewhere interrupts work on a bed, zone or device: a check in another
+  // zone waits on the main page. The camera page keeps its frames and buttons clear, and
+  // management pages (settings, library, report) are left alone.
+  const nudgeItem = !onMain && !onStartCase && !narrow && view === "map" && !reader ? brief.find((i) => i.tone === "danger" && !dismissed.includes(i.id) && !(!!i.anchor && i.anchor.zoneId === selectedZone)) ?? null : null;
   const nudgeKey = nudgeItem?.id ?? "";
   useEffect(() => {
     if (!nudgeKey || dismissed.includes(nudgeKey)) return;
@@ -1273,8 +1275,11 @@ export function FarmerWorkspace({
             const Plan = narrow || (tablet && stage === "zone") ? FarmPlanList : FarmPlan;
             return (
               <>
+              {/* On a phone the zones' readings come first, then the brief, then the beds. */}
+              {narrow && <PlanReadouts layout={r.layout} snapshot={snapshot} connected={r.connected} selectedZone={selectedZone} onSelectZone={selectZone} phone />}
               {narrow && briefPanel}
               <Plan
+                readouts={Plan === FarmPlan || !narrow}
                 layout={r.layout}
                 snapshot={snapshot}
                 connected={r.connected}

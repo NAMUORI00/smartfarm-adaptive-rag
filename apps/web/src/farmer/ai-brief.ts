@@ -122,6 +122,16 @@ function iGa(word: string) {
 }
 const CROSS_CHECK = ["root_zone_temperature_c", "relative_humidity_pct", "air_temperature_c", "substrate_moisture_pct"];
 
+/**
+ * A place and what was found there, without saying the same word twice:
+ * "A구역 통로" and "통로 막힘 확인" read "A구역 통로 막힘 확인".
+ */
+export function placeAndTitle(placeName: string, title: string): string {
+  const last = placeName.trim().split(/\s+/).at(-1) ?? "";
+  const rest = title.trim();
+  return last && rest.startsWith(`${last} `) ? `${placeName.trim()} ${rest.slice(last.length + 1)}` : `${placeName.trim()} ${rest}`;
+}
+
 export function buildBrief(input: BriefInput): BriefItem[] {
   const items: BriefItem[] = [];
   const now = input.now ?? Date.now();
@@ -303,7 +313,7 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     items.push({
       id: `camera-event:${e.id}`, tone: "attention", priority: 56, go: "camera", sources: ["camera"], example: e.synthetic,
       anchor: { kind: "camera", zoneId: e.zoneId, cameraId: e.cameraId, bedId: e.bedId },
-      what: bed ? L(`${bed.label} ${e.title}`, `${place(bed.label)}: ${e.title}`) : L(`${e.cameraTitle} ${e.title}`, `${e.cameraTitle}: ${e.title}`),
+      what: bed ? L(`${bed.label} ${e.title}`, `${place(bed.label)}: ${e.title}`) : L(placeAndTitle(e.cameraTitle, e.title), `${e.cameraTitle}: ${e.title}`),
       why: L(`${e.cameraTitle} 카메라 AI 판독: ${e.text}`, `${e.cameraTitle} camera, AI reading: ${e.text}`),
       todo: L("화면 보기", "View camera"),
       ask: e.ask, askAt: { zoneId: e.zoneId, bedId: e.bedId }, since: e.createdAt,
