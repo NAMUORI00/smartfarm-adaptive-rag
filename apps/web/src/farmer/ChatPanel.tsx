@@ -117,15 +117,21 @@ export function ChatPanel(props: {
     <section id="farm-chat" ref={props.chatRef} className="fm-chat" role="dialog" aria-label={L("AI 농장 상담", "AI farm advisor")} hidden={!open} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); props.onClose(); } }}>
       <header className="fm-chat-header">
         <h2><AiMark />{L("AI 농장 상담", "AI farm advisor")}</h2>
-        <span className="fm-chat-target" title={L("질문 대상", "Asking about")}>{props.label}</span>
+        <span className="fm-chat-target"><small>{L("질문 대상", "About")}</small>{props.label}</span>
         <button className="fm-chat-close" aria-label={L("상담 닫기", "Close advisor")} onClick={props.onClose}><FarmIcon name="close" /></button>
       </header>
       <div className="fm-chat-body" ref={bodyRef}>
         <ol className="fm-thread" aria-live="polite">
           {empty && (
             <li className="fm-msg is-ai">
-              <div className="fm-bubble">
-                <p>{L(`${props.label}에 대해 물어보세요. 센서 값과 재배 자료를 함께 읽고 답합니다.`, `Ask about ${props.label}. I read your sensor values and the growing guides together.`)}</p>
+              <div className="fm-bubble fm-chat-intro">
+                <p>{L(`${props.label}에 대해 물어보세요.`, `Ask about ${props.label}.`)}</p>
+                {/* What the advisor does with each kind of question, so the first question is not a guess. */}
+                <dl className="fm-chat-can">
+                  <div><dt>{L("지금 상태", "Right now")}</dt><dd>{L("센서와 설비의 최신 값을 읽고 답합니다.", "Reads the latest sensor and device values.")}</dd></div>
+                  <div><dt>{L("재배 방법", "How to grow")}</dt><dd>{L("자료실의 재배 자료를 찾아 근거 번호와 함께 답합니다.", "Finds the growing guides and numbers its sources.")}</dd></div>
+                  <div><dt>{L("설비 조절", "Equipment")}</dt><dd>{L("바꿀 내용을 만들어 보여 주고, 확인한 뒤에만 실행합니다.", "Drafts a change and runs it only after you review it.")}</dd></div>
+                </dl>
                 <ModuleTag id="rag" />
                 <ModuleTag id="qact" />
               </div>
@@ -234,6 +240,7 @@ export function ChatPanel(props: {
         )}
         {!tray && (
           <div className="fm-quick" aria-label={L("추천 질문", "Suggested questions")}>
+            <span className="fm-quick-label" aria-hidden="true">{L("추천 질문", "Try")}</span>
             {props.suggestions.map((sg) => (
               <button type="button" key={sg.id} disabled={busy} title={props.lang === "ko" ? sg.question : undefined} onClick={() => send(sg.question)}>{sg.label}</button>
             ))}

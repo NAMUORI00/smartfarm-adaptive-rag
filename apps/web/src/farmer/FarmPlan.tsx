@@ -38,7 +38,7 @@ export type PlanProps = {
   readouts?: boolean;
 };
 
-type PlanDevice = {
+export type PlanDevice = {
   key: string; target: string | null; short: string; text: string; icon: IconName; tone: ChipTone; slot: "top" | "bottom" | "right" | "machinery"; on: boolean; progress: DeviceProgress | null;
   /** What a control screen prints beside the symbol: the opening, run or stop, or the sensor's reading. */
   state: string;
@@ -97,7 +97,7 @@ function planDevice(d: Actuator, sensorSuspect: boolean, progress: DeviceProgres
 }
 
 /** What each zone shows on the plan: tone, one mark, its devices. Shared by the SVG plan and the phone list. */
-function planZones({ layout, snapshot, connected, progress }: Pick<PlanProps, "layout" | "snapshot" | "connected" | "progress">) {
+export function planZones({ layout, snapshot, connected, progress }: Pick<PlanProps, "layout" | "snapshot" | "connected" | "progress">) {
   const alerts = (snapshot?.alerts ?? []).filter((a) => a.status !== "resolved");
   return layout.zones.map((zone) => {
     const beds = layout.beds.filter((b) => b.zone_id === zone.id);
@@ -152,7 +152,7 @@ const READOUT_KEYS = ["air_temperature_c", "relative_humidity_pct", "root_zone_t
 const READOUT_PHONE = 3;
 
 /** Why a reading is marked: the sensor itself is in doubt, or the value is outside its range. */
-function readoutFlag(m: Metric): { tone: "attention" | "danger"; text: string; suspect?: boolean } | null {
+export function readoutFlag(m: Metric): { tone: "attention" | "danger"; text: string; suspect?: boolean } | null {
   if (m.quality && m.quality !== "good") return { tone: "attention", text: L("센서 확인", "Check sensor"), suspect: true };
   if (m.status === "critical") return { tone: "danger", text: L("기준 밖", "Out of range") };
   if (m.status === "warning") return { tone: "attention", text: L("기준 밖", "Out of range") };

@@ -159,7 +159,7 @@ function CiteRow({ groups, onOpen, canOpen }: { groups: EvidenceSourceGroup[]; o
         const places = groupPlaces(g);
         return (
           <button type="button" key={g.id} disabled={canOpen ? !canOpen(g) : false} onClick={() => onOpen(i)} title={[groupTitle(g.title), places].filter(Boolean).join(", ")}>
-            <span>{i + 1}</span><span className="fm-cite-text"><i className="fm-cite-title">{groupTitle(g.title)}</i>{places && <small className="fm-cite-place">{places}</small>}</span>
+            <span>{i + 1}</span><span className="fm-cite-text"><small className="fm-cite-kind">{isDocumentGroup(g) ? L("자료", "Guide") : L("관측", "Readings")}</small><i className="fm-cite-title">{groupTitle(g.title)}</i>{places && <small className="fm-cite-place">{places}</small>}</span>
           </button>
         );
       })}
@@ -266,7 +266,11 @@ export function AnswerCard({ turn, turns, busy, onReview, onRecheck, zoneLabel =
       ) : (
         <div className="fm-answer-body"><AdvisorMarkdown content={farmWords(withReadableTimes(shown), zoneLabel)} cite={cite} /></div>
       )}
+      <h4 className="fm-answer-sub">{L(`근거 ${groups.length}건`, `Sources (${groups.length})`)}</h4>
       <CiteRow groups={groups} onOpen={(index) => openGroup(index)} />
+      {route.methods.length > 0 && (
+        <p className="fm-answer-how"><AiMark />{L(`근거를 찾은 방법: ${route.methods.join(", ")}`, `Found with ${route.methods.map(methodName).join(", ")}`)}</p>
+      )}
       {turn.controlDrafts.map((d) => (
         <button key={d.id} className="fm-wide" disabled={busy || blocked} onClick={() => onReview(d)}>
           {L("변경 내용 확인", "Review change")}
