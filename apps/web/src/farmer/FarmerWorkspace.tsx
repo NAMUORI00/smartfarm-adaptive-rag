@@ -1,6 +1,8 @@
 import { assetUrl } from "./asset-url";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { FarmPlan, FarmPlanList, PlanReadouts } from "./FarmPlan";
+import { FarmPlan, FarmPlanList, PlanReadouts, planZones } from "./FarmPlan";
+import { DeskTabs, DeviceTable, EventLog, TrendBoard, logRows } from "./ConsoleTabs";
+import type { DeskTab } from "./ConsoleTabs";
 import { RecentWork } from "./RecentWork";
 import { FarmIcon } from "./FarmIcon";
 import { RepairControl } from "./RepairControl";
@@ -426,6 +428,8 @@ export function FarmerWorkspace({
   useEffect(() => { void loadDemoCameras().then(setDemoCameras); }, []);
   // The brief column: what to look at first, today's work in walking order, or the shift handover.
   const [briefTab, setBriefTab] = useState<"brief" | "work" | "handover">("brief");
+  // The desk's views over the drawing: the plan now, the trends, every device, the log.
+  const [deskTab, setDeskTab] = useState<DeskTab>("now");
   const [handoverHours, setHandoverHours] = useState<12 | 24>(12);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const dayStore = (name: string) => `farmer.${name}.${r.farmId}.${today}`;
@@ -1198,7 +1202,7 @@ export function FarmerWorkspace({
   );
   return (
     <main
-      className={`farmer-workspace is-${stage} ${view !== "map" ? "is-camera" : ""} ${onMain && !narrow ? "has-brief" : ""} ${reader ? "has-reader" : ""} ${contrast ? "high-contrast" : ""} ${showModules ? "show-modules" : ""}`}
+      className={`farmer-workspace is-${stage} ${view !== "map" ? "is-camera" : ""} ${onMain && !narrow ? "has-brief" : ""} ${reader ? "has-reader" : ""} ${contrast ? "high-contrast" : ""} ${showModules ? "show-modules" : ""} ${chatOpen && onMain && !narrow ? "has-dock" : ""}`}
       data-theme={resolved}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -1285,8 +1289,26 @@ export function FarmerWorkspace({
           {r.layout && (stage === "overview" || stage === "zone") && (() => {
             // The SVG plan needs width; with the panel open on a tablet the list reads better.
             const Plan = narrow || (tablet && stage === "zone") ? FarmPlanList : FarmPlan;
+            // The desk's tabs show on the wide main page; a phone and a zone page keep the plan alone.
+            const desk = !narrow && stage === "overview";
+            const tab: DeskTab = desk ? deskTab : "now";
+            const deviceFlags = desk ? planZones({ layout: r.layout!, snapshot, connected: r.connected, progress }).reduce((n, z) => n + z.devices.filter((d) => d.tone === "attention").length, 0) : 0;
+            const openAlerts = (snapshot?.alerts ?? []).filter((a) => a.status === "new").length;
+            if (desk && tab !== "now") {
+              return (
+                <div className="fm-desk" data-tab={tab}>
+                  <DeskTabs tab={tab} onTab={setDeskTab} attention={{ devices: deviceFlags, log: openAlerts }} />
+                  <div id="desk-body" className="fm-desk-body" role="tabpanel" aria-labelledby={`desk-tab-${tab}`}>
+                    {tab === "trend" && <TrendBoard layout={r.layout!} snapshot={snapshot} thresholds={thresholds} zoneLabel={zoneLabel} />}
+                    {tab === "devices" && <DeviceTable layout={r.layout!} snapshot={snapshot} connected={r.connected} progress={progress} zoneLabel={zoneLabel} onSelectDevice={(zoneId, key) => { setDeskTab("now"); chooseDevice(zoneId, key); }} />}
+                    {tab === "log" && <EventLog rows={logRows({ alerts: snapshot?.alerts ?? [], approvals: r.approvals, turns: r.turns, patrol: patrol.events }, zoneLabel, turnPlace, (q) => suggestions.find((s) => s.question === q)?.label ?? q)} />}
+                  </div>
+                </div>
+              );
+            }
             return (
               <>
+              {desk && <DeskTabs tab={tab} onTab={setDeskTab} attention={{ devices: deviceFlags, log: openAlerts }} />}
               {/* On a phone the zones' readings come first, then the brief, then the beds. */}
               {narrow && <PlanReadouts layout={r.layout} snapshot={snapshot} connected={r.connected} selectedZone={selectedZone} onSelectZone={selectZone} phone />}
               {narrow && briefPanel}
