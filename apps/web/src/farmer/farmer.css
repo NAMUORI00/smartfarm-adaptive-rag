@@ -2006,7 +2006,7 @@ html[data-fm-theme="light"] body { background: #f1f2ee; }
 .fm-plan-list-zone.is-attention { border-color: var(--stage-warn); box-shadow: none; }
 .fm-plan-list-zone.is-danger { border-color: var(--stage-danger); box-shadow: none; }
 .farmer-workspace .fm-plan-list-beds button { min-height: 52px; border: 1px solid var(--stage-line); background: var(--stage-fill); font-family: inherit; font-size: 16px; }
-.farmer-workspace .fm-plan-list-beds button.is-empty { background: var(--stage-fill-2); border-style: dashed; color: var(--stage-muted); }
+.farmer-workspace .fm-plan-list-beds button.is-empty { background: var(--stage-fill); color: var(--stage-muted); }
 .farmer-workspace .fm-plan-list-mark { border-radius: 2px; }
 .farmer-workspace .fm-plan-list-device { min-height: 48px; border: 1px solid var(--stage-line); background: var(--stage-fill); }
 .farmer-workspace .fm-plan-list-device.is-on { background: var(--stage-fill); }
@@ -2528,9 +2528,10 @@ html[data-fm-theme="light"] body { background: #f1f2ee; }
 /* Phone bed buttons: the number, then four tiers as in the drawing. */
 .farmer-workspace .fm-plan-list-beds button { flex-direction: column; gap: 4px; }
 .fm-plan-list-num { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.fm-plan-list-tiers { display: inline-flex; gap: 5px; }
-.fm-plan-list-tiers i { width: 7px; height: 7px; border: 1.5px solid var(--stage-line); border-radius: 50%; }
-.fm-plan-list-tiers i.is-leaf { border: 0; border-radius: 60% 0 60% 0; background: var(--stage-ok); width: 9px; height: 9px; }
+/* A small rack: four shelf lines, tier 4 on top; a planted tier is a green bar. */
+.fm-plan-list-tiers { display: grid; gap: 3px; width: 48px; }
+.fm-plan-list-tiers i { display: block; width: 100%; height: 0; border-top: 1px dashed var(--stage-line); }
+.fm-plan-list-tiers i.is-planted { height: 4px; border: 0; background: var(--stage-ok); }
 
 /* ------------------------------------------------------------ first-visit tour
    The whole screen dims except the one thing being explained; a small card
@@ -2607,6 +2608,8 @@ html[data-fm-theme="light"] body { background: #f1f2ee; }
   border-radius: var(--radius-card);
 }
 .fm-brief.is-phone { margin: 12px 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); }
+/* Inside the brief panel the panel is the box: no second frame around the list. */
+.fm-brief-panel .fm-brief.is-phone { margin: 0; padding: 4px 12px 8px; border: 0; background: none; }
 .fm-brief.is-compact { margin-bottom: 12px; border-radius: var(--radius-card); }
 .fm-brief-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
 .farmer-workspace .fm-brief-head h2 { margin: 0; font-size: 17px; }

@@ -647,9 +647,10 @@ export function FarmPlanList(props: PlanProps & { cameras?: PlanCamera[]; onSele
                   <span className="fm-plan-list-tiers" aria-hidden="true">
                     {(() => {
                       const tiers = bedTiers(cycles, bed.id, props.plantScales);
-                      return [1, 2, 3, 4].map((t) => {
+                      // The same rack as on the large plan: tier 4 on top, a planted tier as a bar as long as its plants have grown.
+                      return [4, 3, 2, 1].map((t) => {
                         const plant = tiers.get(t);
-                        return <i key={t} className={plant !== undefined ? "is-leaf" : ""} style={plant !== undefined ? { transform: `scale(${(0.45 + 0.55 * plant).toFixed(2)})` } : undefined} />;
+                        return <i key={t} className={plant !== undefined ? "is-planted" : ""} style={plant !== undefined ? { width: `${Math.round(100 * Math.max(0.18, Math.min(1, plant)))}%` } : undefined} />;
                       });
                     })()}
                   </span>
