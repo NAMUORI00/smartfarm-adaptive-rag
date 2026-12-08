@@ -4309,3 +4309,23 @@ details.fm-setting-row > .fm-location { padding: 0 0 12px; border-top: 0; }
 .fm-tc-plot svg { position: absolute; inset: 0; }
 .fm-trend-grid { grid-auto-rows: minmax(170px, 1fr); }
 @media (max-width: 899px) { .fm-quick { flex-wrap: nowrap; overflow-x: auto; } }
+
+/* Brief rows (12-08 follow-up): no coloured rule down the side. How urgent an
+   item is sits in its number cell, as a word under the number, the way an
+   alarm list prints priority; rows are parted by hairlines only. */
+.fm-brief-item,
+.fm-brief-item.is-active,
+.fm-brief-item.is-danger,
+.fm-brief-item.is-attention,
+.fm-brief-item.is-info { grid-template-columns: 32px 1fr; border-left: 0; padding: 12px 4px 12px 0; }
+.fm-brief-item.is-active { background: var(--paper-2); }
+.fm-brief-mark { display: grid; justify-items: center; align-content: start; gap: 4px; padding-top: 3px; }
+.fm-brief-mark .fm-brief-rank { margin: 0; }
+.fm-brief-mark small { font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--muted); }
+.fm-brief-item.is-danger .fm-brief-mark small { color: var(--danger); }
+.fm-brief-item.is-attention .fm-brief-mark small { color: var(--warn); }
+.fm-brief-item.is-info .fm-brief-mark small { color: var(--research-ink); }
+.fm-work-list li,
+.fm-work-list li.is-danger,
+.fm-work-list li.is-attention,
+.fm-work-list li.is-info { border-left: 0; }

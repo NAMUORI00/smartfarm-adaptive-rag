@@ -138,7 +138,11 @@ function BriefCard({ rank, item, state, active, open, onToggle, onHover, onGo, o
       onFocus={() => onHover(item.id)}
       onBlur={() => onHover(null)}
     >
-      <span className="fm-brief-rank" aria-hidden="true">{rank}</span>
+      {/* The order and how urgent it is, in one cell: no coloured rule down the side. */}
+      <span className="fm-brief-mark">
+        <span className="fm-brief-rank" aria-hidden="true">{rank}</span>
+        <small>{item.tone === "danger" ? L("긴급", "Urgent") : item.tone === "attention" ? L("주의", "Check") : L("참고", "Note")}</small>
+      </span>
       <div className="fm-brief-body">
         <p className="fm-brief-what">
           <button type="button" className="fm-brief-toggle" aria-expanded={open} onClick={onToggle}>
