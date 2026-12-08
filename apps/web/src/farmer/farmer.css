@@ -4308,3 +4308,4 @@ details.fm-setting-row > .fm-location { padding: 0 0 12px; border-top: 0; }
 .fm-quick { flex-wrap: wrap; overflow: visible; }
 .fm-tc-plot svg { position: absolute; inset: 0; }
 .fm-trend-grid { grid-auto-rows: minmax(170px, 1fr); }
+@media (max-width: 899px) { .fm-quick { flex-wrap: nowrap; overflow-x: auto; } }
