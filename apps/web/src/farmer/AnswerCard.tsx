@@ -266,6 +266,17 @@ export function AnswerCard({ turn, turns, busy, onReview, onRecheck, zoneLabel =
       ) : (
         <div className="fm-answer-body"><AdvisorMarkdown content={farmWords(withReadableTimes(shown), zoneLabel)} cite={cite} /></div>
       )}
+      {(() => {
+        // The readings the answer stands on, read in place: the values to check first, the rest folded.
+        const live = groups.find((g) => !isDocumentGroup(g));
+        const parsed = live ? parseTelemetryPassages(live.passages.map((p) => ({ source: p.source, excerpt: p.excerpt }))) : null;
+        return parsed && parsed.rows.length ? (
+          <section className="fm-answer-read">
+            <h4 className="fm-answer-sub">{L("AI가 읽은 관측값", "Readings the AI used")}</h4>
+            <ReadingsTable parsed={parsed} zoneLabel={zoneLabel} observedAt={parsed.observedAt} />
+          </section>
+        ) : null;
+      })()}
       <h4 className="fm-answer-sub">{L(`근거 ${groups.length}건`, `Sources (${groups.length})`)}</h4>
       <CiteRow groups={groups} onOpen={(index) => openGroup(index)} />
       {route.methods.length > 0 && (

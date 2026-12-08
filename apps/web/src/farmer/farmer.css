@@ -4296,3 +4296,13 @@ details.fm-setting-row > .fm-location { padding: 0 0 12px; border-top: 0; }
 .fm-cite-kind { display: block; color: var(--muted); font-size: 11px; font-style: normal; font-weight: 600; }
 .fm-answer-how { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 6px 8px; border-radius: var(--radius); background: var(--research-soft); color: var(--research-ink); font-size: 13px; }
 .fm-bubble .fm-answer-foot { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.fm-tc-edge { stroke: var(--band-line); stroke-width: 1; stroke-dasharray: 3 3; }
+.fm-trends { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100%; }
+.fm-trend-grid { grid-auto-rows: minmax(190px, 1fr); }
+.fm-tc { display: grid; grid-template-rows: auto minmax(96px, 1fr) auto auto; }
+.fm-tc-plot { height: auto; min-height: 96px; }
+.fm-tc-held { position: static; margin: 4px 0 0; }
+.farmer-workspace .fm-answer .fm-answer-sub { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.farmer-workspace .fm-answer .fm-answer-how { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 6px 8px; border-radius: var(--radius); background: var(--research-soft); color: var(--research-ink); font-size: 13px; line-height: 1.45; }
+.fm-answer-read .fm-readings { margin-top: 6px; }
+.fm-quick { flex-wrap: wrap; overflow: visible; }

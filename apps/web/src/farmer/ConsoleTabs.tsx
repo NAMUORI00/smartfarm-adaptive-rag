@@ -8,6 +8,7 @@ import { planZones, readoutFlag } from "./FarmPlan";
 import type { DeviceProgress } from "./device-progress";
 import { L, place, term } from "./i18n";
 import { metricPrecision, sparklineSamples } from "./sensor-links";
+import { readingValue } from "./SensorReadings";
 import { shortStamp, stamp } from "./time-format";
 import { shortAlertTitle } from "./todo-engine";
 import { authorOf } from "./AnswerCard";
@@ -56,11 +57,20 @@ const TREND_KEYS: [string, string, string][] = [
 
 const clock = (iso: string) => stamp(iso).slice(11, 16);
 
-function niceDomain(values: number[], digits: number): [number, number] {
-  let lo = Math.min(...values), hi = Math.max(...values);
-  if (lo === hi) { const pad = Math.max(Math.abs(lo) * 0.05, 10 ** -digits * 5); lo -= pad; hi += pad; }
-  const pad = (hi - lo) * 0.12;
-  return [lo - pad, hi + pad];
+/**
+ * The value range a chart shows: the readings and the target range, never
+ * narrower than a few printed steps (a flat line does not fill the box with
+ * noise), and not below zero for a reading that cannot be negative.
+ */
+function niceDomain(values: number[], digits: number, extra: number[]): [number, number] {
+  let lo = Math.min(...values, ...extra), hi = Math.max(...values, ...extra);
+  const mid = (lo + hi) / 2;
+  const least = Math.max(10 ** -digits * 6, Math.abs(mid) * 0.02);
+  if (hi - lo < least) { lo = mid - least / 2; hi = mid + least / 2; }
+  const pad = (hi - lo) * 0.1;
+  lo -= pad; hi += pad;
+  if (Math.min(...values) >= 0 && lo < 0) lo = 0;
+  return [lo, hi];
 }
 
 export function TrendBoard({ layout, snapshot, thresholds, zoneLabel }: { layout: FarmLayout; snapshot: DashboardSnapshot | null; thresholds: CultivationStrategyThreshold[]; zoneLabel: (id: string) => string }) {
@@ -113,12 +123,13 @@ export function TrendBoard({ layout, snapshot, thresholds, zoneLabel }: { layout
           const digits = metricPrecision(c.key);
           const drawn = c.series.filter((s) => !s.suspect && s.samples.length > 1);
           const values = drawn.flatMap((s) => s.samples.map((p) => p.value));
-          const [lo, hi] = values.length ? niceDomain(values, digits) : [0, 1];
+          const bounds = [c.threshold?.lower, c.threshold?.upper].filter((v): v is number => typeof v === "number");
+          const [lo, hi] = values.length ? niceDomain(values, digits, bounds) : [0, 1];
           const yOf = (v: number) => 100 - ((v - lo) / (hi - lo)) * 100;
           const band = c.threshold && (c.threshold.lower !== null || c.threshold.upper !== null)
             ? { top: yOf(Math.min(hi, c.threshold.upper ?? hi)), bottom: yOf(Math.max(lo, c.threshold.lower ?? lo)) }
             : null;
-          const ticks = [hi - (hi - lo) * 0.12, (lo + hi) / 2, lo + (hi - lo) * 0.12];
+          const ticks = [hi - (hi - lo) * 0.1, (lo + hi) / 2, lo + (hi - lo) * 0.1];
           const at = hover === null ? null : drawn.map((s) => ({ s, p: nearest(s.samples, hover) }));
           return (
             <figure key={c.key} className="fm-tc">
@@ -128,7 +139,7 @@ export function TrendBoard({ layout, snapshot, thresholds, zoneLabel }: { layout
                   {c.series.map((s) => (
                     <span key={s.zone.id} className={s.flag ? `is-${s.flag.tone}` : undefined}>
                       <i className={`fm-swatch is-s${s.slot}`} aria-hidden="true" />
-                      {s.metric ? (s.suspect ? L("센서 확인", "Check sensor") : s.metric.value) : "-"}
+                      {s.metric ? (s.suspect ? L("센서 확인", "Check sensor") : readingValue(s.metric).text) : "-"}
                     </span>
                   ))}
                 </span>
@@ -139,8 +150,10 @@ export function TrendBoard({ layout, snapshot, thresholds, zoneLabel }: { layout
                 </div>
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={L(`${c.title} 추이`, `${c.title} trend`)}>
                   {band && <rect className="fm-tc-band" x="0" width="100" y={Math.max(0, band.top)} height={Math.max(0, Math.min(100, band.bottom) - Math.max(0, band.top))} />}
+                  {band && c.threshold?.upper != null && <line className="fm-tc-edge" x1="0" x2="100" y1={band.top} y2={band.top} vectorEffect="non-scaling-stroke" />}
+                  {band && c.threshold?.lower != null && <line className="fm-tc-edge" x1="0" x2="100" y1={band.bottom} y2={band.bottom} vectorEffect="non-scaling-stroke" />}
                   {ticks.map((v, i) => <line key={i} className="fm-tc-grid" x1="0" x2="100" y1={yOf(v)} y2={yOf(v)} vectorEffect="non-scaling-stroke" />)}
-                  {drawn.map((s) => (
+                  {[...drawn].reverse().map((s) => (
                     <polyline key={s.zone.id} className={`fm-tc-line is-s${s.slot}`} vectorEffect="non-scaling-stroke" points={s.samples.map((p) => `${xOf(p.time).toFixed(2)},${yOf(p.value).toFixed(2)}`).join(" ")} />
                   ))}
                   {hover !== null && <line className="fm-tc-cross" x1={((hover - t0) / span) * 100} x2={((hover - t0) / span) * 100} y1="0" y2="100" vectorEffect="non-scaling-stroke" />}
@@ -152,11 +165,11 @@ export function TrendBoard({ layout, snapshot, thresholds, zoneLabel }: { layout
                     {at.map(({ s, p }) => p && <span key={s.zone.id}><i className={`fm-swatch is-s${s.slot}`} />{place(zoneLabel(s.zone.id))} <b>{p.value.toFixed(digits)}</b></span>)}
                   </div>
                 )}
-                {c.series.filter((s) => s.suspect).map((s) => (
-                  <p key={s.zone.id} className="fm-tc-held"><FarmIcon name="warning" />{L(`${place(zoneLabel(s.zone.id))}: 수신 ${s.metric?.value} 고정, 센서 확인 전까지 그리지 않음`, `${place(zoneLabel(s.zone.id))}: stuck at ${s.metric?.value}, not drawn until the sensor is checked`)}</p>
-                ))}
               </div>
               <div className="fm-tc-x" aria-hidden="true"><span>{clock(new Date(t0).toISOString())}</span><span>{clock(new Date(t0 + span / 2).toISOString())}</span><span>{clock(new Date(t1).toISOString())}</span></div>
+              {c.series.filter((s) => s.suspect && s.metric).map((s) => (
+                <p key={s.zone.id} className="fm-tc-held"><FarmIcon name="warning" />{L(`${place(zoneLabel(s.zone.id))} 수신 ${readingValue(s.metric!).text} 고정. 센서 확인 전까지 그리지 않음`, `${place(zoneLabel(s.zone.id))} stuck at ${readingValue(s.metric!).text}; not drawn until the sensor is checked`)}</p>
+              ))}
             </figure>
           );
         })}
