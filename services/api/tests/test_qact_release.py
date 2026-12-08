@@ -130,6 +130,16 @@ def test_qact_schema_rejects_non_dense_fallback(tmp_path) -> None:
     assert profile.route("원인은?")["retrieval_path"] == ["dense"]
 
 
+def test_qact_schema_rejects_research_policy_releases(tmp_path) -> None:
+    artifact = _release()
+    artifact["research_policy"] = {"algorithm": "dense_first_adaptive_route"}
+    path, checksum = _write_release(tmp_path, artifact)
+
+    profile = load_qact_release_profile(path, checksum)
+    assert profile.state == "invalid"
+    assert profile.route("원인은?")["retrieval_path"] == ["dense"]
+
+
 def test_retrieval_uses_release_weights_and_suppresses_unverified_graph_relations() -> None:
     store = KnowledgeStore(":memory:", embedding_runtime=EmbeddingRuntime(provider="hash"))
     store.ingest_document(

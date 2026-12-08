@@ -356,7 +356,6 @@ class QactReleaseProfile:
     fallback_weights: dict[str, float] | None = None
     fallback_reason: str = "QACT release unavailable; dense-only safety fallback applied."
     failure_reason: str | None = None
-    research_policy: dict[str, Any] | None = None
 
     def route(self, question: str) -> dict[str, Any]:
         if self.state != "valid":
@@ -475,10 +474,8 @@ def load_qact_release_profile(
         fallback_reason = str(fallback.get("route_reason") or "Dense-only safety fallback.").strip()
 
         raw_segments = artifact["query_segments"]
-        research_policy = artifact.get("research_policy")
-        if research_policy is not None:
-            from .research_retrieval import validate_research_policy
-            validate_research_policy(research_policy)
+        if "research_policy" in artifact:
+            raise ValueError("QACT research policy releases are not supported")
         if not isinstance(raw_segments, list) or not raw_segments:
             raise ValueError("QACT release must declare query segments")
         segments: list[QactQuerySegment] = []
@@ -523,7 +520,6 @@ def load_qact_release_profile(
             fallback_path=fallback_path,
             fallback_weights=fallback_weights,
             fallback_reason=fallback_reason,
-            research_policy=research_policy,
         )
         current = now or datetime.now(timezone.utc)
         if current.tzinfo is None:
@@ -4947,23 +4943,6 @@ class KnowledgeStore:
             ]
         allowed = {str(row["id"]): row for row in allowed_rows}
         query_vector = self.embedding.embed_query(query)
-        research_trace: dict[str, Any] | None = None
-        research_profile = load_qact_release_profile()
-        if research_profile.state == "valid" and research_profile.research_policy:
-            from .research_retrieval import snapshot_hashes
-            actual = snapshot_hashes(self)
-            if actual != research_profile.snapshot_hashes:
-                retrieval_path, channel_weights = ["dense"], {"dense": 1.0}
-                research_trace = {"state": "snapshot_mismatch", "actual_snapshot_hashes": actual,
-                    "reason": "Research calibration snapshot differs from the active index; Dense-only fallback."}
-            else:
-                candidate = research_profile.route(query)
-                retrieval_path = candidate["retrieval_path"]
-                channel_weights = candidate["channel_weights"]
-                graph_reliability_threshold = candidate["graph_reliability_threshold"]
-                research_trace = {"state": "valid", "release_checksum": research_profile.checksum,
-                    "quality_acceptance": research_profile.research_policy.get("quality_acceptance"),
-                    "diagnostics_only": research_profile.research_policy.get("quality_acceptance") is False}
         qdrant_scores = self._qdrant_dense_scores(query_vector, allowed, normalized_filters, limit)
         if not qdrant_scores:
             dense_scores = self._local_dense_scores(query, query_vector, allowed)
@@ -4991,26 +4970,6 @@ class KnowledgeStore:
             )
             if graph_scores:
                 scores_by_channel["graph"] = graph_scores
-        if research_trace and research_trace["state"] == "valid":
-            from .research_retrieval_algorithm import dense_first_adaptive_route
-            policy = research_profile.research_policy or {}
-            decision = dense_first_adaptive_route(
-                weights=channel_weights,
-                graph_rank=list(scores_by_channel.get("graph", {})),
-                graph_threshold=policy["graph_weight_threshold"],
-                sparse_fallback_min=policy["sparse_fallback_min"],
-            )
-            research_trace["decision"] = decision
-            research_trace["reason"] = decision["fallback_reason"] or "source_backed_adaptive_fusion"
-            if not decision["graph_active"]:
-                scores_by_channel.pop("graph", None)
-                graph_gate.update(enabled=False, reason=decision["fallback_reason"])
-            if decision["selected_mode"] == "dense_only":
-                scores_by_channel.pop("sparse", None)
-            elif decision["selected_mode"] == "dense_sparse":
-                # The research runner calls its unweighted two-channel RRF
-                # branch here, not the structural weighted-fusion branch.
-                channel_weights = {"dense": 0.5, "sparse": 0.5}
         ranked_candidates, channels, weights = self._fuse(
             scores_by_channel,
             max(limit * 4, 20),
@@ -5086,7 +5045,6 @@ class KnowledgeStore:
                 "fusion": {"algorithm": "weighted_rrf", "weights": weights, "rrf_k": 60},
                 "graph_backend": graph_backend,
                 "graph_gate": graph_gate,
-                "research_policy": research_trace,
                 "profile_filters": {key: sorted(values) for key, values in normalized_filters.items()},
                 "embedding": self.embedding.status(),
             },

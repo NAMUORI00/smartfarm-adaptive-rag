@@ -115,8 +115,6 @@ export type AdvisorAgentRun = {
 }
 
 export type AdvisorRetrieval = {
-  researchDiagnosticsOnly?: boolean
-  researchQualityAccepted?: boolean | null
   runId: string | null
   backend: string | null
   candidateCount: number | null

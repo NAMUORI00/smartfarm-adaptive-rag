@@ -216,10 +216,6 @@ export type PassageCitations = {
 export const documentCitations = (farmId: FarmId, ids: string[]) =>
   send<PassageCitations>(farmId, `/v1/knowledge/citations?${idsQuery(ids)}`, {});
 
-/** Whether answers use the pinned research retrieval policy, which any change to the documents turns off. */
-export type RetrievalPolicy = { state: string; profile_id: string | null; research_policy: boolean; snapshot_matches: boolean | null; active: boolean; changes_fall_back: boolean };
-export const retrievalPolicy = (farmId: FarmId) => send<RetrievalPolicy>(farmId, "/v1/knowledge/retrieval-policy", {});
-
 /** Per document: extracted text, growing-practice words found, and how often this person's answers cited it. */
 export type LibraryDocumentStats = { chars: number; chunks: number; cultivation_terms: number; cited: number; last_cited_at: string | null };
 export type LibraryStats = { documents: Record<string, LibraryDocumentStats>; turns_scanned: number };

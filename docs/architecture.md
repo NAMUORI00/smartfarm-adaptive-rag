@@ -21,7 +21,7 @@ flowchart LR
     subgraph PRODUCT["제품 API (FastAPI)"]
         ADV["상담과 에이전트 처리<br/>비공개 main.py"]
         KS["검색 코어<br/>knowledge.py"]
-        QACT["검색 채널 선택 QACT<br/>research_retrieval 모듈"]
+        QACT["검색 채널 선택 QACT<br/>knowledge.py 릴리스 프로파일"]
         SR["선택적 답변 수정<br/>answer_review_core.py"]
         MCPC["MCP 클라이언트<br/>mcp_client.py"]
     end
@@ -95,11 +95,7 @@ flowchart LR
 flowchart TD
     Q["질문"] --> L{"릴리스 파일 검증<br/>SHA-256, 스키마, 만료일"}
     L -->|"없음, 만료, 변조"| FB["Dense만 사용<br/>안전 모드"]
-    L -->|"유효"| H{"연구 보정 릴리스인가?"}
-    H -->|"예"| HS{"코퍼스, 임베딩, 그래프<br/>스냅샷 해시 일치?"}
-    HS -->|"불일치"| FB
-    HS -->|"일치"| SEG
-    H -->|"아니오"| SEG["질문 유형 판별<br/>위에서부터 첫 일치, 마지막은 기본"]
+    L -->|"유효"| SEG["질문 유형 판별<br/>위에서부터 첫 일치, 마지막은 기본"]
 
     SEG -->|"원인, 관계 질문"| P3["Dense + Sparse + Graph<br/>0.55 / 0.25 / 0.20"]
     SEG -->|"수치, 설비 질문"| P2["Dense + Sparse<br/>0.62 / 0.38"]
@@ -107,12 +103,10 @@ flowchart TD
 
     P3 --> G{"Graph 신뢰도 검사<br/>원문 위치가 확인된 후보만<br/>신뢰도 0.62 이상?"}
     G -->|"미달"| DROP["Graph 제외"]
-    G -->|"통과"| RP
-    DROP --> RP
-    P2 --> RP
-    P1 --> RP
-
-    RP["연구 보정 릴리스면<br/>dense_first_adaptive_route로 최종 모드 결정"] --> F["가중 RRF 융합<br/>점수 = Σ 가중치 / (60 + 순위)"]
+    G -->|"통과"| F["가중 RRF 융합<br/>점수 = Σ 가중치 / (60 + 순위)"]
+    DROP --> F
+    P2 --> F
+    P1 --> F
     FB --> F
     F --> A{"답변 가능성 검사<br/>단어, 수치, 코드, 도메인 용어 일치"}
     A -->|"근거 부족"| X["빈 근거 반환<br/>답변 보류"]
@@ -130,8 +124,6 @@ flowchart TD
 | 융합 | 채널별 순위에 가중치를 곱한 Reciprocal Rank Fusion(`rrf_k = 60`)입니다. | `_fuse()` |
 | 답변 가능성 검사 | 질문의 수치, 코드, 도메인 용어, 주요 단어가 근거에 실제로 있는지 규칙으로 확인하고, 통과하지 못하면 근거를 비웁니다. | `_answerability()` |
 | 출처 다양성 | 같은 출처에서는 청크를 최대 2개만 돌려줍니다. | `_diverse_ranked()` |
-
-연구 코드에서 옮긴 `dense_first_adaptive_route()`는 정규화된 Graph 가중치가 0.35를 넘고 검증된 Graph 근거가 있을 때만 3채널 융합을 고릅니다. 그렇지 않으면 Graph를 끄고, 보정하지 않은 균등 가중치(0.34/0.33/0.33, 허용 오차 0.02)일 때는 Dense 단독, Sparse 가중치가 0.40 이상일 때는 Dense+Sparse, 나머지는 Dense 단독으로 갑니다. 파일 바이트(CRLF 포함)의 SHA-256을 [`research-algorithm.json`](../data/qact-profile/research-algorithm.json)에 고정했고, [`.gitattributes`](../.gitattributes)로 줄바꿈 변환을 막았습니다.
 
 > [!NOTE]
 > [`demo-release.json`](../data/qact-profile/demo-release.json)은 회귀 테스트용 데모 릴리스입니다. 질문 유형 키워드와 가중치는 현장에서 검증한 값이 아니며, 논문의 성능 수치를 재현하지 않습니다.

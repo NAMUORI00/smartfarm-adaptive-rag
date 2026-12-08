@@ -170,7 +170,6 @@ const emptyAdvisorExecution = {
 }
 
 const emptyAdvisorRetrieval = {
-  researchDiagnosticsOnly: false,
   runId: null,
   backend: null,
   candidateCount: null,
@@ -2923,7 +2922,6 @@ function Advisor({
           </>}
           {reviewMessage && <p className="source-selection-notice" role="status">{reviewMessage}</p>}
           <div className="message-list" aria-live="polite" aria-busy={isSending || reviewBusy}>
-            {routeState.researchDiagnosticsOnly && <p role="status" className="source-selection-notice">검색 품질을 검토 중인 자문입니다. 제시된 원문 근거를 함께 확인하세요.</p>}
             {olderTurnCount > 0 && <button type="button" className="older-turns-toggle" aria-expanded={showOlderTurns} onClick={() => setShowOlderTurns((current) => !current)}>{showOlderTurns ? '이전 조언 접기' : `이전 조언 ${olderTurnCount}개 보기`} <Icon name="chevron" size={14} /></button>}
             {turns.length ? (
               displayedTurns.map((turn) => (
