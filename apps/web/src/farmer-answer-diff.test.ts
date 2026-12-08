@@ -79,8 +79,6 @@ test("retrieval summary speaks in farmer words and accepts both channel formats"
   });
   assert.equal(retrievalSummary(withSources), "자료 2개, 의미 검색 + 낱말 검색 + 관계 근거");
   assert.equal(retrievalSummary(turn("r7", null)), "참고 자료 없음. 관측만 사용");
-  const diagnostics = turn("r8", null, { evidence: [{ id: "e1" }] as AdvisorTurn["evidence"], retrieval: { runId: null, backend: null, candidateCount: null, returnedCount: null, queryScope: null, channels: [], researchDiagnosticsOnly: true } });
-  assert.match(retrievalSummary(diagnostics), /검색 품질 검토 중/);
   assert.equal(unitLabel("evidence"), "관측 근거");
 });
 

@@ -275,7 +275,6 @@ export function AnswerCard({ turn, turns, busy, onReview, onRecheck, zoneLabel =
       <footer className="fm-answer-foot">
         <span className="fm-answer-ai" title={author.note}><AiMark title={author.note} />{author.text}</span>
         {time}
-        {turn.retrieval.researchDiagnosticsOnly && <span title={L("원문을 함께 확인하세요.", "Check the original sources too.")}>{L("검색 품질 검토 중", "Search under review")}</span>}
         <span className="fm-answer-foot-tools">
           {turn.responseId && review && !blocked && (
             <button type="button" disabled={busy} onClick={() => onRecheck(turn.responseId!)} title={L("최신 센서 값으로 이 답을 다시 확인합니다", "Recheck this answer against the latest sensor values")}>

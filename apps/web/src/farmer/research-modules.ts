@@ -43,8 +43,8 @@ const TEXT: Record<ModuleId, ModuleText> = {
     does: ["질문을 보고 의미 검색·낱말 검색·관계 근거 중 어느 것을 쓸지 정하고, 믿을 수 없으면 기본 방법으로 돌아갑니다.", "Chooses semantic search, keyword search or relation evidence for each question, and falls back to the default method when the choice cannot be trusted."],
     where: ["AI 상담 → 답의 자세히 → 답변이 만들어진 과정", "AI advisor → Details → How this answer was made"],
     code: [
-      ["services/api/app/research_retrieval_algorithm.py, dense_first_adaptive_route()", "services/api/app/research_retrieval_algorithm.py, dense_first_adaptive_route()"],
-      ["services/api/app/research_retrieval.py, 정책 파일 검증", "services/api/app/research_retrieval.py, policy file verification"],
+      ["services/api/app/knowledge.py, QactReleaseProfile.route()", "services/api/app/knowledge.py, QactReleaseProfile.route()"],
+      ["services/api/app/knowledge.py, load_qact_release_profile() 프로파일 검증", "services/api/app/knowledge.py, load_qact_release_profile() profile verification"],
     ],
   },
   sr: {

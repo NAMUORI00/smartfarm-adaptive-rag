@@ -253,7 +253,7 @@ type ApiAdvisorResponse = {
   evidence?: ApiEvidence[]
   ignored_source_ids?: string[]
   routing?: { mode?: string; route_reason?: string; channel_weights?: Record<string, number>; retrieval_path?: string[]; graph_gate?: { reason?: string }; qact_profile_id?: string | null; qact_profile_state?: string }
-  retrieval?: { run_id?: string; backend?: string; candidate_count?: number; returned_count?: number; query_scope?: string; channels?: string[] | Record<string, number>; research_policy?: { diagnostics_only?: boolean; quality_acceptance?: boolean | null } }
+  retrieval?: { run_id?: string; backend?: string; candidate_count?: number; returned_count?: number; query_scope?: string; channels?: string[] | Record<string, number> }
   search_path?: string[]
   graph_gate_reason?: string
   execution?: { provider?: 'local-deterministic' | 'llmgateway'; requested_model?: string | null; requested_service_tier?: LlmServiceTier | null; model?: string | null; service_tier?: LlmServiceTier | null; privacy_route?: 'local_only' | 'public_only_remote' | 'simulation_and_public_remote'; fallback_reason?: string | null }
@@ -1447,7 +1447,6 @@ function mapAdvisorResponse(result: ApiAdvisorResponse, assistantMessageId: stri
     agentRun: mapApiAgentRun(result.agent_run),
     contextPatch: result.context_patch ? mapKnowledgeSourceCommandPreviewResponse(result.context_patch) : null,
     retrieval: {
-      ...(result.retrieval?.research_policy ? { researchDiagnosticsOnly: result.retrieval.research_policy.diagnostics_only === true, researchQualityAccepted: result.retrieval.research_policy.quality_acceptance ?? null } : {}),
       runId: result.retrieval?.run_id ?? null,
       backend: result.retrieval?.backend ?? null,
       candidateCount: result.retrieval?.candidate_count ?? null,

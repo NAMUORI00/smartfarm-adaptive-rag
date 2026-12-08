@@ -22,8 +22,7 @@ export function retrievalSummary(turn: Pick<AdvisorTurn, "evidence" | "retrieval
   }
   const found = L(`자료 ${count}개`, `${count} ${count === 1 ? "source" : "sources"}`);
   const how = methods.length ? `, ${methods.join(" + ")}` : "";
-  const review = turn.retrieval?.researchDiagnosticsOnly ? L(", 검색 품질 검토 중", ", search quality under review") : "";
-  return `${found}${how}${review}`;
+  return `${found}${how}`;
 }
 
 export type AnswerRevisionUnit = {
