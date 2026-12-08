@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ControlDraft } from "../types";
 import { advisoryLines, farmWords } from "./ai-brief";
 import type { ReaderTarget } from "./DocReader";
@@ -66,6 +67,9 @@ export function AiBrief({ items, advice, active, watched, onHover, onGo, onAsk, 
   const top = items.slice(0, shown);
   const rest = compact ? [] : items.slice(shown);
   const headingId = compact ? "fm-brief-panel-title" : "fm-brief-title";
+  // One item open at a time: its reasons, the AI's check and its buttons. The first opens by itself; "" means all closed.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openNow = openId === "" ? null : top.some((i) => i.id === openId) ? openId : top[0]?.id ?? null;
   return (
     <section className={`fm-brief ${phone ? "is-phone" : ""} ${compact ? "is-compact" : ""}`} aria-labelledby={headless ? undefined : headingId} aria-label={headless ? title ?? L("먼저 볼 곳", "Look here first") : undefined}>
       {!headless && (
@@ -80,7 +84,7 @@ export function AiBrief({ items, advice, active, watched, onHover, onGo, onAsk, 
       ) : (
         <ol className="fm-brief-list">
           {top.map((item, i) => (
-            <BriefCard key={item.id} rank={i + 1} item={item} state={item.alertId ? advice[item.alertId] : undefined} active={active === item.id} onHover={onHover} onGo={onGo} onAsk={onAsk} onDraft={onDraft} zoneLabel={zoneLabel} onAck={onAck} onHide={onHide} onRefresh={onRefresh} acking={!!item.alertId && acking.includes(item.alertId)} onOpenSources={onOpenSources} />
+            <BriefCard key={item.id} rank={i + 1} item={item} state={item.alertId ? advice[item.alertId] : undefined} active={active === item.id} open={openNow === item.id} onToggle={() => setOpenId(openNow === item.id ? "" : item.id)} onHover={onHover} onGo={onGo} onAsk={onAsk} onDraft={onDraft} zoneLabel={zoneLabel} onAck={onAck} onHide={onHide} onRefresh={onRefresh} acking={!!item.alertId && acking.includes(item.alertId)} onOpenSources={onOpenSources} />
           ))}
         </ol>
       )}
@@ -103,8 +107,8 @@ export function AiBrief({ items, advice, active, watched, onHover, onGo, onAsk, 
   );
 }
 
-function BriefCard({ rank, item, state, active, onHover, onGo, onAsk, onDraft, zoneLabel, onAck, onHide, onRefresh, acking, onOpenSources }: {
-  rank: number; item: BriefItem; state?: AdviceState; active: boolean; zoneLabel: (id: string) => string;
+function BriefCard({ rank, item, state, active, open, onToggle, onHover, onGo, onAsk, onDraft, zoneLabel, onAck, onHide, onRefresh, acking, onOpenSources }: {
+  rank: number; item: BriefItem; state?: AdviceState; active: boolean; open: boolean; onToggle: () => void; zoneLabel: (id: string) => string;
   onAck?: BriefProps["onAck"]; onHide?: BriefProps["onHide"]; onRefresh?: BriefProps["onRefresh"]; acking: boolean;
   onHover: BriefProps["onHover"]; onGo: BriefProps["onGo"]; onAsk: BriefProps["onAsk"]; onDraft: BriefProps["onDraft"];
   onOpenSources?: BriefProps["onOpenSources"];
@@ -128,7 +132,7 @@ function BriefCard({ rank, item, state, active, onHover, onGo, onAsk, onDraft, z
   ];
   return (
     <li
-      className={`fm-brief-item is-${item.tone} ${active ? "is-active" : ""}`}
+      className={`fm-brief-item is-${item.tone} ${active ? "is-active" : ""} ${open ? "is-open" : ""}`}
       onMouseEnter={() => onHover(item.id)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(item.id)}
@@ -137,11 +141,15 @@ function BriefCard({ rank, item, state, active, onHover, onGo, onAsk, onDraft, z
       <span className="fm-brief-rank" aria-hidden="true">{rank}</span>
       <div className="fm-brief-body">
         <p className="fm-brief-what">
-          <strong>{item.what}</strong>
-          {item.example && <em className="fm-badge is-info">{L("예시", "Example")}</em>}
-          {item.acknowledgedAt && <em className="fm-badge is-off">{L(`확인함 ${shortStamp(item.acknowledgedAt)}`, `Seen ${shortStamp(item.acknowledgedAt)}`)}</em>}
+          <button type="button" className="fm-brief-toggle" aria-expanded={open} onClick={onToggle}>
+            <strong>{item.what}</strong>
+            {item.example && <em className="fm-badge is-info">{L("예시", "Example")}</em>}
+            {item.acknowledgedAt && <em className="fm-badge is-off">{L(`확인함 ${shortStamp(item.acknowledgedAt)}`, `Seen ${shortStamp(item.acknowledgedAt)}`)}</em>}
+            <FarmIcon name="chevron" />
+          </button>
         </p>
         <p className="fm-brief-why" title={item.why}>{item.why}</p>
+        {open && <>
         {state?.status === "loading" && <p className="fm-brief-ai is-loading"><AiMark />{L("AI가 경보를 분석하는 중…", "The AI is analysing this alert…")}</p>}
         {lines?.check && (
           <p className="fm-brief-ai" title={[lines.check, lines.adjust].filter(Boolean).join(" ")}>
@@ -175,6 +183,7 @@ function BriefCard({ rank, item, state, active, onHover, onGo, onAsk, onDraft, z
           )}
         </div>
         {item.ref && <RefNote kind={item.ref} compact />}
+        </>}
       </div>
     </li>
   );

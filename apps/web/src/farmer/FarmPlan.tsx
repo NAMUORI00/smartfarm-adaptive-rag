@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { KeyboardEvent, ReactElement } from "react";
+import { useRef, useState } from "react";
+import type { FocusEvent, KeyboardEvent, MouseEvent, ReactElement } from "react";
 import type { CropCycle, FarmLayout, FarmSelection } from "../farm-spatial";
 import { daysUntil } from "./suggestions";
 import type { Actuator, DashboardSnapshot, Metric } from "../types";
@@ -152,8 +152,8 @@ const READOUT_KEYS = ["air_temperature_c", "relative_humidity_pct", "root_zone_t
 const READOUT_PHONE = 3;
 
 /** Why a reading is marked: the sensor itself is in doubt, or the value is outside its range. */
-function readoutFlag(m: Metric): { tone: "attention" | "danger"; text: string } | null {
-  if (m.quality && m.quality !== "good") return { tone: "attention", text: L("센서 확인", "Check sensor") };
+function readoutFlag(m: Metric): { tone: "attention" | "danger"; text: string; suspect?: boolean } | null {
+  if (m.quality && m.quality !== "good") return { tone: "attention", text: L("센서 확인", "Check sensor"), suspect: true };
   if (m.status === "critical") return { tone: "danger", text: L("기준 밖", "Out of range") };
   if (m.status === "warning") return { tone: "attention", text: L("기준 밖", "Out of range") };
   return null;
@@ -216,9 +216,9 @@ export function PlanReadouts({ layout, snapshot, connected, selectedZone, onSele
                 if (!m) return <td key={key} className="is-none">{L("없음", "none")}</td>;
                 const flag = readoutFlag(m);
                 return (
-                  <td key={key} className={flag ? `is-${flag.tone}` : undefined} title={flag ? `${term(m.label)} ${readingText(m)}: ${flag.text}` : undefined}>
-                    {readingValue(m).text}
-                    {flag && <em>{flag.text}</em>}
+                  <td key={key} className={flag ? `is-${flag.tone} ${flag.suspect ? "is-suspect" : ""}` : undefined} title={flag ? `${term(m.label)} ${readingText(m)}: ${flag.text}` : undefined}>
+                    {/* A sensor in doubt: the check comes first and the number is only what was received. */}
+                    {flag?.suspect ? <><em>{flag.text}</em><span className="fm-readouts-raw">{L(`수신 ${readingValue(m).text}`, `got ${readingValue(m).text}`)}</span></> : <>{readingValue(m).text}{flag && <em>{flag.text}</em>}</>}
                   </td>
                 );
               })}
@@ -263,7 +263,7 @@ export function zoneOutline(cells: Set<string>, x0: number, y0: number, w: numbe
  * nothing moves. Pointing at a device marks the beds it serves. Names and
  * values are in each item's tooltip and label, and in the panel that opens on tap.
  */
-export type PlanCamera = { id: string; label: string; zoneId: string; col: number; row: number; angle: number; tone?: "ok" | "attention" };
+export type PlanCamera = { id: string; label: string; zoneId: string; col: number; row: number; angle: number; tone?: "ok" | "attention"; /** What the AI last read there, for the card that opens on pointing. */ note?: string };
 /** A numbered AI brief item pinned to the place it concerns. */
 export type PlanPin = { id: string; rank: number; tone: BriefTone; anchor: BriefAnchor; label: string };
 type PinProps = { pins?: PlanPin[]; activePin?: string | null; onPin?: (id: string) => void; onPinHover?: (id: string | null) => void; /** Join the pins in order: today's walking route. */ route?: boolean };
@@ -280,6 +280,15 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
   const { layout, snapshot, connected, selection, selectedZone, selectedDevice, cycles, plantScales, onSelectBed, onSelectZone, onSelectDevice, cameras = [], onSelectCamera, pins = [], activePin, onPin, onPinHover, route = false, progress } = props;
   // The device pointed at (or chosen) marks the beds it serves.
   const [pointed, setPointed] = useState<string | null>(null);
+  // What the pointer or the keyboard is on, and where it sits in the plan box: the card beside it says what it is.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [inspect, setInspect] = useState<Inspect | null>(null);
+  const look = (kind: Inspect["kind"], id: string) => ({
+    onMouseEnter: (e: MouseEvent<SVGGElement>) => setInspect(placeCard(kind, id, e.currentTarget, wrapRef.current, kind === "device" ? servedBy(id) : undefined)),
+    onFocus: (e: FocusEvent<SVGGElement>) => setInspect(placeCard(kind, id, e.currentTarget, wrapRef.current, kind === "device" ? servedBy(id) : undefined)),
+    onMouseLeave: () => setInspect((v) => (v?.id === id ? null : v)),
+    onBlur: () => setInspect((v) => (v?.id === id ? null : v)),
+  });
   const servedBy = (key: string | null | undefined) => new Set(key ? layout.devices.find((x) => x.key === key)?.affected_bed_ids ?? [] : []);
   const served = servedBy(pointed ?? selectedDevice);
   // Where each thing is drawn, so an AI brief pin can sit on it.
@@ -326,13 +335,12 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
         aria-label={`${d.short}: ${d.text}`}
         onClick={() => onSelectDevice(zoneId, d.key)}
         onKeyDown={activate(() => onSelectDevice(zoneId, d.key))}
-        onMouseEnter={() => setPointed(d.key)}
-        onMouseLeave={() => setPointed(null)}
-        onFocus={() => setPointed(d.key)}
-        onBlur={() => setPointed(null)}
+        onMouseEnter={(e) => { setPointed(d.key); look("device", d.key).onMouseEnter(e); }}
+        onMouseLeave={() => { setPointed(null); look("device", d.key).onMouseLeave(); }}
+        onFocus={(e) => { setPointed(d.key); look("device", d.key).onFocus(e); }}
+        onBlur={() => { setPointed(null); look("device", d.key).onBlur(); }}
         transform={`translate(${x} ${y})`}
       >
-        <title>{`${d.short}: ${d.text}`}</title>
         {d.progress?.state === "settling" && <rect x={-25} y={-25} width={50} height={50} rx={9} className="fm-pd-settle" />}
         <rect x={-20} y={-20} width={40} height={40} rx={6} className="fm-pd-tile" />
         {extra}
@@ -364,7 +372,7 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
     return p ? { x: p.x + 6, y: p.y } : null;
   }
   return (
-    <div className={`fm-plan ${connected ? "" : "is-stale"} ${props.readouts === false ? "" : "has-readouts"}`} data-stage={selection ? "bed" : selectedZone ? "zone" : "overview"}>
+    <div ref={wrapRef} className={`fm-plan ${connected ? "" : "is-stale"} ${props.readouts === false ? "" : "has-readouts"}`} data-stage={selection ? "bed" : selectedZone ? "zone" : "overview"}>
       {props.readouts !== false && <PlanReadouts layout={layout} snapshot={snapshot} connected={connected} selectedZone={selectedZone} onSelectZone={onSelectZone} />}
       <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={L("농장 배치도", "Farm layout")} preserveAspectRatio="xMidYMid meet">
         <defs>
@@ -411,7 +419,7 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
           const cells = [...zoneAt.entries()].filter(([, z]) => z === zone.id).map(([k]) => k.split(":").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
           const [col, row] = cells[0];
           const x = GX + col * CELL_W + 8, y = GY + row * CELL_H + 7;
-          const tagW = 70 + (mark ? 34 : 0);
+          const tagW = 70 + (mark ? 48 : 0);
           zoneTagPos.set(zone.id, { x: x + tagW, y });
           return (
             <g
@@ -429,7 +437,7 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
               {mark && (
                 <g className={`fm-pz-mark is-${mark.tone}`}>
                   <path d={iconPath("warning")} transform={`translate(${x + 68} ${y + 3}) scale(0.75)`} />
-                  <text x={x + 90} y={y + 17}>{mark.text.match(/\d+/g)?.at(-1) ?? "!"}</text>
+                  <text x={x + 90} y={y + 17}>{L(`${mark.text.match(/\d+/g)?.at(-1) ?? "!"}건`, mark.text.match(/\d+/g)?.at(-1) ?? "!")}</text>
                 </g>
               )}
             </g>
@@ -451,11 +459,12 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
               tabIndex={0}
               aria-pressed={selected}
               aria-label={label}
+              data-bed={b.id}
               className={`fm-pb ${planted ? "is-planted" : "is-empty"} ${selected ? "is-selected" : ""} ${served.has(b.id) ? "is-served" : ""}`}
               onClick={() => onSelectBed(b.id)}
               onKeyDown={activate(() => onSelectBed(b.id))}
+              {...look("bed", b.id)}
             >
-              <title>{label}</title>
               <rect x={x} y={y} width={TRAY_W} height={TRAY_H} className="fm-pb-tray" />
               {[[x, y], [x + TRAY_W - 5, y], [x, y + TRAY_H - 5], [x + TRAY_W - 5, y + TRAY_H - 5]].map(([px, py], i) => (
                 <rect key={`post${i}`} x={px} y={py} width={5} height={5} className="fm-pb-post" aria-hidden="true" />
@@ -559,16 +568,17 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
               role="button"
               tabIndex={0}
               className={`fm-pcam ${c.tone === "attention" ? "is-attention" : ""}`}
-              aria-label={c.label}
+              aria-label={c.note ? `${c.label}: ${c.note}` : c.label}
               onClick={() => onSelectCamera?.(c.id)}
               onKeyDown={activate(() => onSelectCamera?.(c.id))}
+              {...look("camera", c.id)}
               transform={`translate(${x} ${y}) rotate(${c.angle})`}
             >
-              <title>{c.label}</title>
               <path d="M0 0 L120 -46 A124 124 0 0 1 120 46 Z" className="fm-pcam-fov" />
               <g transform={`rotate(${-c.angle})`}>
-                <circle r={17} className="fm-pcam-dot" />
-                <path d={iconPath("camera")} transform="translate(-10 -10) scale(0.84)" className="fm-pcam-icon" />
+                <circle r={15} className="fm-pcam-dot" />
+                <path d={iconPath("camera")} transform="translate(-9 -9) scale(0.75)" className="fm-pcam-icon" />
+                {c.tone === "attention" && <circle cx={11} cy={-11} r={5} className="fm-pcam-flag" />}
               </g>
             </g>
           );
@@ -603,8 +613,132 @@ export function FarmPlan(props: PlanProps & { cameras?: PlanCamera[]; onSelectCa
           );
         })}
       </svg>
+      <PlanLegend cameras={cameras.length > 0} pins={pins.length > 0} />
+      {inspect && <PlanCard at={inspect} layout={layout} snapshot={snapshot} cycles={cycles} zones={zones} cameras={cameras} />}
     </div>
   );
+}
+
+/** Where a pointed thing sits inside the plan box, and which side its card opens on. */
+type Inspect = { kind: "bed" | "device" | "camera"; id: string; left: number; top: number; right: number; bottom: number; side: "right" | "left"; up: boolean };
+const CARD_W = 272;
+/**
+ * The card opens beside the thing, on the side with room. A device's card
+ * keeps clear of the beds the device reaches (they are marked while it is
+ * pointed at): it sits above or below them when there is room.
+ */
+function placeCard(kind: Inspect["kind"], id: string, el: SVGGElement, wrap: HTMLDivElement | null, served?: Set<string>): Inspect | null {
+  if (!wrap) return null;
+  const r = el.getBoundingClientRect(), box = wrap.getBoundingClientRect();
+  const left = r.left - box.left, top = r.top - box.top, right = r.right - box.left, bottom = r.bottom - box.top;
+  const beside: Inspect = { kind, id, left, top, right, bottom, side: right + 12 + CARD_W <= box.width ? "right" : "left", up: top > box.height * 0.55 };
+  const beds = served?.size ? [...wrap.querySelectorAll<SVGGElement>("[data-bed]")].filter((b) => served.has(b.dataset.bed ?? "")).map((b) => b.getBoundingClientRect()) : [];
+  if (!beds.length) return beside;
+  const reachTop = Math.min(...beds.map((b) => b.top)) - box.top, reachBottom = Math.max(...beds.map((b) => b.bottom)) - box.top;
+  const reachLeft = Math.min(...beds.map((b) => b.left)) - box.left;
+  // Card height is not known before it draws; 170px holds a device card.
+  const x = Math.max(8, Math.min(box.width - CARD_W - 8, reachLeft));
+  if (box.height - reachBottom >= 178) return { ...beside, side: "right", right: x - 12, top: reachBottom + 8, up: false };
+  if (reachTop >= 178) return { ...beside, side: "right", right: x - 12, bottom: reachTop - 8, up: true };
+  return beside;
+}
+
+/** The symbols as a facility drawing's legend gives them, on one line under the plan. */
+function PlanLegend({ cameras, pins }: { cameras: boolean; pins: boolean }) {
+  return (
+    <ul className="fm-plan-legend" aria-label={L("배치도 범례", "Legend")}>
+      <li><i className="is-run" aria-hidden="true" />{L("가동", "Running")}</li>
+      <li><i className="is-off" aria-hidden="true" />{L("정지", "Stopped")}</li>
+      <li><i className="is-check" aria-hidden="true" />{L("점검", "Check")}</li>
+      <li><i className="is-crop" aria-hidden="true" />{L("심은 단", "Planted tier")}</li>
+      {pins && <li><i className="is-pin" aria-hidden="true">1</i>{L("AI 우선 확인 순서", "AI priority")}</li>}
+      {cameras && <li><i className="is-cam" aria-hidden="true" />{L("예시 카메라", "Example camera")}</li>}
+      <li className="fm-plan-legend-hint">{L("올리면 상세, 누르면 열기", "Point for details, tap to open")}</li>
+    </ul>
+  );
+}
+
+/**
+ * The card beside what is pointed at: a bed's tiers and its zone's air, a
+ * device's state and the beds it reaches, a camera's last reading. It only
+ * reads; a tap on the thing itself opens it.
+ */
+function PlanCard({ at, layout, snapshot, cycles, zones, cameras }: { at: Inspect; layout: FarmLayout; snapshot: DashboardSnapshot | null; cycles?: CropCycle[]; zones: ReturnType<typeof planZones>; cameras: PlanCamera[] }) {
+  const style = {
+    top: at.up ? undefined : at.top,
+    bottom: at.up ? `calc(100% - ${at.bottom}px)` : undefined,
+    left: at.side === "right" ? at.right + 12 : undefined,
+    right: at.side === "left" ? `calc(100% - ${at.left - 12}px)` : undefined,
+    width: CARD_W,
+  };
+  const zoneReadings = (zoneId: string) => {
+    const keys = ["air_temperature_c", "relative_humidity_pct", "root_zone_temperature_c", "substrate_moisture_pct"];
+    return keys.map((key) => snapshot?.metrics.find((m) => m.key === key && m.zoneId === zoneId)).filter((m): m is Metric => !!m);
+  };
+  const readingRows = (zoneId: string) => zoneReadings(zoneId).map((m) => {
+    const flag = readoutFlag(m);
+    return (
+      <div key={m.key} className={flag ? `is-${flag.tone}` : undefined}>
+        <dt>{term(m.label)}</dt>
+        <dd>{readingText(m)}{flag && <em>{flag.text}</em>}</dd>
+      </div>
+    );
+  });
+  let body: ReactElement | null = null;
+  if (at.kind === "bed") {
+    const bed = layout.beds.find((b) => b.id === at.id);
+    if (!bed) return null;
+    const zone = layout.zones.find((z) => z.id === bed.zone_id);
+    const growing = (cycles ?? []).filter((c) => c.bed_id === bed.id && c.status === "growing");
+    body = (
+      <>
+        <header><strong>{place(bed.label)}</strong><span>{zone ? place(zone.label) : ""}</span></header>
+        <ol className="fm-plan-card-tiers">
+          {[4, 3, 2, 1].map((tier) => {
+            const c = growing.find((x) => x.tier === tier);
+            const days = c ? daysUntil(c.planned_harvest_from) : null;
+            const harvest = days === null ? "" : days < 0 ? L("수확 지남", "harvest past due") : days === 0 ? L("오늘 수확", "harvest today") : days <= 7 ? L(`수확 D-${days}`, `harvest in ${days} d`) : "";
+            return (
+              <li key={tier} className={c ? "is-planted" : undefined}>
+                <b>{L(`${tier}단`, `Tier ${tier}`)}</b>
+                <span>{c ? L(`${c.crop} ${c.remaining_count}주`, `${term(c.crop)}, ${c.remaining_count} plants`) : L("빈 단", "Empty")}</span>
+                {harvest && <em className={days !== null && days < 0 ? "is-late" : undefined}>{harvest}</em>}
+              </li>
+            );
+          })}
+        </ol>
+        {zone && <dl className="fm-plan-card-readings">{readingRows(zone.id)}</dl>}
+        <small>{L("누르면 3D 모형과 단별 상태를 엽니다", "Tap to open the 3D model and each tier")}</small>
+      </>
+    );
+  } else if (at.kind === "device") {
+    const z = zones.find((x) => x.devices.some((d) => d.key === at.id));
+    const d = z?.devices.find((x) => x.key === at.id);
+    if (!z || !d) return null;
+    const reach = (layout.devices.find((x) => x.key === d.key)?.affected_bed_ids ?? [])
+      .map((id) => layout.beds.find((b) => b.id === id)?.label)
+      .filter((v): v is string => !!v)
+      .map((label) => bedNumber(label).replace(/번$/, ""));
+    body = (
+      <>
+        <header><strong>{d.short}</strong><span>{place(z.zone.label)}</span></header>
+        <p className={`fm-plan-card-state is-${d.tone}`}>{d.text}</p>
+        {reach.length > 0 && <p className="fm-plan-card-reach">{L(`닿는 베드: ${reach.join(", ")}번`, `Reaches beds ${reach.join(", ")}`)}</p>}
+        <small>{d.target === "air_temperature_sensor_reset" ? L("누르면 센서 상태와 점검 기록을 엽니다", "Tap to open the sensor's state and checks") : L("누르면 상태와 조절을 엽니다. 조절은 확인 뒤 실행합니다", "Tap to open its state and controls; a change runs after you confirm")}</small>
+      </>
+    );
+  } else {
+    const c = cameras.find((x) => x.id === at.id);
+    if (!c) return null;
+    body = (
+      <>
+        <header><strong>{c.label}</strong></header>
+        {c.note && <p className={`fm-plan-card-note ${c.tone === "attention" ? "is-attention" : ""}`}>{c.note}</p>}
+        <small>{L("누르면 카메라 화면을 엽니다", "Tap to open the camera page")}</small>
+      </>
+    );
+  }
+  return <div className={`fm-plan-card is-${at.kind}`} style={style} aria-hidden="true">{body}</div>;
 }
 
 /**
