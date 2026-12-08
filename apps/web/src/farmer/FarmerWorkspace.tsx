@@ -1,6 +1,6 @@
 import { assetUrl } from "./asset-url";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { FarmPlan, FarmPlanList } from "./FarmPlan";
+import { FarmPlan, FarmPlanList, PlanReadouts } from "./FarmPlan";
 import { RecentWork } from "./RecentWork";
 import { FarmIcon } from "./FarmIcon";
 import { RepairControl } from "./RepairControl";
@@ -12,7 +12,7 @@ import type { FarmRuntime } from "./useFarmRuntime";
 import { usePatrolEvents } from "./usePatrolEvents";
 import { useCameraFeeds } from "./useCameraFeeds";
 import { BedCamera } from "./CameraFeeds";
-import { eventText, eventTitle, feedTitle, feedTone, openCameraEvents } from "./camera-feeds";
+import { eventText, eventTitle, feedHeadline, feedTitle, feedTone, openCameraEvents } from "./camera-feeds";
 import { buildTodos, shortAlertTitle } from "./todo-engine";
 import type { TodoItem } from "./todo-engine";
 import { ChatPanel } from "./ChatPanel";
@@ -66,7 +66,7 @@ import {
 import { shortStamp, stamp as formatSensorUpdateTime } from "./time-format";
 import { Prefs, setTheme, usePrefs } from "./Prefs";
 import { TOUR_KEY, Tutorial } from "./Tutorial";
-import { cameraFinding, cameraLabel, loadDemoCameras } from "./demo-cameras";
+import { cameraCounts, cameraFinding, cameraLabel, loadDemoCameras } from "./demo-cameras";
 import { buildBrief, farmWords } from "./ai-brief";
 import type { BriefItem } from "./ai-brief";
 import { AiBrief, AiMark } from "./AiBrief";
@@ -719,7 +719,14 @@ export function FarmerWorkspace({
   const planCameras = (demoCameras?.cameras ?? []).map((c) => {
     const feed = feeds.live?.find((f) => f.id === c.id);
     const tone = feed ? feedTone(feed) : cameraFinding(c) ? ("attention" as const) : ("ok" as const);
-    return { id: c.id, label: L(`${cameraLabel(c)} (예시 카메라)`, `${cameraLabel(c)} (example camera)`), zoneId: c.zone_id, col: c.col, row: c.row, angle: c.angle, tone };
+    // What the AI last read there: the live reading when there is one, else the example's finding and how often it held back.
+    const finding = cameraFinding(c);
+    const counts = cameraCounts(c);
+    const head = feed ? feedHeadline(feed) : null;
+    const note = head
+      ? `${head.label}: ${head.text}`
+      : [finding ? L(finding.finding_ko ?? finding.answer_ko ?? "", finding.finding_en ?? finding.answer_en ?? "") : "", L(`판독 ${counts.answered}건, 판단 보류 ${counts.abstained}건`, `${counts.answered} answered, ${counts.abstained} held back`)].filter(Boolean).join(". ");
+    return { id: c.id, label: L(`${cameraLabel(c)} (예시 카메라)`, `${cameraLabel(c)} (example camera)`), zoneId: c.zone_id, col: c.col, row: c.row, angle: c.angle, tone, note };
   });
   // The AI brief: every channel read together, ranked, pinned to its place.
   // Each device's request against its report: applying for a few seconds, or staying different.
@@ -786,8 +793,10 @@ export function FarmerWorkspace({
     : start.kind === "library" ? view === "library"
     : false);
   // An item already shown in the open panel ("AI 판단") is not said again in a bubble.
-  // Management pages (settings, library, report) are left alone; the camera page and open panels still hear it.
-  const nudgeItem = !onMain && !onStartCase && !narrow && (view === "map" || view === "camera") && !reader ? brief.find((i) => i.tone !== "info" && !dismissed.includes(i.id) && !(view === "map" && !!i.anchor && i.anchor.zoneId === selectedZone)) ?? null : null;
+  // Only an urgent item elsewhere interrupts work on a bed, zone or device: a check in another
+  // zone waits on the main page. The camera page keeps its frames and buttons clear, and
+  // management pages (settings, library, report) are left alone.
+  const nudgeItem = !onMain && !onStartCase && !narrow && view === "map" && !reader ? brief.find((i) => i.tone === "danger" && !dismissed.includes(i.id) && !(!!i.anchor && i.anchor.zoneId === selectedZone)) ?? null : null;
   const nudgeKey = nudgeItem?.id ?? "";
   useEffect(() => {
     if (!nudgeKey || dismissed.includes(nudgeKey)) return;
@@ -1218,26 +1227,30 @@ export function FarmerWorkspace({
           <OperatingPanel farmId={r.farmId} compact />
           {alerts.length > 0 && (
             <button className={`fm-alert-chip is-${todo.tone}`} onClick={() => runTodo(todo)} title={todo.title} aria-label={L(`경보 ${alerts.length}건: ${todo.title}`, `${alerts.length} alerts: ${todo.title}`)}>
-              <FarmIcon name="warning" /><b>{alerts.length}</b>
+              <FarmIcon name="warning" /><span>{L("경보", "Alerts")}</span><b>{L(`${alerts.length}건`, String(alerts.length))}</b>
             </button>
           )}
           {(() => {
             const state = r.connected ? L("정상 수신", "Receiving") : connecting ? L("연결 중", "Connecting") : L("수신 끊김", "Disconnected");
             const time = snapshot ? formatSensorUpdateTime(latestObservedAt(snapshot.metrics)) : null;
+            const short = snapshot ? shortStamp(latestObservedAt(snapshot.metrics)) : null;
+            // The connection says itself in words with the time of the last reading; a tap fetches again.
             return (
               <button
                 type="button"
-                className="fm-icon-btn fm-live-btn"
-                aria-label={L(`${state}. 누르면 다시 받습니다`, `${state}. Tap to refresh`)}
+                className="fm-live-btn"
+                aria-label={L(`${state}${short ? `, ${short} 기준` : ""}. 누르면 다시 받습니다`, `${state}${short ? `, as of ${short}` : ""}. Tap to refresh`)}
                 title={time ? L(`${time} 기준. 누르면 다시 받습니다`, `As of ${time}. Tap to refresh`) : state}
                 onClick={() => void r.refresh()}
               >
                 <span className={`fm-live is-${r.connected ? "ok" : connecting ? "info" : "warn"}`} aria-hidden="true" />
+                <span className="fm-live-text" aria-hidden="true"><b>{state}</b>{short && <span>{short}</span>}</span>
               </button>
             );
           })()}
           {/* On a phone the top bar has no room for the refresh button: the dot alone says the state. */}
           <span className={`fm-live fm-live-phone is-${r.connected ? "ok" : connecting ? "info" : "warn"}`} role="img" aria-label={r.connected ? L("정상 수신", "Receiving") : connecting ? L("연결 중", "Connecting") : L("수신 끊김", "Disconnected")} />
+          <span className="fm-header-sep" aria-hidden="true" />
           <button className="fm-icon-btn fm-help" aria-label={L("사용법", "How to use")} title={L("사용법", "How to use")} onClick={startTour}>
             <FarmIcon name="help" />
           </button>
@@ -1250,6 +1263,7 @@ export function FarmerWorkspace({
           <button className="fm-icon-btn" aria-label={L("설정", "Settings")} title={L("설정", "Settings")} aria-pressed={view === "settings"} onClick={() => { setChatOpen(false); setReader(null); setView(view === "settings" ? "map" : "settings"); }}>
             <FarmIcon name="settings" />
           </button>
+          <span className="fm-header-sep" aria-hidden="true" />
           <Prefs compact />
         </div>
       </header>
@@ -1273,8 +1287,11 @@ export function FarmerWorkspace({
             const Plan = narrow || (tablet && stage === "zone") ? FarmPlanList : FarmPlan;
             return (
               <>
+              {/* On a phone the zones' readings come first, then the brief, then the beds. */}
+              {narrow && <PlanReadouts layout={r.layout} snapshot={snapshot} connected={r.connected} selectedZone={selectedZone} onSelectZone={selectZone} phone />}
               {narrow && briefPanel}
               <Plan
+                readouts={Plan === FarmPlan || !narrow}
                 layout={r.layout}
                 snapshot={snapshot}
                 connected={r.connected}
@@ -1447,7 +1464,8 @@ export function FarmerWorkspace({
               <>
                 <p className="fm-panel-status">
                   <span className={`fm-badge is-${zoneTone === "danger" ? "danger" : zoneTone === "attention" ? "warn" : "ok"}`}>{zoneTone === "danger" ? L("긴급", "Critical") : zoneTone === "attention" ? L("주의", "Warning") : L("정상", "Normal")}</span>
-                  <span>{zoneStatus}</span>
+                  {/* On a bed page a zone alert is the zone's, not the bed's: say whose it is. */}
+                  <span>{bed && zoneTone !== "ok" ? L(`${zoneLabel(selectedZone)} 공용: ${zoneStatus}`, `Shared in ${zoneLabel(selectedZone)}: ${zoneStatus}`) : zoneStatus}</span>
                   {bed && (
                     <span className="fm-panel-crop">
                       {cycle ? L(`${cycle.crop} ${cycle.remaining_count}주`, `${term(cycle.crop)}, ${cycle.remaining_count} plants`) : L("재배 미등록", "No crop registered")}

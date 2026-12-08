@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Tone } from "./stage-cues";
+import { assetUrl } from "./asset-url";
 
 /**
  * Procedural models for the single-bed and single-device work views.
@@ -929,35 +930,48 @@ export function buildDevice(target: string | null, palette: Palette): DeviceMode
 
 // ---------------------------------------------------------------- workbench plate
 
-/** The plate under a single bed or device: bevelled slab, a thin groove and an inset work surface. */
+/**
+ * The concrete of a greenhouse service aisle, seen from above, tileable
+ * (public/assets/textures/greenhouse-floor.jpg, made with Codex's built-in
+ * image generation). Loaded once, and only where there is a page to load it in.
+ */
+function floorTexture(): T.Texture | null {
+  if (typeof document === "undefined") return null;
+  const tex = new T.TextureLoader().load(assetUrl("assets/textures/greenhouse-floor.jpg"));
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+/** Metres of floor one copy of the texture covers. */
+const FLOOR_TILE = 1.2;
+
+/**
+ * The ground under a single bed or device: a square-edged patch of the
+ * greenhouse floor, so the rack stands on concrete as it does on site rather
+ * than on a display plinth. Its tint follows the theme.
+ */
 export function buildWorkbench(parent: T.Object3D) {
   const g = group(parent);
-  const base = mat("#343b38", { roughness: 0.85 });
-  const groove = mat("#2a302d", { roughness: 0.9 });
-  const inset = mat("#3a413e", { roughness: 0.8 });
+  const floor = floorTexture();
+  const base = mat("#343b38", { roughness: 0.95, metalness: 0, map: floor });
   const slab = mesh(g, boxG(1, 1, 1), base, 0, 0, 0, false);
-  const band = mesh(g, boxG(1, 1, 1), groove, 0, 0, 0, false);
-  const top = mesh(g, boxG(1, 1, 1), inset, 0, 0, 0, false);
   let w = 0, d = 0;
-  const TOP = 0.06;
+  const TOP = 0.065;
   return {
     group: g,
     fit(width: number, depth: number, cx: number, cz: number) {
       g.position.set(cx, 0, cz);
       if (Math.abs(width - w) < 0.001 && Math.abs(depth - d) < 0.001) return;
       w = width; d = depth;
-      for (const o of [slab, band, top]) o.geometry.dispose();
-      slab.geometry = new RoundedBoxGeometry(w, 0.16, d, 3, 0.035);
+      slab.geometry.dispose();
+      slab.geometry = new RoundedBoxGeometry(w, 0.16, d, 2, 0.008);
       slab.position.y = TOP - 0.08;
-      band.geometry = new RoundedBoxGeometry(w - 0.16, 0.004, d - 0.16, 2, 0.002);
-      band.position.y = TOP + 0.001;
-      top.geometry = new RoundedBoxGeometry(w - 0.19, 0.006, d - 0.19, 2, 0.003);
-      top.position.y = TOP + 0.002;
+      floor?.repeat.set(w / FLOOR_TILE, d / FLOOR_TILE);
     },
     setColor(color: T.Color) {
-      base.color.copy(color).multiplyScalar(0.92);
-      groove.color.copy(color).multiplyScalar(0.78);
-      inset.color.copy(color).multiplyScalar(0.97);
+      // The photo carries the grey; the theme colour only lifts or darkens it.
+      base.color.copy(color).multiplyScalar(floor ? 1.12 : 0.92);
     },
   };
 }
