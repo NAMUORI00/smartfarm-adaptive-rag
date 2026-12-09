@@ -1394,7 +1394,7 @@ export function FarmerWorkspace({
                 </span>
               )}
               {stage === "bed" && tierZoom && selection && (
-                <button className="fm-map-whole" onClick={() => setTierZoom(false)}>{L(`${selection.tier}단 크게 보는 중 · 베드 전체 보기`, `Tier ${selection.tier} close-up · View whole bed`)}</button>
+                <button className="fm-map-whole" onClick={() => setTierZoom(false)}>{L(`${selection.tier}단 크게 보는 중, 베드 전체 보기`, `Tier ${selection.tier} close-up, view whole bed`)}</button>
               )}
               {narrow && <button className="fm-map-hide" onClick={() => setMapHidden(true)}>{L("접기", "Collapse")}</button>}
             </div>

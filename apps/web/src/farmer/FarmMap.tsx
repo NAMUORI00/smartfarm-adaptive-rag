@@ -71,8 +71,8 @@ const CUE_OFFSETS: Record<Cue["part"], [number, number, number]> = {
   root: [-0.6, -0.02, 0.5],
   substrate: [0.55, 0.02, 0.5],
   lamp: [-0.3, 0.24, 0.12],
-  // The transmitter's status LED on the rack post (see buildProbe).
-  sensor: [0.84, 0.25, -0.38],
+  // The transmitter's status LED on the aisle face of the rack post (see buildProbe).
+  sensor: [0.93, 0.25, 0.433],
   plants: [0.4, 0.24, -0.2],
   device: [-0.85, 0.5, -0.3],
 };
@@ -392,7 +392,7 @@ export function FarmMap(props: Props) {
     const pickables: T.Object3D[] = [],
       racks = new Map<string, T.Object3D>(),
       plants = new Map<string, T.Object3D[]>(),
-      // Per bed: the tray water surfaces (bed:tier), and the source lamp strips and water planes the bed detail replaces.
+      // Per bed: the tray water surfaces (bed:tier), and the source rack parts (frame, trays, lamp strips, water) the bed detail replaces.
       trayWater = new Map<string, T.Object3D>(),
       glbSwapped = new Map<string, T.Object3D[]>();
     // The detailed dressing of the one bed on the workbench; rebuilt when another bed is chosen.
@@ -419,7 +419,12 @@ export function FarmMap(props: Props) {
           slots.push({ tier, source: g, pivot: g.getWorldPosition(new T.Vector3()), size: (g.userData.size as T.Vector3 | undefined) ?? new T.Vector3(0.2, 0.15, 0.2) });
       }
       if (!trays.length) return null;
-      detail = buildBedDetail(bedId, trays, slots);
+      // The steel of the source rack (posts and top beams) sets the footprint and height of the rack on the bench.
+      const frame = new T.Box3();
+      for (const g of rack.children)
+        if (g.name.startsWith("structure"))
+          g.traverse((o) => { if (o instanceof T.Mesh && !Array.isArray(o.material) && o.material.name === "steel") frame.union(new T.Box3().setFromObject(o)); });
+      detail = buildBedDetail(bedId, trays, slots, frame);
       scene.add(detail.group);
       detail.syncPlants();
       return detail;
@@ -521,7 +526,8 @@ export function FarmMap(props: Props) {
               const match = group.name.match(/(?:tier_|plant_t)([1-4])/);
               const tier = match ? Number(match[1]) : null;
               group.userData.tier = tier;
-              if (group.name === "cover") group.visible = false;
+              // The loader makes repeated names unique (cover, cover_1, …): match them all, or every rack after the first keeps its lid.
+              if (/^cover(_\d+)?$/.test(group.name)) group.visible = false;
               if (group.name.startsWith("plant_t")) {
                 const bounds = new T.Box3();
                 group.traverse((o) => {
@@ -555,7 +561,7 @@ export function FarmMap(props: Props) {
                     m.userData.opacity = m.opacity;
                     m.userData.transparent = m.transparent;
                     if (tier && group.name.startsWith("tier_") && m.name === "water") trayWater.set(`${bed.id}:${tier}`, o);
-                    if (tier && group.name.startsWith("tier_") && (m.name === "blue" || m.name === "water")) glbSwapped.set(bed.id, [...(glbSwapped.get(bed.id) ?? []), o]);
+                    if (group.name.startsWith("structure") || (tier && group.name.startsWith("tier_"))) glbSwapped.set(bed.id, [...(glbSwapped.get(bed.id) ?? []), o]);
                   }
                   o.userData.focusGroup = group;
                   o.receiveShadow = true;
@@ -867,9 +873,10 @@ export function FarmMap(props: Props) {
       cueRefs.current.forEach((elm, id) => {
         const item = placed.find((c) => c.cue.id === id) as (typeof placed[number] & { y?: number }) | undefined;
         if (!item) { elm.style.display = "none"; return; }
-        // Keep the whole chip on the stage: a left chip needs its own width of room.
+        // Keep the whole chip on the stage: a left chip needs its own width of room. A chip never
+        // covers the part it points at, even when that part stands just outside the framed box.
         const width = elm.offsetWidth || 220;
-        const edge = item.side === "right" ? Math.min(el.clientWidth - 16 - width, maxX + 28) : Math.max(16 + width, minX - 28);
+        const edge = item.side === "right" ? Math.min(el.clientWidth - 16 - width, Math.max(maxX, item.at.x) + 28) : Math.max(16 + width, Math.min(minX, item.at.x) - 28);
         elm.style.display = "";
         elm.dataset.side = item.side;
         elm.style.left = `${edge}px`;

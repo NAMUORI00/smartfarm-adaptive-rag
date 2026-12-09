@@ -185,6 +185,46 @@ function speckleTexture() {
   }
   return speckleTex;
 }
+let slotTex: T.Texture | null = null;
+const labelTex = new Map<string, T.Texture>();
+/** The punched holes of a slotted rack upright: one rounded slot per 7.5 cm, light around it so the steel colour shows. */
+function slotTexture() {
+  if (!slotTex) {
+    const [c, g] = canvas(32, 64);
+    if (g) {
+      g.fillStyle = "rgb(255,255,255)";
+      g.fillRect(0, 0, 32, 64);
+      g.fillStyle = "rgb(104,110,108)";
+      g.beginPath();
+      g.roundRect(13, 22, 6, 20, 3);
+      g.fill();
+    }
+    slotTex = new T.CanvasTexture(c);
+    slotTex.colorSpace = T.SRGBColorSpace;
+    slotTex.wrapS = slotTex.wrapT = T.RepeatWrapping;
+  }
+  return slotTex;
+}
+/** A small printed plate: dark figures on white, as on a rack level tag. */
+function labelTexture(text: string) {
+  let tex = labelTex.get(text);
+  if (!tex) {
+    const [c, g] = canvas(64, 64);
+    if (g) {
+      g.fillStyle = "rgb(246,247,245)";
+      g.fillRect(0, 0, 64, 64);
+      g.fillStyle = "rgb(34,38,37)";
+      g.font = "700 44px system-ui, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(text, 32, 35);
+    }
+    tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    labelTex.set(text, tex);
+  }
+  return tex;
+}
 /** Shade screen: alternating reflective and open strips with a fine cross thread. */
 function stripeTexture() {
   if (!stripeTex) {
@@ -945,6 +985,8 @@ function floorTexture(): T.Texture | null {
 }
 /** Metres of floor one copy of the texture covers. */
 const FLOOR_TILE = 1.2;
+/** Height of the floor patch's top face: where the rack's feet stand. */
+const BENCH_TOP = 0.065;
 
 /**
  * The ground under a single bed or device: a square-edged patch of the
@@ -957,7 +999,7 @@ export function buildWorkbench(parent: T.Object3D) {
   const base = mat("#343b38", { roughness: 0.95, metalness: 0, map: floor });
   const slab = mesh(g, boxG(1, 1, 1), base, 0, 0, 0, false);
   let w = 0, d = 0;
-  const TOP = 0.065;
+  const TOP = BENCH_TOP;
   return {
     group: g,
     fit(width: number, depth: number, cx: number, cz: number) {
@@ -1080,10 +1122,89 @@ function plantPlan(D: number, H: number, rand: () => number) {
   return { leaves, crownR: D * 0.055 + 0.004, crownH: H * (H > 0.2 ? 0.22 : 0.12) };
 }
 
-/** Builds the detailed single-bed dressing: substrate, drip lines, LED bars and wasabi plants for every tier. */
-export function buildBedDetail(bedId: string, trays: BedTray[], slots: BedSlot[]): BedDetail {
+/** The source tray's body reaches this far below its water plane. */
+const TRAY_BODY = 0.053;
+const GALV = "#c9cfcc", TRAY_PLASTIC = "#cdd2ce", PVC = "#98a1a3", DRAIN = "#4a5250", CABLE = "#4b5351";
+
+/**
+ * Builds the detailed single-bed dressing: the open steel rack it stands in,
+ * substrate, drip lines, LED bars and wasabi plants for every tier.
+ * `frame` is the world box of the source rack's steel (posts and top beams);
+ * the rack here keeps its footprint and height and replaces it on the bench.
+ */
+export function buildBedDetail(bedId: string, trays: BedTray[], slots: BedSlot[], frame?: T.Box3): BedDetail {
   const root = new T.Group();
   const rand = seeded(bedId);
+  // ---- the rack: slotted posts on levelling feet, beams under every tray, end frames with braces,
+  // a supply riser with a valve per tier and a drain riser beside it. Parts of a tier
+  // live in that tier's group so they fade with it; the posts, end frames and risers stay solid.
+  // Both risers stand at the low-x service end, away from the transmitter on the high-x back post.
+  const byTier = [...trays].sort((a, b) => a.tier - b.tier);
+  const fb = frame && !frame.isEmpty() ? frame : new T.Box3(
+    v3(Math.min(...trays.map((t) => t.min.x)) - 0.105, 0.14, Math.min(...trays.map((t) => t.min.z)) - 0.095),
+    v3(Math.max(...trays.map((t) => t.max.x)) + 0.105, Math.max(...trays.map((t) => t.max.y)) + 0.335, Math.max(...trays.map((t) => t.max.z)) + 0.095),
+  );
+  const x0 = fb.min.x, x1 = fb.max.x, z0 = fb.min.z, z1 = fb.max.z, yTop = fb.max.y;
+  const POST = 0.045, IN = 0.035;
+  const px = [x0 + IN, x1 - IN], pz = [z0 + IN, z1 - IN];
+  const fcx = (x0 + x1) / 2, fcz = (z0 + z1) / 2;
+  const bottomBeam = BENCH_TOP + 0.17, topBeam = yTop - 0.04;
+  const beamAt = (t: BedTray) => t.min.y - TRAY_BODY - 0.025;
+  const rack = new T.Group();
+  root.add(rack);
+  {
+    const steel = mat(GALV, { roughness: 0.5, metalness: 0.3 });
+    const postMap = slotTexture().clone();
+    postMap.repeat.set(1, (yTop - BENCH_TOP) / 0.075);
+    const post = mat(GALV, { roughness: 0.5, metalness: 0.3, map: postMap });
+    const dark = mat("#3d4442", { roughness: 0.6, metalness: 0.3 });
+    const footY = BENCH_TOP + 0.045;
+    for (const x of px)
+      for (const z of pz) {
+        mesh(rack, boxG(POST, yTop - footY, POST), post, x, (yTop + footY) / 2, z);
+        // Levelling foot: a base plate on a threaded stem with its lock nut, under the post's foot plate.
+        mesh(rack, boxG(0.07, 0.006, 0.07), steel, x, footY + 0.003, z);
+        mesh(rack, new T.CylinderGeometry(0.007, 0.007, 0.034, 10), dark, x, BENCH_TOP + 0.024, z);
+        mesh(rack, new T.CylinderGeometry(0.014, 0.014, 0.009, 6), dark, x, BENCH_TOP + 0.03, z);
+        mesh(rack, new T.CylinderGeometry(0.03, 0.033, 0.008, 20), dark, x, BENCH_TOP + 0.004, z);
+      }
+    // End frames: a rung at every level along each end, braced on the diagonal between rungs.
+    const levels = [bottomBeam, ...byTier.map(beamAt), topBeam];
+    const spanZ = pz[1] - pz[0] - POST;
+    for (const x of px) {
+      levels.forEach((y) => mesh(rack, boxG(0.03, 0.05, spanZ), steel, x, y, fcz));
+      for (let i = 0; i < levels.length - 1; i++) {
+        const flip = i % 2 === 0;
+        const a = v3(x, levels[i] + 0.03, flip ? pz[0] + POST / 2 : pz[1] - POST / 2);
+        const b = v3(x, levels[i + 1] - 0.03, flip ? pz[1] - POST / 2 : pz[0] + POST / 2);
+        const brace = mesh(rack, boxG(0.006, 1, 0.022), steel, 0, 0, 0);
+        stretch(brace, a, b);
+      }
+    }
+    // Long beams along the bottom and the top.
+    for (const y of [bottomBeam, topBeam])
+      for (const z of pz) mesh(rack, rbox(px[1] - px[0] - POST, 0.05, 0.03, 0.004), steel, fcx, y, z);
+    // Level tags on the front left post: the tier numbers the panel uses.
+    for (const t of byTier) {
+      const tag = new T.MeshBasicMaterial({ map: labelTexture(String(t.tier)) });
+      mesh(rack, new T.PlaneGeometry(0.034, 0.034), tag, px[0], beamAt(t) + 0.06, pz[1] + POST / 2 + 0.002, false);
+    }
+    // Supply riser coming up through the floor, and the drain riser behind it going back down into it.
+    const pvc = mat(PVC, { roughness: 0.5, metalness: 0.05 });
+    const drain = mat(DRAIN, { roughness: 0.55 });
+    const top = byTier[byTier.length - 1];
+    const sx = x0 - 0.035, sz = (top.min.z + top.max.z) / 2;
+    const supplyTop = top.max.y + 0.065;
+    const floorRun = BENCH_TOP + 0.03, under = BENCH_TOP - 0.06, out = z0 - 0.25;
+    mesh(rack, new T.TubeGeometry(pipePath([v3(sx, under, out), v3(sx, floorRun, out), v3(sx, floorRun, sz), v3(sx, supplyTop, sz)], 0.05), 48, 0.014, 12), pvc, 0, 0, 0);
+    mesh(rack, new T.SphereGeometry(0.015, 12, 8), pvc, sx, supplyTop, sz);
+    const dx = x0 - 0.08, dz = sz - 0.2;
+    const drainTop = beamAt(top) - 0.035;
+    mesh(rack, new T.TubeGeometry(pipePath([v3(dx, drainTop, dz), v3(dx, floorRun, dz), v3(dx, floorRun, out), v3(dx, under, out)], 0.05), 48, 0.018, 12), drain, 0, 0, 0);
+    mesh(rack, new T.CylinderGeometry(0.02, 0.02, 0.012, 14), drain, dx, drainTop, dz);
+    // The LED power cable runs down the back left post in a conduit.
+    mesh(rack, new T.CylinderGeometry(0.009, 0.009, yTop - BENCH_TOP - 0.05, 8), mat(CABLE, { roughness: 0.7 }), px[0] - POST / 2 - 0.012, (yTop + BENCH_TOP) / 2, pz[0]);
+  }
   const leafGeo = wasabiLeafGeometry();
   const petioleGeo = taperedTube(new T.QuadraticBezierCurve3(v3(0, 0, 0), v3(0.08, 0.82, 0), v3(1, 1, 0)), 10, 5, 0.05, 0.022);
   const crownGeo = new T.CylinderGeometry(0.72, 1, 1, 9).translate(0, 0.5, 0);
@@ -1111,18 +1232,41 @@ export function buildBedDetail(bedId: string, trays: BedTray[], slots: BedSlot[]
     const W = tray.max.x - tray.min.x - 0.02, Dp = tray.max.z - tray.min.z - 0.02;
     const top = tray.max.y + 0.02;
     const selection = { bedId, tier: tray.tier };
-    // Substrate: a perlite bed whose colour carries the moisture reading, with granules on top.
+    // The tier's share of the rack: long beams front and back, three cross bars the tray sits on.
+    const tb = tray.min.y - TRAY_BODY;
+    const steel = mat(GALV, { roughness: 0.5, metalness: 0.3 });
+    for (const z of pz) mesh(tg, rbox(px[1] - px[0] - POST, 0.05, 0.03, 0.004), steel, fcx, tb - 0.025, z);
+    const bars = [cx - (W / 2 - 0.1), cx, cx + (W / 2 - 0.1)];
+    for (const x of bars) mesh(tg, boxG(0.025, 0.025, pz[1] - pz[0] - 0.03), steel, x, tb - 0.0125, fcz, false);
+    // The cultivation tray: a moulded plastic trough with a rolled lip and a drain fitting under the far end.
+    const TW = tray.max.x - tray.min.x + 0.05, TD = tray.max.z - tray.min.z + 0.05, TT = 0.014;
+    const rimTop = top + 0.015, TH = rimTop - tb;
+    const trayMat = mat(TRAY_PLASTIC, { roughness: 0.72, metalness: 0 });
+    mesh(tg, boxG(TW, 0.01, TD), trayMat, cx, tb + 0.005, cz);
+    for (const s of [-1, 1]) {
+      mesh(tg, boxG(TW, TH, TT), trayMat, cx, tb + TH / 2, cz + s * (TD / 2 - TT / 2));
+      mesh(tg, boxG(TT, TH, TD - TT * 2), trayMat, cx + s * (TW / 2 - TT / 2), tb + TH / 2, cz);
+      mesh(tg, rbox(TW + 0.016, 0.008, 0.026, 0.003), trayMat, cx, rimTop - 0.004, cz + s * (TD / 2 - 0.003), false);
+      mesh(tg, rbox(0.026, 0.008, TD + 0.016, 0.003), trayMat, cx + s * (TW / 2 - 0.003), rimTop - 0.004, cz, false);
+    }
+    // Substrate: a perlite bed filling the tray, whose colour carries the moisture reading, with granules on top.
     const slabMat = mat(PERLITE_DRY, { map: speckleTexture(), roughness: 0.95, metalness: 0 });
-    const slab = mesh(tg, boxG(W, 0.04, Dp), slabMat, cx, top - 0.02, cz, false);
+    const slab = mesh(tg, boxG(TW - TT * 2, 0.04, TD - TT * 2), slabMat, cx, top - 0.02, cz, false);
     slab.userData.selection = selection;
     pickables.push(slab);
-    // The growing gutter that holds the perlite: a low dark rim.
-    const rimMat = mat("#3b4240", { roughness: 0.7 });
-    const rh = 0.055, rt = 0.012, ry = top - 0.04 + rh / 2;
-    for (const s of [-1, 1]) {
-      mesh(tg, boxG(W + rt * 2, rh, rt), rimMat, cx, ry, cz + s * (Dp / 2 + rt / 2), false);
-      mesh(tg, boxG(rt, rh, Dp), rimMat, cx + s * (W / 2 + rt / 2), ry, cz, false);
-    }
+    // Drain: from the fitting under the tray's service end to the drain riser.
+    const drainMat = mat(DRAIN, { roughness: 0.55 });
+    const ox = tray.min.x + 0.06, oz = (byTier[byTier.length - 1].min.z + byTier[byTier.length - 1].max.z) / 2 - 0.2;
+    mesh(tg, new T.CylinderGeometry(0.016, 0.016, 0.014, 14), drainMat, ox, tb - 0.007, oz);
+    mesh(tg, new T.TubeGeometry(pipePath([v3(ox, tb - 0.01, oz), v3(ox, tb - 0.065, oz), v3(x0 - 0.08, tb - 0.065, oz)], 0.03), 24, 0.011, 10), drainMat, 0, 0, 0);
+    // Supply: a branch off the riser with a ball valve, feeding the drip header.
+    const pvcMat = mat(PVC, { roughness: 0.5, metalness: 0.05 });
+    const feedY = top + 0.045, sx = x0 - 0.035, feedTo = tray.min.x - 0.045;
+    mesh(tg, cylX(0.0075, feedTo - sx, 8), pvcMat, (sx + feedTo) / 2, feedY, cz, false);
+    mesh(tg, new T.CylinderGeometry(0.018, 0.018, 0.042, 12), pvcMat, sx, feedY, cz, false);
+    const valveX = (sx + feedTo) / 2 + 0.01;
+    mesh(tg, rbox(0.03, 0.026, 0.026, 0.006), mat("#6f787a", { roughness: 0.4, metalness: 0.4 }), valveX, feedY, cz, false);
+    mesh(tg, rbox(0.05, 0.006, 0.011, 0.002), mat("#2b3130", { roughness: 0.6 }), valveX + 0.02, feedY + 0.018, cz, false);
     const grainMat = mat(GRAIN_DRY, { roughness: 0.9, metalness: 0, flatShading: true });
     const GRAINS = 240;
     const grains = new T.InstancedMesh(grainGeo, grainMat, GRAINS);
@@ -1173,18 +1317,26 @@ export function buildBedDetail(bedId: string, trays: BedTray[], slots: BedSlot[]
     });
     emitterMesh.count = stakes.count = wetSpots.count = tierSlots.length;
     for (const o of [emitterMesh, stakes, wetSpots]) { o.frustumCulled = false; o.userData.noShadow = true; tg.add(o); }
-    // LED grow-light bars under the lamp hood of the source rack (its underside sits 0.259 above the tray),
-    // a diffuser lip on the hood's front edge that shows from above, a faint light volume and a pool of light.
+    // LED grow-light bars where the source rack's lamps sit (0.249 above the tray), hung on wires from the
+    // cross bars of the tier above (or of the top frame), with their power lead to the conduit; a faint
+    // light volume and a pool of light.
     const hoodY = tray.max.y + 0.259, hoodD = 0.42;
     const ledY = hoodY - 0.01;
     const alu = mat("#c7cdca", { roughness: 0.35, metalness: 0.55 });
     const ledMat = mat(LAMP_OFF, { emissive: "#fff0c8", emissiveIntensity: 0, roughness: 0.3 });
+    const above = byTier.find((t) => t.tier === tray.tier + 1);
+    const hangTo = above ? above.min.y - TRAY_BODY - 0.025 : topBeam;
+    const wire = mat(CABLE, { roughness: 0.5, metalness: 0.4 });
     for (const z of [cz - 0.1, cz + 0.1]) {
       mesh(tg, rbox(W - 0.1, 0.014, 0.036, 0.005), alu, cx, ledY, z, false);
       mesh(tg, boxG(W - 0.12, 0.004, 0.024), ledMat, cx, ledY - 0.008, z, false);
       for (const x of [cx - (W - 0.1) / 2, cx + (W - 0.1) / 2]) mesh(tg, boxG(0.012, 0.018, 0.04), mat("#3b4341"), x, ledY, z, false);
+      for (const x of [bars[0], bars[2]]) mesh(tg, new T.CylinderGeometry(0.0016, 0.0016, hangTo - ledY, 5), wire, x, (hangTo + ledY) / 2, z, false);
     }
-    mesh(tg, boxG(W - 0.02, 0.009, 0.008), ledMat, cx, hoodY - 0.004, cz + hoodD / 2 + 0.004, false);
+    // Without a tier above, the lights hang from cross bars on the top frame.
+    if (!above) for (const x of [bars[0], bars[2]]) mesh(tg, boxG(0.025, 0.025, pz[1] - pz[0] - 0.03), steel, x, topBeam, fcz, false);
+    const lead = pipePath([v3(cx - (W - 0.1) / 2 - 0.006, ledY, cz - 0.1), v3(px[0] + POST / 2 + 0.02, ledY, cz - 0.1), v3(px[0] + POST / 2 + 0.02, ledY + 0.03, pz[0]), v3(px[0] - POST / 2 - 0.012, ledY + 0.03, pz[0])], 0.03);
+    mesh(tg, new T.TubeGeometry(lead, 24, 0.003, 6), mat(CABLE, { roughness: 0.7 }), 0, 0, 0, false);
     const beamGeo = new T.BufferGeometry();
     {
       const t = hoodY - 0.02, b = top + 0.012, tw = (W - 0.08) / 2, td = hoodD / 2 - 0.02, bw = W / 2 - 0.02, bd = Dp / 2 - 0.03;
@@ -1305,28 +1457,33 @@ export function buildBedDetail(bedId: string, trays: BedTray[], slots: BedSlot[]
 
 // ---------------------------------------------------------------- the bed's sensor probe
 
-/** A substrate probe wired to a transmitter clipped on the rack post, with a status LED. Origin: the chosen tray top. */
+/**
+ * A substrate probe wired to a transmitter clipped on the aisle face of the rack's front post at the
+ * high-x end: outside the end frame, so rungs and braces never hide its status LED, and inside the
+ * framed view, so its callout has room beside it. Origin: the chosen tray top.
+ */
 export function buildProbe(parent: T.Object3D) {
   const g = group(parent);
   const steel = mat("#9aa4a0", { roughness: 0.35, metalness: 0.6 });
   const dark = mat("#2f3634", { roughness: 0.7 });
-  const px = 0.74, pz = -0.3;
+  const px = 0.74, pz = 0.3;
   mesh(g, new T.CylinderGeometry(0.0035, 0.0035, 0.12, 8), steel, px - 0.008, -0.02, pz);
   mesh(g, new T.CylinderGeometry(0.0035, 0.0035, 0.12, 8), steel, px + 0.008, -0.02, pz);
   mesh(g, rbox(0.034, 0.03, 0.02, 0.005), dark, px, 0.052, pz);
-  const cable = pipePath([v3(px, 0.066, pz), v3(px, 0.13, pz), v3(0.85, 0.16, -0.4)], 0.04);
-  mesh(g, new T.TubeGeometry(cable, 20, 0.0028, 6), dark, 0, 0, 0, false);
-  const bx = 0.855, by = 0.22, bz = -0.4;
-  mesh(g, rbox(0.03, 0.022, 0.03, 0.004), dark, bx + 0.03, by, bz - 0.03);
-  mesh(g, rbox(0.075, 0.11, 0.036, 0.008), mat("#dfe3e0", { roughness: 0.45 }), bx, by, bz);
-  mesh(g, boxG(0.05, 0.018, 0.002), mat("#b9c1bd"), bx, by - 0.03, bz + 0.019, false);
-  mesh(g, new T.CylinderGeometry(0.003, 0.004, 0.08, 8), dark, bx + 0.025, by + 0.095, bz);
+  // The post's aisle face is at x 0.8875 (post centre 0.865, z 0.415, 45 mm square); the box hangs on a clip.
+  const bx = 0.91, by = 0.22, bz = 0.415;
+  const cable = pipePath([v3(px, 0.066, pz), v3(px, 0.11, pz), v3(bx, 0.11, bz - 0.025), v3(bx, by - 0.055, bz - 0.025)], 0.04);
+  mesh(g, new T.TubeGeometry(cable, 24, 0.0028, 6), dark, 0, 0, 0, false);
+  mesh(g, rbox(0.008, 0.03, 0.03, 0.002), dark, 0.8915, by + 0.02, bz);
+  mesh(g, rbox(0.036, 0.11, 0.075, 0.008), mat("#dfe3e0", { roughness: 0.45 }), bx, by, bz);
+  mesh(g, boxG(0.002, 0.018, 0.05), mat("#b9c1bd"), bx + 0.019, by - 0.03, bz, false);
+  mesh(g, new T.CylinderGeometry(0.003, 0.004, 0.08, 8), dark, bx, by + 0.095, bz - 0.025);
   const ledMat = mat("#59625f", { emissive: "#000000", roughness: 0.25 });
-  const ledAt = v3(bx - 0.015, by + 0.03, bz + 0.02);
+  const ledAt = v3(bx + 0.02, by + 0.03, bz + 0.018);
   mesh(g, new T.SphereGeometry(0.0085, 14, 10), ledMat, ledAt.x, ledAt.y, ledAt.z, false);
-  const halo = glowSprite(g, 0.07, ledAt.x, ledAt.y, ledAt.z + 0.005);
+  const halo = glowSprite(g, 0.07, ledAt.x + 0.005, ledAt.y, ledAt.z);
   const ringMat = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
-  const ring = mesh(g, new T.RingGeometry(0.013, 0.017, 36), ringMat, ledAt.x, ledAt.y, ledAt.z + 0.006, false);
+  const ring = mesh(g, new T.RingGeometry(0.013, 0.017, 36), ringMat, ledAt.x + 0.006, ledAt.y, ledAt.z, false);
   return {
     group: g,
     /** Where the LED sits, relative to the tray top: the sensor chip points here. */
