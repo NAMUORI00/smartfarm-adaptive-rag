@@ -30,8 +30,8 @@ export type Press = {
   dialog?: boolean;
 };
 
-/** The screens behind 1 to 7, in the order of the bar. */
-export const SECTION_KEYS: readonly ConsoleView[] = ["map", "climate", "equipment", "crops", "camera", "log", "library"];
+/** The screens behind 1 to 8, in the order of the bar. */
+export const SECTION_KEYS: readonly ConsoleView[] = ["map", "climate", "equipment", "crops", "camera", "log", "library", "business"];
 const LETTERS: Record<string, ShortcutAction> = { a: { do: "chat" }, r: { do: "refresh" }, w: { do: "wall" }, d: { do: "theme" } };
 /** With the Korean input on, "A" may arrive as "ㅁ"; the key itself still says which one it was. */
 const latin = (p: Press) => (/^[ -~]$/.test(p.key) ? p.key : /^Key([A-Z])$/.exec(p.code ?? "")?.[1].toLowerCase() ?? "");
@@ -47,7 +47,7 @@ export function shortcutFor(p: Press): ShortcutAction | null {
   if (p.key === "Escape") return { do: "back" };
   if (p.key === "?") return { do: "help" };
   if (p.shiftKey) return null;
-  if (/^[1-7]$/.test(p.key)) return { do: "section", view: SECTION_KEYS[Number(p.key) - 1] };
+  if (/^[1-8]$/.test(p.key)) return { do: "section", view: SECTION_KEYS[Number(p.key) - 1] };
   return LETTERS[letter] ?? null;
 }
 
@@ -119,7 +119,7 @@ export function findKeys(platform = typeof navigator === "undefined" ? "" : navi
 export function shortcutTable(platform?: string): Shortcut[] {
   const names: Record<string, string> = {
     map: L("현황", "Overview"), climate: L("환경", "Climate"), equipment: L("설비", "Equipment"), crops: L("재배", "Crops"),
-    camera: L("카메라", "Cameras"), log: L("기록", "Log"), library: L("자료실", "Library"),
+    camera: L("카메라", "Cameras"), log: L("기록", "Log"), library: L("자료실", "Library"), business: L("경영", "Business"),
   };
   return [
     ...SECTION_KEYS.map((view, i): Shortcut => ({ id: view, keys: String(i + 1), label: names[view], group: "screens" })),

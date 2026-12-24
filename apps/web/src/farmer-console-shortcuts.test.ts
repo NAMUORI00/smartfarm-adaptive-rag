@@ -7,8 +7,8 @@ import { setLang } from "./farmer/i18n.ts";
 const press = (key: string, more: Partial<Press> = {}) => shortcutFor({ key, ...more });
 
 test("the number keys open the screens in the order of the bar", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => press(String(n))), SECTION_KEYS.map((view) => ({ do: "section", view })));
-  assert.equal(press("8"), null);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => press(String(n))), SECTION_KEYS.map((view) => ({ do: "section", view })));
+  assert.equal(press("9"), null);
   assert.equal(press("0"), null);
 });
 

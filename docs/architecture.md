@@ -191,9 +191,10 @@ flowchart LR
 
 | 구성 | 위치 | 내용 |
 |---|---|---|
-| 화면 틀 | [`FarmerWorkspace.tsx`](../apps/web/src/farmer/FarmerWorkspace.tsx), [`route.ts`](../apps/web/src/farmer/console/route.ts) | 농장 값과 기록을 받아 화면 일곱 곳과 작업 패널, 상담 창에 나눠 줌. 보고 있는 자리가 주소에 남아 링크와 뒤로 가기로 다시 열림 |
+| 화면 틀 | [`FarmerWorkspace.tsx`](../apps/web/src/farmer/FarmerWorkspace.tsx), [`route.ts`](../apps/web/src/farmer/console/route.ts) | 농장 값과 기록을 받아 화면 여덟 곳과 작업 패널, 상담 창에 나눠 줌. 보고 있는 자리가 주소에 남아 링크와 뒤로 가기로 다시 열림 |
 | 현황 | [`Readouts.tsx`](../apps/web/src/farmer/console/Readouts.tsx), [`Plan.tsx`](../apps/web/src/farmer/console/Plan.tsx) | 구역 계측표와 SVG 온실 배치도. 정상은 회색으로 두고 색은 경보와 고른 것에만 씀 |
 | 환경, 설비, 재배 | [`Climate.tsx`](../apps/web/src/farmer/console/Climate.tsx), [`Equipment.tsx`](../apps/web/src/farmer/console/Equipment.tsx), [`Crops.tsx`](../apps/web/src/farmer/console/Crops.tsx) | 두 구역의 추이와 재배 기준, 양액과 공기의 설비 계통도, 재배대와 수확 일정. 예상 수확량은 [`crop-forecast.ts`](../apps/web/src/farmer/console/crop-forecast.ts)가 남은 포기 수와 포기당 무게(이 농장의 수확 기록, 재배 자료의 출하 등급, 직접 적은 값)로 셈하고, AI 상담은 그 값을 받아 재배 자료로 풀이만 합니다 |
+| 경영 | [`Business.tsx`](../apps/web/src/farmer/console/Business.tsx), [`farm-money.ts`](../apps/web/src/farmer/console/farm-money.ts) | 손익, 장부, 납품. 예상 수확량에 농장주가 적은 파는 값과 드는 돈을 곱해 앞으로 1년의 손익, 손해 보지 않는 값, 운영비가 바닥나는 달을 셈함. 시세와 전기 단가는 넣어 두지 않으며, 적은 금액은 브라우저에만 저장하고 AI 상담에 보내지 않음 |
 | 경보와 기록 | [`incidents.ts`](../apps/web/src/farmer/console/incidents.ts), [`EventBook.tsx`](../apps/web/src/farmer/console/EventBook.tsx) | 같은 고장에서 나온 감지를 한 건으로 묶고, 경보와 설비 변경과 재배 작업을 시간순 기록 하나로 모음 |
 | 3D 모형 | [`FarmModel.tsx`](../apps/web/src/farmer/FarmModel.tsx), [`FarmBench.tsx`](../apps/web/src/farmer/FarmBench.tsx), [`model/`](../apps/web/src/farmer/model) | 온실, 재배대(베드 18개 × 4단), 고추냉이, 설비 일곱 가지와 센서를 모두 코드로 그림(모형 파일 없음). 장치 보고값에 따라 움직임 |
 | AI 브리핑과 인수인계 | [`ai-brief.ts`](../apps/web/src/farmer/ai-brief.ts), [`handover-record.ts`](../apps/web/src/farmer/console/handover-record.ts) | 경보, 센서 교차 확인, 설비 보고, 카메라 기록, 재배 일정을 묶어 먼저 볼 곳의 순위를 정하고, 근무 한 번의 일을 인수인계 한 장으로 정리 |
