@@ -29,10 +29,10 @@ export const placesText = (n: number) => L(`${n}곳`, `${n} ${n === 1 ? "tier" :
 /**
  * What to harvest and when: the next seven days with what is open or late, the
  * rest of the month, and what comes after that, so the four counts add up to
- * every planted tier. Only registered dates; how much there will be is not
- * said, because nothing measures it.
+ * every planted tier. How much there may be is one line over them, and the way
+ * to the forecast it comes from.
  */
-export function Agenda({ rows, now, waiting, unknown, go, onSchedule }: { rows: CropRow[]; now: number; /** The records are on their way; or none came, which is not the same as nothing being planted. */ waiting: boolean; unknown: boolean; go: CropGo; onSchedule: (group: "before" | "none") => void }) {
+export function Agenda({ rows, expect = null, now, waiting, unknown, go, onSchedule }: { rows: CropRow[]; expect?: { label: string; amount: string; onOpen: () => void } | null; now: number; /** The records are on their way; or none came, which is not the same as nothing being planted. */ waiting: boolean; unknown: boolean; go: CropGo; onSchedule: (group: "before" | "none") => void }) {
   const { week, month, after, undated } = harvestAgenda(rows);
   const none = waiting ? L("재배 기록을 받는 중입니다.", "Loading crop records.")
     : unknown ? L("재배 기록을 받지 못했습니다. 잠시 후 다시 받습니다.", "The crop records did not arrive. They are asked for again shortly.")
@@ -44,6 +44,7 @@ export function Agenda({ rows, now, waiting, unknown, go, onSchedule }: { rows: 
         ? <p className="con-crops-none">{none}</p>
         : (
           <>
+            {expect && <p className="con-crops-expect"><span>{expect.label}</span><b>{expect.amount}</b><button className="con-link" data-spot="forecast" onClick={expect.onOpen}>{L("예상 보기", "See the forecast")}</button></p>}
             <Bucket title={L("7일 안", "Within 7 days")} rows={week} now={now} go={go} />
             <Bucket title={L("30일 안", "Within 30 days")} rows={month} now={now} go={go} most={5} onMore={() => onSchedule("before")} />
             {after.length > 0 && <Bucket title={L("그 뒤", "After that")} rows={after} now={now} go={go} most={3} onMore={() => onSchedule("before")} />}

@@ -94,6 +94,7 @@ const SCREEN_NAMES: Partial<Record<ConsoleView, string[]>> = {
 const COMMAND_NAMES: Record<string, string[]> = {
   chat: ["상담", "질문", "chat", "question"],
   handover: ["교대", "인계", "handover"],
+  forecast: ["수확량", "수확량 예측", "예측", "전망", "납품", "주문", "매출", "금액", "yield", "forecast", "order", "income"],
   work: ["오늘", "할 일", "오늘 할 일", "작업", "today", "to do", "tasks"],
   alarms: ["경보", "알람", "경고", "alarms", "alerts", "warnings"],
   address: ["주소", "링크", "공유", "보내기", "link", "share", "url"],

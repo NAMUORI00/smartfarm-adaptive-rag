@@ -29,8 +29,8 @@ export function numberJobs(had: DayNumbers, ids: readonly string[]): DayNumbers 
   return { day: had.day, of: { ...had.of, ...Object.fromEntries(fresh.map((id, i) => [id, last + i + 1])) } };
 }
 
-/** What today's work can hold: a lost connection and a forecast are said, and are no job to go to. */
-export const numbered = (item: Pick<BriefItem, "go" | "ref">) => item.go !== "reconnect" && item.ref !== "weather";
+/** What today's work can hold: a lost connection and what is only forecast are said, and are no job to go to. */
+export const numbered = (item: Pick<BriefItem, "go" | "ref">) => item.go !== "reconnect" && item.ref !== "weather" && item.ref !== "outlook";
 
 /** The day's numbers on this device. Until everything has come in once (`settled`) the order still moves, and nothing is kept. */
 export function useJobNumbers(farmId: string, day: string, ids: readonly string[], settled: boolean): Record<string, number> {

@@ -1,12 +1,15 @@
 import "./crops.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { count } from "../formats";
-import { getLang, L } from "../i18n";
+import { getLang, L, term } from "../i18n";
+import { kept } from "../storage";
 import { shortStamp, stamp } from "../time-format";
 import { fileName } from "./book-csv";
 import { SaveList } from "./book-save";
 import { ALL_READ, unreadList } from "./record-state";
 import { Racks } from "./crop-racks";
+import { ForecastView } from "./crop-forecast-view";
+import { addRange, canHarvestNow, choiceKey, forecastRows, isRepeat, kgRange, partKey, partsOf, readChoice } from "./crop-forecast";
 import { closedCrops, cropCsv, cropRows, cropTotals, harvestLog } from "./crop-rows";
 import { Schedule } from "./crop-schedule";
 import { Agenda, Recent } from "./crop-summary";
@@ -16,12 +19,12 @@ import { adrift, useReturn } from "./plant-return";
 import type { ConsoleScreenProps } from "./types";
 
 /**
- * Every crop on the farm: the racks as they stand, the harvest schedule, and
- * the ledger. The three show the same records and the same harvest state
- * (harvest.ts); pressing a tier anywhere opens its bed, and a harvest that is
+ * Every crop on the farm: the racks as they stand, the harvest schedule, what
+ * they will give, and the ledger. All show the same records and the same
+ * harvest state (harvest.ts); pressing a tier anywhere opens its bed, and a harvest that is
  * open or late has its record form one press away.
  */
-const VIEWS = ["racks", "schedule", "table"] as const;
+const VIEWS = ["racks", "schedule", "forecast", "table"] as const;
 type CropView = (typeof VIEWS)[number];
 /** From this width the summary stands beside the racks; under it, below them; and on a phone what to harvest comes first. */
 const BESIDE = 1320, NARROW = 600;
@@ -44,7 +47,7 @@ function useBox() {
   return [ref, box] as const;
 }
 
-export default function Crops({ layout, snapshot, connected, cycles, cyclesState, plantScales, params, setParams, go }: ConsoleScreenProps) {
+export default function Crops({ farmId, layout, snapshot, connected, cycles, cyclesState, plantScales, params, setParams, go }: ConsoleScreenProps) {
   const [ref, box] = useBox();
   const view: CropView = (VIEWS as readonly string[]).includes(params.v ?? "") ? (params.v as CropView) : "racks";
 
@@ -89,13 +92,22 @@ export default function Crops({ layout, snapshot, connected, cycles, cyclesState
     : failed ? L("재배 기록을 받지 못했습니다", "The crop records did not arrive")
     : pending ? L("등록한 재배 기록이 없습니다", "No crops on record")
     : L(`${totals.tiers}단 가운데 ${totals.planted}단 재배, 남은 ${count(totals.plants)}포기`, `${totals.planted} of ${totals.tiers} tiers planted, ${count(totals.plants)} plants left`);
-  const names: Record<CropView, string> = { racks: L("재배대", "Racks"), schedule: L("수확 일정", "Harvest schedule"), table: L("표", "Table") };
+  // Four views in one row: on a phone their names are as short as they can be.
+  const tight = !!box && box.w < NARROW;
+  const names: Record<CropView, string> = { racks: L("재배대", "Racks"), schedule: L("수확 일정", tight ? "Schedule" : "Harvest schedule"), forecast: L(tight ? "예상" : "예상 수확량", "Forecast"), table: L("표", "Table") };
   const stale = !connected && !!snapshot;
   const beside = !!box && box.w >= BESIDE;
   // Where the list of harvests is not on screen at once, the head says how many wait and leads to them.
   const due = rows.filter((r) => r.harvest.phase === "past" || r.harvest.phase === "now").length, late = rows.some((r) => r.harvest.phase === "past");
   const lead = due > 0 && !!box && box.w >= NARROW && (view === "table" || (view === "racks" && !beside));
-  const agenda = <Agenda rows={rows} now={now} waiting={waiting} unknown={failed} go={out} onSchedule={(group) => show("schedule", {}, group)} />;
+  // The part that is harvested once and for all: how much of it is ready, or else how much stands in the racks.
+  const main = partsOf(rows).find((p) => !isRepeat(p)), choice = readChoice(kept.get(choiceKey(farmId)));
+  const standing = main ? forecastRows(rows.filter((r) => partKey(r.part) === main), cycles, { choice, now }).filter((r) => r.kg) : [], ready = standing.filter((r) => canHarvestNow(r, now));
+  const expect = main && standing.length > 0 ? {
+    label: ready.length ? L(`지금 거둘 수 있는 ${main}`, `${main && term(main)} ready now`.replace(/^./, (c) => c.toUpperCase())) : L(`심은 ${main}에서 예상`, `Expected ${term(main)}`),
+    amount: kgRange(addRange((ready.length ? ready : standing).map((r) => r.kg))), onOpen: () => show("forecast", { p: main }),
+  } : null;
+  const agenda = <Agenda rows={rows} expect={expect} now={now} waiting={waiting} unknown={failed} go={out} onSchedule={(group) => show("schedule", {}, group)} />;
   const recent = (wide: boolean) => <Recent log={log} now={now} waiting={waiting} unknown={failed} wide={wide} onAll={() => show("table", { open: "log" }, "log")} />;
 
   return (
@@ -108,7 +120,7 @@ export default function Crops({ layout, snapshot, connected, cycles, cyclesState
           <div className="con-seg" role="group" aria-label={L("보기", "View")}>
             {VIEWS.map((v) => <button key={v} aria-pressed={view === v} onClick={() => show(v)}>{names[v]}</button>)}
           </div>
-          <SaveList name={() => fileName([L("재배", "crops")])} text={() => cropCsv(rows, closed)} missing={unreadList({ ...ALL_READ, crops: cyclesState }, ["crops"])} disabled={pending} />
+          <SaveList name={() => fileName([L("재배", "crops")])} text={() => cropCsv(rows, closed, forecastRows(rows, cycles, { choice, now }))} missing={unreadList({ ...ALL_READ, crops: cyclesState }, ["crops"])} disabled={pending} />
         </div>
       </header>
       <div className="con-body" ref={ref}>
@@ -126,6 +138,11 @@ export default function Crops({ layout, snapshot, connected, cycles, cyclesState
         {box && view === "schedule" && (
           rows.length > 0
             ? <><Schedule rows={rows} width={box.w} now={now} go={out} />{recent(box.w >= NARROW)}</>
+            : <Nothing waiting={waiting} failed={failed} onRacks={() => show("racks", {}, "racks")} />
+        )}
+        {box && view === "forecast" && (
+          rows.length > 0
+            ? <ForecastView farmId={farmId} rows={rows} cycles={cycles} tiers={totals.tiers} width={box.w} now={now} params={params} setParams={setParams} go={out} console={go} />
             : <Nothing waiting={waiting} failed={failed} onRacks={() => show("racks", {}, "racks")} />
         )}
         {box && view === "table" && (

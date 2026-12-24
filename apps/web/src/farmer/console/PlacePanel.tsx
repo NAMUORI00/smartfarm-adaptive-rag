@@ -12,6 +12,7 @@ import { observationIssue } from "../workspace-state";
 import { Spark } from "./charts";
 import { harvestIsNear, harvestState } from "./harvest";
 import { readingName } from "./climate-model";
+import { aheadText, outlook } from "./outlook";
 import { unreadWord } from "./record-state";
 import type { ReadState } from "./record-state";
 import { change, history, leadRows, reading, recordText } from "./readings";
@@ -151,6 +152,7 @@ export function ReadingList({ named = true, metrics, first, snapshot, thresholds
           const said = verdict(r, issue, ranges);
           const hour = change(points);
           const devices = open ? devicesOf(m) : [];
+          const ahead = open && connected && !issue && r.state !== "suspect" ? outlook(points, r.lower, r.upper, digits) : null;
           return (
             <li key={rowKey} id={named ? `fm-reading-${rowKey}` : undefined} className={`con-rd is-${asks({ m, r, issue }) ? "asks" : r.state} ${open ? "is-open" : ""}`}>
               <button type="button" aria-expanded={open} onClick={() => onToggle(open ? null : rowKey)}>
@@ -163,6 +165,7 @@ export function ReadingList({ named = true, metrics, first, snapshot, thresholds
                 <div className="con-rd-more">
                   <dl>
                     <div><dt>{L("한 시간 변화", "Over an hour")}</dt><dd>{r.state === "suspect" ? L("센서 확인 뒤 표시", "After the sensor check") : hour === null ? L("기록 부족", "Record too short") : Math.abs(hour) < 10 ** -digits / 2 ? L("변화 없음", "No change") : `${hour > 0 ? "+" : "−"}${Math.abs(hour).toFixed(digits)} ${m.unit}`}</dd></div>
+                    {ahead && <div><dt>{L("지금 추세면", "At this rate")}</dt><dd>{L(`${aheadText(ahead.hours)} 뒤 ${ahead.bound === "upper" ? "상한" : "하한"} ${ahead.limit.toFixed(digits)} ${m.unit}`, `${ahead.bound === "upper" ? "upper" : "lower"} limit of ${ahead.limit.toFixed(digits)} ${m.unit} in ${aheadText(ahead.hours)}`)}</dd></div>}
                     <div><dt>{L("기록", "Record")}</dt><dd>{recordText(points)}</dd></div>
                     <div><dt>{L("수신 시각", "Received")}</dt><dd>{stamp(m.observedAt ?? null)}</dd></div>
                     <div><dt>{L("센서 품질", "Sensor quality")}</dt><dd>{m.quality ? qualityLabel(m.quality) : L("미보고", "Not reported")}</dd></div>

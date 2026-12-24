@@ -86,7 +86,7 @@ const Library = later(() =>
   import("./Library").then((m) => ({ default: m.Library })),
 );
 import { advisorTurnAt, cycleAt, selectedBed } from "../farm-spatial";
-import type { FarmLayout, FarmSelection } from "../farm-spatial";
+import type { CropCycle, FarmLayout, FarmSelection } from "../farm-spatial";
 import type {
   Actuator,
   Alert,
@@ -108,6 +108,10 @@ import { farmDay } from "./formats";
 import { toClipboard } from "./clipboard";
 import { setTheme, usePrefs } from "./Prefs";
 import { cameraCounts, cameraFinding, cameraLabel, loadDemoCameras } from "./demo-cameras";
+import { choiceKey, expectedKg, forecastQuestion, forecastRows, kgRange, partKey, readChoice } from "./console/crop-forecast";
+import { cropRows } from "./console/crop-rows";
+import { outlooks } from "./console/outlook";
+import { metricPrecision } from "./sensor-links";
 import { buildBrief, isPutAway, mendedItems, placeAndTitle, townName } from "./ai-brief";
 import type { BriefItem } from "./ai-brief";
 import { AiBrief, WorkPlanList } from "./AiBrief";
@@ -784,6 +788,7 @@ export function FarmerWorkspace({
   // While the first replies are still coming in, the order changes with each of them: nothing is numbered for good and nothing is news.
   const readsDue = connecting || r.cyclesState === "loading" || r.recordsState === "loading" || (!feeds.list && !feeds.error);
   const gathering = readsDue || patrol.status === "idle" || patrol.status === "loading";
+  const forecastChoice = readChoice(kept.get(choiceKey(r.farmId)));
   const ranked = briefOrder(buildBrief({
     connected: r.connected || connecting,
     alerts,
@@ -808,6 +813,8 @@ export function FarmerWorkspace({
     acknowledged: Object.fromEntries(standing.flatMap((i) => (i.acknowledgedAt ? i.alerts.filter((a) => a.open).map((a) => [a.alertId, i.acknowledgedAt!]) : []))),
     diseaseWatch: disease,
     weather,
+    outlooks: r.connected ? outlooks(snapshot, thresholds, metricPrecision) : [],
+    expected: (bedId, tier) => { const c = r.cycles.find((x) => x.bed_id === bedId && x.tier === tier && x.status === "growing"), e = c && expectedKg(c, r.cycles, forecastChoice); return e ? kgRange(e.kg) : null; },
     settling: Object.keys(progress).filter((key) => progress[key].state === "settling"),
   }));
   // One job, one number, all day: in both lists, on the plan and on the wall.
@@ -1188,6 +1195,7 @@ export function FarmerWorkspace({
       case "ask": askBrief(item); return;
       case "sensor":
       case "device":
+        if (item.ref === "outlook" && a) { go.reading(item.id.split(":")[2], a.zoneId); return; }
         if (a?.kind === "device") chooseDevice(a.zoneId, a.deviceKey);
         else if (a) selectZone(a.zoneId);
         return;
@@ -1286,11 +1294,17 @@ export function FarmerWorkspace({
   const recentApproval = r.approvals
     .filter((a) => (!selectedZone || a.zoneId === selectedZone) && a.createdAtIso && Date.now() - Date.parse(a.createdAtIso) < 30 * 60 * 1000)
     .sort((a, b) => Date.parse(b.createdAtIso!) - Date.parse(a.createdAtIso!))[0];
+  // The question about the whole farm's harvest of the part this tier grows, as the forecast of the crop screen asks it.
+  const askForecast = (c: CropCycle) => {
+    const part = partKey(c.harvest_part), rows = r.layout ? forecastRows(cropRows(r.layout, r.cycles, Date.now()).filter((x) => partKey(x.part) === part), r.cycles, { choice: forecastChoice }) : [], first = rows.find((x) => x.weight);
+    return first ? forecastQuestion(part, farm.crop, rows, first.weight) : null;
+  };
   const suggestions = suggestedQuestions({
     crop: farm.crop,
     alerts: zoneAlerts,
     recentControl: recentApproval ? { device: recentApproval.device, value: recentApproval.requestedValue } : null,
     harvestInDays: daysUntil(cycle?.planned_harvest_from),
+    forecast: cycle ? askForecast(cycle) : null,
   });
   // Beds in walking order (row by row) for "이전 · 다음".
   const orderedBeds = [...(r.layout?.beds ?? [])].sort((a, b) => a.position.z - b.position.z || a.position.x - b.position.x);
@@ -1588,6 +1602,7 @@ export function FarmerWorkspace({
     { id: "chat", label: L("AI 상담 열기", "Open the AI advisor"), keys: "A", run: () => open("advisor") },
     ...(screen ? [{ id: "alarms", label: L("경보 보기", "See alerts"), run: () => setAlarmsOpen(true) }] : []),
     { id: "handover", label: L("인수인계 쓰기", "Write the shift handover"), run: () => { goMain(); openBriefTab("handover"); } },
+    { id: "forecast", label: L("예상 수확량 보기", "See the expected harvest"), run: () => openSection("crops", { v: "forecast" }) },
     { id: "work", label: L("오늘 작업 보기", "See today's work"), run: () => { goMain(); openBriefTab("work"); } },
     { id: "report", label: L("주간 보고서 보기", "See the weekly report"), run: () => openSection("report") },
     { id: "wall", label: L("벽걸이 화면 열기", "Open the wall screen"), keys: "W", run: () => openSection("wall") },
