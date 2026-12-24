@@ -5,7 +5,7 @@
  * a view with its settings ("#dashboard/log?k=control"). Plain "#dashboard",
  * the address shared before, keeps opening the overview.
  */
-export const VIEWS = ["climate", "equipment", "crops", "camera", "log", "library", "settings", "report", "research", "wall"] as const;
+export const VIEWS = ["climate", "equipment", "crops", "camera", "log", "library", "business", "settings", "report", "research", "wall"] as const;
 export type ConsoleView = "map" | (typeof VIEWS)[number];
 
 export type ConsolePlace =

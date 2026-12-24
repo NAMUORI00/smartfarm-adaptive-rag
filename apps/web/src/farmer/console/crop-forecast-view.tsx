@@ -1,27 +1,29 @@
 import "./forecast.css";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import type { CropCycle } from "../../farm-spatial";
 import type { FarmId } from "../../types";
-import { AiMark } from "../AiBrief";
-import { harvestGuide } from "../assist-api";
-import { FarmIcon } from "../FarmIcon";
-import { getLang, L, term } from "../i18n";
-import { replaying } from "../replaying";
-import { kept, isRecord, readBack, visit } from "../storage";
-import { useRecordedQuestions } from "./chat-demo";
+import { L, term } from "../i18n";
+import { isRecord, readBack, visit } from "../storage";
+import { AskAdvisor } from "./ask-advisor";
+import { useChoice, useGuideMonths } from "./crop-choice";
 import {
-  aboutKg, addMonths, addRange, canHarvestNow, choiceKey, fillOrder, forecastMonths, forecastQuestion, forecastRows, guidePeriod, guideWeight, GUIDE_WEIGHT, isRepeat, kgRange, monthOf, monthText, partKey, partsOf, plantingPlan, plantWeight, rangeText,
-  readChoice, recordedWeight, timingText, usualPlants, weightSamples, weightText, wonRange,
+  aboutKg, addMonths, addRange, canHarvestNow, forecastMonths, forecastQuestion, forecastRows, guideWeight, GUIDE_WEIGHT, isRepeat, kgRange, monthOf, monthText, partKey, partsOf, plantingPlan, plantWeight, rangeText,
+  recordedWeight, sayPart, timingText, usualPlants, weightSamples, weightText, wonRange,
 } from "./crop-forecast";
-import type { ForecastChoice, ForecastMonth, ForecastRow, GuideMonths, Range, WeightBasis } from "./crop-forecast";
+import type { ForecastChoice, ForecastMonth, ForecastRow, Range, WeightBasis } from "./crop-forecast";
 import { cropText, shortPeriod, spotText } from "./crop-rows";
 import type { CropRow } from "./crop-rows";
 import { HarvestWord, placesText } from "./crop-summary";
 import type { CropGo } from "./crop-summary";
 import { labelWidth } from "./plan-geometry";
+import { checkOrders, newId, squeezed } from "./farm-money";
+import { MonthAxis } from "./month-axis";
+import { NumberField } from "./number-field";
+import { OrderNotes, OrderTiers, OrderVerdict } from "./order-answer";
 import { ticks } from "./readings";
 import { seasonWork } from "./season-work";
 import type { ConsoleGo } from "./types";
+import { useBooks } from "./use-books";
 
 /**
  * What the crops will give: how much and when, tier by tier and month by
@@ -33,50 +35,9 @@ import type { ConsoleGo } from "./types";
 const SIDE = 1080, TABLE = 720;
 const sideWidth = 348;
 
-/** What the farmer set for this farm, kept on this device. */
-function useChoice(farmId: string) {
-  const key = choiceKey(farmId);
-  const [held, setHeld] = useState(() => ({ key, of: readChoice(kept.get(key)) }));
-  const of = held.key === key ? held.of : readChoice(kept.get(key));
-  const set = (part: string, change: ForecastChoice) => {
-    const next = { ...of, [part]: { ...of[part], ...change } };
-    kept.set(key, JSON.stringify(next));
-    setHeld({ key, of: next });
-  };
-  return [of, set] as const;
-}
-
-const guides = new Map<string, Promise<GuideMonths | null>>();
-/** The months the growing guides give for each part, asked for once: by a crop without a date where there is one, else by any of its part. */
-function useGuideMonths(farmId: FarmId, cycles: readonly CropCycle[]): Record<string, GuideMonths | null> {
-  const [months, setMonths] = useState<Record<string, GuideMonths | null>>({});
-  const asks = useMemo(() => {
-    const by = new Map<string, CropCycle>();
-    for (const c of cycles) {
-      const part = partKey(c.harvest_part), had = by.get(part);
-      if (c.status !== "growing" || isRepeat(part)) continue;
-      if (!had || (had.planned_harvest_from && !c.planned_harvest_from)) by.set(part, c);
-    }
-    return [...by].map(([part, c]) => ({ part, id: c.id }));
-  }, [cycles]);
-  const wanted = asks.map((a) => `${a.part}:${a.id}`).join("|");
-  useEffect(() => {
-    let live = true;
-    for (const { part, id } of asks) {
-      const key = `${farmId}:${id}`;
-      // One that failed is asked for again the next time the screen opens.
-      const ask = guides.get(key) ?? harvestGuide(farmId, id).then(guidePeriod).catch(() => { guides.delete(key); return null; });
-      guides.set(key, ask);
-      void ask.then((m) => { if (live) setMonths((was) => ({ ...was, [part]: m })); });
-    }
-    return () => { live = false; };
-  }, [farmId, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
-  return months;
-}
-
 export function ForecastView({ farmId, rows, cycles, tiers, width, now, params, setParams, go, console: to }: {
   farmId: FarmId; rows: CropRow[]; cycles: CropCycle[]; /** Every tier of the farm, planted or not. */ tiers: number; width: number; now: number;
-  params: Record<string, string>; setParams: (next: Record<string, string>) => void; go: CropGo; console: Pick<ConsoleGo, "ask" | "library">;
+  params: Record<string, string>; setParams: (next: Record<string, string>) => void; go: CropGo; console: Pick<ConsoleGo, "ask" | "library" | "section">;
 }) {
   const parts = partsOf(rows), part = parts.includes(params.p ?? "") ? params.p! : parts[0];
   const [choice, setChoice] = useChoice(farmId);
@@ -94,7 +55,7 @@ export function ForecastView({ farmId, rows, cycles, tiers, width, now, params, 
 
   const basisText = kinds.size > 1 ? L("품종마다 이 농장의 수확 기록", "Each cultivar's own harvests on this farm") : weightText(weight, part);
   const settings = <Basis key={part} part={part} choice={set} onChoice={(c) => setChoice(part, c)} records={recordedWeight(samples, crop)?.count ?? 0} guide={!!guideWeight(part)} basis={weight?.basis ?? null} text={basisText} onSource={() => to.library(GUIDE_WEIGHT.document, GUIDE_WEIGHT.quote)} />;
-  const order = <Order farmId={farmId} rows={list} part={part} width={beside ? sideWidth : width} now={now} go={go} plan={(kg) => plantingPlan(kg, weight, { perTier: usualPlants(cycles, part), free: tiers - rows.length, months: months[part] ?? null, now })} />;
+  const order = <Order farmId={farmId} rows={list} part={part} width={beside ? sideWidth : width} now={now} go={go} to={to} plan={(kg) => plantingPlan(kg, weight, { perTier: usualPlants(cycles, part), free: tiers - rows.length, months: months[part] ?? null, now })} />;
   const season = <Season crops={crops} parts={parts} now={now} onSource={to.library} />;
 
   return (
@@ -156,14 +117,12 @@ export function ForecastView({ farmId, rows, cycles, tiers, width, now, params, 
       </div>
       <aside className="con-fc-side" aria-label={L("납품과 할 일", "Orders and work")}>
         {beside && order}
-        {weight && known.length > 0 && <Explain key={part} question={forecastQuestion(part, crops[0] ?? L("고추냉이", "wasabi"), known, weight)} onAsk={(q) => to.ask(q)} />}
+        {weight && known.length > 0 && <AskAdvisor key={part} title={L("이 예상 풀이 듣기", "Have this explained")} text={L("위의 숫자를 그대로 넘겨, 무엇이 수확량을 늘리고 줄이는지 재배 자료에서 찾아 설명합니다.", "The figures above go with the question. The advisor looks in the growing guides for what raises and lowers the harvest.")} question={forecastQuestion(part, crops[0] ?? L("고추냉이", "wasabi"), known, weight)} onAsk={(q) => to.ask(q)} />}
         {season}
       </aside>
     </div>
   );
 }
-
-const sayPart = (part: string) => { const t = term(part); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 /* ------------------------------------------------------------- months */
 /** One bar a month: solid up to what light plants give, pale up to what heavy ones give, and a line at the usual. */
@@ -172,16 +131,8 @@ function Months({ months, width, now, hot, onHot }: { months: ForecastMonth[]; w
   const most = Math.max(...months.map((m) => m.kg.high), 0.001), marks = ticks(0, most * 1.05, 3), top = Math.max(most * 1.05, marks.at(-1) ?? 0);
   const w = Math.max(240, width), band = (w - LEFT) / months.length, bar = Math.round(Math.max(8, Math.min(40, band * 0.56)));
   const y = (kg: number) => Math.round(TOP + plotH * (1 - kg / top));
-  const english = getLang() === "en", names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const nameOf = (i: number) => (english ? names[Number(months[i].month.slice(5)) - 1] : `${Number(months[i].month.slice(5))}월`);
   const centre = (i: number) => LEFT + band * i + band / 2;
-  // Names under the axis where there is room: the months with a harvest first, then each January, then the rest at even steps.
-  const named = new Set<number>();
-  const january = (i: number) => months[i].month.endsWith("-01"), step = Math.max(1, Math.ceil(38 / band)), all = months.map((_, i) => i);
-  for (const i of [...all.filter((i) => months[i].tiers), ...all.filter(january), ...all.filter((i) => i % step === 0)]) {
-    if ([...named].every((j) => Math.abs(centre(i) - centre(j)) >= (labelWidth(nameOf(i), 13) + labelWidth(nameOf(j), 13)) / 2 + 5)) named.add(i);
-  }
-  const years = all.filter((i) => january(i) || (i === 0 && !months.slice(1).some((m, j) => m.month.endsWith("-01") && centre(j + 1) - centre(0) < 38)));
+  const all = months.map((_, i) => i);
   // The range over its bar; the usual amount alone where a neighbour's label or bar is in the way.
   const labels = new Map<number, { text: string; x: number }>(), taken: { x0: number; x1: number; y0: number; y1: number }[] = all.filter((i) => months[i].tiers).map((i) => ({ x0: centre(i) - bar / 2, x1: centre(i) + bar / 2, y0: y(months[i].kg.high), y1: H }));
   for (const i of all.filter((i) => months[i].tiers).sort((a, b) => months[b].kg.high - months[a].kg.high)) {
@@ -209,13 +160,11 @@ function Months({ months, width, now, hot, onHot }: { months: ForecastMonth[]; w
                   {label && <text x={label.x} y={y(m.kg.high) - 7} textAnchor="middle" className="con-fc-value">{label.text}</text>}
                 </>
               )}
-              {i > 0 && january(i) && <line x1={Math.round(x) + 0.5} x2={Math.round(x) + 0.5} y1={H + 22} y2={H + FOOT - 3} className="con-fc-base" />}
-              {named.has(i) && <text x={Math.min(mid, w - labelWidth(nameOf(i), 13) * 0.53 - 1)} y={H + 17} textAnchor="middle" className={m.tiers ? "is-on" : undefined}>{nameOf(i)}</text>}
-              {years.includes(i) && <text x={i ? Math.round(x) + 6 : mid} y={H + 34} textAnchor={i ? "start" : "middle"} className="is-year">{m.month.slice(0, 4)}</text>}
               {m.tiers > 0 && <rect x={x} y={0} width={band} height={H + FOOT} className="con-fc-hit" onPointerEnter={() => onHot(m.month)} />}
             </g>
           );
         })}
+        <MonthAxis months={months.map((m) => m.month)} on={(i) => months[i].tiers > 0} left={LEFT} band={band} width={w} y={H} />
       </svg>
       {months.some((m) => m.kg.low !== m.kg.high) && (
         <p className="con-crops-key">
@@ -322,32 +271,21 @@ function Basis({ part, choice, onChoice, records, guide, basis, text, onSource }
   );
 }
 
-/** A number the farmer may leave empty. It counts as soon as it reads as one. */
-function NumberField({ label, unit, value, most, onValue, ref }: { label: string; unit: string; value: number | undefined; most: number; onValue: (v: number | undefined) => void; ref?: React.Ref<HTMLInputElement> }) {
-  const [text, setText] = useState(value ? String(value) : ""), id = useId();
-  const n = Number(text.replace(/,/g, "")), bad = text !== "" && !(n > 0 && n <= most);
-  return (
-    <label className="con-form-field" htmlFor={id}>
-      <span>{label}</span>
-      <span className="con-form-unit"><input ref={ref} id={id} inputMode="decimal" autoComplete="off" value={text} aria-invalid={bad || undefined} onChange={(e) => { const t = e.target.value, v = Number(t.replace(/,/g, "")); setText(t); if (t.trim() === "") onValue(undefined); else if (v > 0 && v <= most) onValue(v); }} /><i>{unit}</i></span>
-      {bad && <small className="is-bad">{L("0보다 큰 숫자로 적으세요.", "Enter a number above 0.")}</small>}
-    </label>
-  );
-}
-
 /* --------------------------------------------------------------- order */
 type Asked = { kg: string; by: string };
 const isAsked = (v: unknown): v is Asked => isRecord(v) && typeof v.kg === "string" && typeof v.by === "string";
 
 /** "Can I take this order?": a weight and a day, answered with the tiers to harvest, or with what is missing and what planting it would take. */
-function Order({ farmId, rows, part, width, now, go, plan }: { farmId: string; rows: ForecastRow[]; part: string; width: number; now: number; go: CropGo; plan: (kg: number) => ReturnType<typeof plantingPlan> }) {
+function Order({ farmId, rows, part, width, now, go, to, plan }: { farmId: string; rows: ForecastRow[]; part: string; width: number; now: number; go: CropGo; to: Pick<ConsoleGo, "section">; plan: (kg: number) => ReturnType<typeof plantingPlan> }) {
   const key = `farmer.order.${farmId}`, today = new Date(now + 9 * 3_600_000).toISOString().slice(0, 10), id = useId();
   const [asked, setAsked] = useState<Asked>(() => readBack(visit.get(key), isAsked) ?? { kg: "", by: addMonths(today, 1) });
-  const set = (change: Partial<Asked>) => setAsked((was) => { const next = { ...was, ...change }; visit.set(key, JSON.stringify(next)); return next; });
+  const set = (more: Partial<Asked>) => { setPut(false); setAsked((was) => { const next = { ...was, ...more }; visit.set(key, JSON.stringify(next)); return next; }); };
   const want = Number(asked.kg.replace(/,/g, "")), ok = want > 0 && want <= 100_000 && /^\d{4}-\d{2}-\d{2}$/.test(asked.by) && asked.by >= today;
-  const a = ok ? fillOrder(rows, want, asked.by) : null, planned = a && a.missing > 0 ? plan(a.missing) : null;
+  // Deliveries promised already come out of the same harvest first.
+  const { books, change } = useBooks(farmId), [put, setPut] = useState(false);
+  const draft = ok ? { id: "draft", part, kg: want, by: asked.by, note: "" } : null, states = draft ? checkOrders([...books.orders, draft], rows, now) : [];
+  const a = states.find((s) => s.order.id === "draft")?.answer ?? null, hurt = draft ? squeezed(books.orders, draft, rows, now) : [], planned = a && a.missing > 0 ? plan(a.missing) : null;
   const known = rows.some((r) => r.kg);
-  const day = shortPeriod(asked.by, asked.by, now);
   const months = (d: string) => monthText(d.slice(0, 7), now);
   return (
     <section className="con-fc-part con-fc-order" aria-labelledby={`${id}-t`}>
@@ -367,21 +305,10 @@ function Order({ farmId, rows, part, width, now, go, plan }: { farmId: string; r
           : !a ? <p>{asked.by && asked.by < today ? L("내는 날은 오늘이나 그 뒤로 고르세요.", "Choose today or a later day.") : L("필요한 양과 내는 날을 적으면 어느 단을 거두면 되는지 알려 줍니다.", "Enter a weight and a day to see which tiers to harvest.")}</p>
           : (
             <>
-              <p className={`con-fc-verdict is-${a.verdict}`}>
-                <strong>{a.verdict === "enough" ? L("맞출 수 있습니다", "Yes") : a.verdict === "tight" ? L("빠듯합니다", "It will be tight") : L("모자랍니다", "Not enough")}</strong>
-                <span>{a.verdict === "enough" ? L(`포기가 가벼워도 ${day}까지 ${aboutKg(a.kg.low)} kg은 나옵니다.`, `Even light plants give ${aboutKg(a.kg.low)} kg by ${day}.`)
-                  : a.verdict === "tight" ? L(`보통이면 ${aboutKg(a.kg.mid)} kg이지만, 가벼우면 ${aboutKg(want - a.kg.low)} kg 모자랍니다.`, `Usual plants give ${aboutKg(a.kg.mid)} kg, light ones leave you ${aboutKg(want - a.kg.low)} kg short.`)
-                  : a.ready.length ? L(`${day}까지 보통 ${aboutKg(a.kg.mid)} kg이라 ${aboutKg(a.missing)} kg이 빕니다.`, `Usually ${aboutKg(a.kg.mid)} kg by ${day}, ${aboutKg(a.missing)} kg short.`)
-                  : L(`${day}까지 거둘 단이 없습니다.`, `No tier is ready by ${day}.`)}</span>
-              </p>
-              {a.use.length > 0 && (
-                <>
-                  <h4>{L("거둘 단", "Tiers to harvest")}<span>{L(`보통 ${aboutKg(a.useKg.mid)} kg`, `${aboutKg(a.useKg.mid)} kg if usual`)}</span></h4>
-                  <ul>{a.use.map((r) => <li key={r.row.id}><button className="con-crops-spot" data-spot={`order ${r.row.id}`} onClick={() => go.bed(r.row.bedId, r.row.tier)}><span><b>{spotText(r.row)}</b>{width >= 320 && cropText(r.row)}</span><span>{aboutKg(r.kg!.mid)} kg</span></button></li>)}</ul>
-                </>
-              )}
-              {a.later && <p>{L(`${a.later.basis === "guide" ? `${months(a.later.from)}` : shortPeriod(a.later.from, a.later.from, now)}까지 늦추면 지금 심은 것으로 맞출 수 있습니다.`, `Put off to ${a.later.basis === "guide" ? months(a.later.from) : shortPeriod(a.later.from, a.later.from, now)}, what is planted now would cover it.`)}</p>}
-              {a.undated > 0 && <p>{L("수확 시기를 모르는 단이 있으니 잎이 찼는지 보고 정하세요.", "Some of these have no date. See whether the leaves are ready first.")}</p>}
+              <OrderVerdict a={a} want={want} by={asked.by} now={now} />
+              {hurt.map((h) => <p key={h.id} className="con-fc-hurt">{L(`이것을 받으면 ${shortPeriod(h.by, h.by, now)} 납품 ${aboutKg(h.kg)} kg이 모자라게 됩니다.`, `Taking this leaves the ${aboutKg(h.kg)} kg due ${shortPeriod(h.by, h.by, now)} short.`)}</p>)}
+              <OrderTiers a={a} wide={width >= 320} onBed={go.bed} />
+              <OrderNotes a={a} now={now} />
               {planned && (
                 <>
                   <h4>{L("모자란 만큼 새로 심으려면", "To plant what is missing")}</h4>
@@ -389,24 +316,11 @@ function Order({ farmId, rows, part, width, now, go, plan }: { farmId: string; r
                     {planned.from && planned.to && ` ${L(`오늘 심으면 재배 자료 기준으로 ${months(planned.from)}~${months(planned.to)}에 거둡니다.`, `Planted today, the guide puts the harvest between ${months(planned.from)} and ${months(planned.to)}.`)}`}</p>
                 </>
               )}
+              {draft && <button type="button" className="con-btn" onClick={() => { change((b) => ({ ...b, orders: [...b.orders, { ...draft, id: newId() }] })); set({ kg: "" }); setPut(true); }}>{L("납품 예정에 넣기", "Add to the deliveries")}</button>}
             </>
           )}
+        {put && !a && <p className="con-fc-put">{L("납품 예정에 넣었습니다.", "Added to the deliveries.")} <button type="button" className="con-link" onClick={() => to.section("business", { v: "orders" })}>{L("납품 보기", "See them")}</button></p>}
       </div>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------- advisor */
-/** The figures are the farm's; the advisor says what they mean and what moves them. A replayed farm holds the answers to a few questions only, and says so. */
-function Explain({ question, onAsk }: { question: string; onAsk: (question: string) => void }) {
-  const recorded = useRecordedQuestions();
-  const mute = replaying() && !!recorded && !recorded.some((r) => r.question === question && r.lang === getLang());
-  return (
-    <section className="con-fc-part con-fc-explain">
-      <h3><AiMark />{L("이 예상 풀이 듣기", "Have this explained")}</h3>
-      <p>{L("위의 숫자를 그대로 넘겨, 무엇이 수확량을 늘리고 줄이는지 재배 자료에서 찾아 설명합니다.", "The figures above go with the question. The advisor looks in the growing guides for what raises and lowers the harvest.")}</p>
-      <button type="button" className="con-btn" data-spot="explain" disabled={mute} onClick={() => onAsk(question)}><FarmIcon name="advisor" />{L("AI에게 묻기", "Ask AI")}</button>
-      {mute && <p>{L("공개 데모에는 이 질문의 답이 녹화되어 있지 않습니다. 농장에 연결하면 답합니다.", "The public demo holds no recorded answer to this. Connected to a farm, it answers.")}</p>}
     </section>
   );
 }

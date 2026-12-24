@@ -1,0 +1,121 @@
+/* The farm as a business. It is laid out like the forecast (forecast.css), so
+   that the harvest and the money read as one; only what is about money is here.
+   A loss carries its minus sign and the warning ink, never the colour alone. */
+.con-biz .is-loss, .con-biz .is-loss b { color: var(--danger); }
+.con .con-biz-none { color: var(--muted); font-size: var(--fs-3); }
+.con-biz-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 20px; border-bottom: 1px solid var(--line-strong); background: var(--paper-2); font-size: var(--fs-2); }
+.con-biz-start p { display: grid; gap: 2px; }
+.con-biz-start span { color: var(--muted); }
+.con .con-biz .con-stale .con-link { flex: none; white-space: nowrap; }
+.con-stale.is-plain { border-color: var(--line-strong); background: var(--ok-soft); }
+
+/* The year, month by month */
+.con-biz-cost { fill: none; stroke: var(--ink); stroke-width: 2; }
+.con-crops-key .is-cost { height: 0; border-top: 2px solid var(--ink); }
+.con .con-biz-chart .con-crops-key { padding-left: 46px; }
+.con-biz-months { margin-top: 12px !important; }
+.con-biz-months caption { padding: 0 20px 6px; color: var(--muted); font-size: var(--fs-1); text-align: right; }
+.con .con-biz-months :is(th, td) { padding-block: 8px; }
+.con .con-biz-months.is-narrow :is(th, td) { padding-inline: 6px; font-size: var(--fs-1); }
+.con .con-biz-months.is-narrow :is(th, td):first-child { padding-left: 16px; }
+.con .con-biz-months.is-narrow :is(th, td):last-child { padding-right: 16px; }
+.con-biz-without { display: grid; gap: 4px; margin: 12px 0 0; padding: 0; color: var(--muted); font-size: var(--fs-1); line-height: 1.55; list-style: none; }
+
+.con-biz-if > div { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 12px 32px; }
+.con .con-biz-if label { display: grid; grid-template-columns: 64px minmax(0, 1fr) 52px; align-items: center; gap: 12px; margin: 0; font-size: var(--fs-2); font-weight: 600; }
+.con-biz-if output { font-variant-numeric: tabular-nums; text-align: right; }
+.con-biz-if .con-fc-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.con-fc-verdict.is-short strong { color: var(--warn); }
+
+.con-biz :is(.con-biz-worth, .con-biz-buyers) th { white-space: nowrap; }
+.con .con-biz-worth tbody th, .con .con-biz-buyers tbody th { padding-block: 8px; }
+.con .con-biz :is(.con-biz-worth, .con-biz-buyers) small { display: block; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+
+/* Figures to fill in: the name and where the figure in use comes from at the left, the field at the right. */
+.con-biz-inputs:focus-visible { outline-offset: -2px; }
+.con .con-form-field.is-row { grid-template-columns: minmax(0, 1fr) 168px; align-items: center; gap: 2px 12px; padding: 5px 0; }
+.con-form-field.is-row > span:first-child { display: grid; gap: 1px; }
+.con .con-form-field.is-row > small.is-bad { grid-column: 1 / -1; text-align: right; }
+.con .con-form-field.is-row input { min-height: var(--tap-2); padding: 0 34px 0 10px; font-size: var(--fs-3); font-weight: 600; text-align: right; }
+.con .con-form-field.is-row .con-form-unit i { right: 11px; }
+.con-biz :is(.con-form-field) input::placeholder { color: var(--faint); font-weight: 400; opacity: 1; }
+.con .con-biz-write input::placeholder { font-size: var(--fs-2); }
+.con .con-biz-power { margin-top: 12px; }
+.con .con-biz-power fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 12px 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.con .con-biz-power legend { display: flex; justify-content: space-between; width: 100%; padding: 0 0 4px; font-size: var(--fs-2); font-weight: 600; }
+.con-biz-power legend span { color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con .con-biz-power fieldset .con-form-field { font-size: var(--fs-1); }
+.con .con-biz-power fieldset input { min-height: var(--tap-2); font-size: var(--fs-3); }
+.con-biz-power fieldset p { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-biz-total { display: flex; justify-content: space-between; margin-top: 10px !important; padding-top: 10px; border-top: 1px solid var(--line-strong); font-variant-numeric: tabular-nums; }
+
+/* The books */
+.con-biz-write .con-form { padding-top: 0; }
+.con .con-biz-kind { display: flex; }
+.con .con-biz-kind button { flex: 1; }
+.con .con-biz-lacks { color: var(--danger); font-weight: 600; }
+.con-biz-book > h3 { flex-wrap: wrap; }
+.con-biz-book > h3 .con-seg { margin-left: auto; }
+.con .con-biz-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 0 12px; background: var(--paper-2); font-size: var(--fs-2); }
+.con-biz-month { margin: 0 -20px; }
+.con .con-biz-month h4 { justify-content: space-between; flex-wrap: wrap; gap: 0 12px; padding: 8px 20px; background: var(--paper-2); font-variant-numeric: tabular-nums; }
+.con-biz-month ul, .con-biz-orders, .con-biz-shares, .con-biz-pairs { margin: 0; padding: 0; list-style: none; }
+.con-biz-month li { border-bottom: 1px solid var(--line); }
+.con .con-biz-line { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 20px; border: 0; border-radius: 0; background: none; font-size: var(--fs-2); font-weight: 400; text-align: left; font-variant-numeric: tabular-nums; }
+.con .con-biz-line:hover { background: var(--paper-2); }
+.con-biz-line > span:first-child { color: var(--muted); }
+.con-biz-line > span:nth-child(2) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; }
+.con-biz-line b { font-weight: 600; }
+.con .con-biz-line small { overflow: hidden; color: var(--muted); font-size: var(--fs-1); text-overflow: ellipsis; }
+.con-biz-line > span:last-child { font-weight: 600; white-space: nowrap; }
+.con-biz-line .is-in { color: var(--ok-ink); }
+.con-biz-edit { padding: 12px 20px; background: var(--paper-2); }
+.con-biz-edit > .con-form { max-width: 480px; }
+.con-biz-month + .con-btn { margin-top: 12px; }
+
+.con-biz-shares { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto 40px; column-gap: 12px; }
+.con-biz-shares li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 32px; font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-biz-shares li > i { height: 12px; background: var(--paper-3); }
+.con-biz-shares li > i > i { display: block; height: 100%; background: var(--stage-run); }
+.con-biz-shares li > span:last-child { color: var(--muted); text-align: right; }
+.con-biz-pairs li { display: grid; gap: 1px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-biz-pairs li:first-child { border-top: 0; }
+.con-biz-pairs .is-note { color: var(--muted); font-size: var(--fs-1); }
+
+/* Deliveries */
+.con-biz-orders { margin: 0 -20px; }
+.con-biz-order { display: grid; grid-template-columns: minmax(180px, 0.75fr) minmax(0, 1.25fr); gap: 4px 32px; padding: 14px 20px 18px; border-top: 1px solid var(--line); }
+.con-biz-order:first-child { border-top-color: var(--line-strong); }
+.con-biz-order > header { display: grid; align-content: start; gap: 4px; grid-row: 1 / span 3; font-size: var(--fs-2); }
+.con .con-biz-order > header h4 { display: grid; justify-content: start; gap: 1px; padding: 0; font-size: var(--fs-3); }
+.con-biz-order > header h4 span { font-size: var(--fs-2); }
+.con-biz-order header p { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.con-biz-order .is-worth { color: var(--muted); }
+.con-biz-order .con-fc-answer { padding-top: 0; }
+.con-biz-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.con .con-biz-answer { padding: 0; }
+.con .con-biz-answer .con-biz-hurt { padding-top: 8px; color: var(--warn); font-weight: 600; }
+
+@media (max-width: 899px) {
+  .con-biz-start { padding-inline: 16px; }
+  .con-biz-month, .con-biz-orders { margin-inline: -16px; }
+  .con .con-biz-month h4, .con .con-biz-line, .con-biz-edit, .con-biz-order { padding-inline: 16px; }
+  .con-biz-months caption { padding-inline: 16px; }
+}
+@media (max-width: 599px) {
+  .con .con-biz > .con-head .con-btn { padding-inline: 9px; }
+  .con-biz-if > div { grid-template-columns: minmax(0, 1fr); }
+  .con .con-biz :is(.con-biz-worth, .con-biz-buyers) :is(th, td) { padding-inline: 6px; }
+  .con .con-biz :is(.con-biz-worth, .con-biz-buyers) :is(th, td):first-child { padding-left: 16px; }
+  .con .con-biz :is(.con-biz-worth, .con-biz-buyers) :is(th, td):last-child { padding-right: 16px; }
+  .con-biz-order { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .con-biz-order > header { grid-row: auto; }
+  .con .con-biz-chart .con-crops-key { padding-left: 0; }
+  .con .con-form-field.is-row { grid-template-columns: minmax(0, 1fr) 150px; }
+  .con-biz-shares { grid-template-columns: 84px minmax(0, 1fr) auto; }
+  .con-biz-shares li > span:last-child { display: none; }
+}
+@media (forced-colors: active) {
+  .con-biz-cost { stroke: Highlight; }
+  .con-biz-shares li > i > i { background: CanvasText; forced-color-adjust: none; }
+}

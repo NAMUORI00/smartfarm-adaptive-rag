@@ -1,5 +1,5 @@
 import "./crops.css";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { count } from "../formats";
 import { getLang, L, term } from "../i18n";
 import { kept } from "../storage";
@@ -17,6 +17,7 @@ import type { CropGo } from "./crop-summary";
 import { CropTable } from "./crop-table";
 import { adrift, useReturn } from "./plant-return";
 import type { ConsoleScreenProps } from "./types";
+import { useBox } from "./use-box";
 
 /**
  * Every crop on the farm: the racks as they stand, the harvest schedule, what
@@ -30,22 +31,6 @@ type CropView = (typeof VIEWS)[number];
 const BESIDE = 1320, NARROW = 600;
 /** The summary's width: a tier, its crop and the record button stand on one line in either language. */
 const sideOf = (lang: string) => (lang === "en" ? 336 : 320);
-
-/** The box a view is drawn in. It is measured, not read from the window, because the advisor can take a part of the screen. */
-function useBox() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () => setBox((now) => (now && now.w === el.clientWidth && now.h === el.clientHeight ? now : { w: el.clientWidth, h: el.clientHeight }));
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-  return [ref, box] as const;
-}
 
 export default function Crops({ farmId, layout, snapshot, connected, cycles, cyclesState, plantScales, params, setParams, go }: ConsoleScreenProps) {
   const [ref, box] = useBox();

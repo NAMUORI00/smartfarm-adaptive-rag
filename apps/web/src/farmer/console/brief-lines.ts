@@ -57,6 +57,7 @@ export const sourceWord = (source: BriefSource): string => ({
   advice: L("다시 확인한 AI 답변", "rechecked AI answer"),
   guides: L("재배 자료 조건", "guide conditions"),
   weather: L("기상 예보", "weather forecast"),
+  orders: L("납품 예정과 예상 수확량", "promised deliveries and the expected harvest"),
 }[source]);
 
 /**

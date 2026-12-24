@@ -86,6 +86,7 @@ const SCREEN_NAMES: Partial<Record<ConsoleView, string[]>> = {
   camera: ["영상", "CCTV", "video"],
   log: ["이력", "일지", "로그", "history", "records"],
   library: ["자료", "설명서", "매뉴얼", "문서", "책", "논문", "guides", "manual", "books", "papers"],
+  business: ["손익", "장부", "가계부", "매출", "수입", "지출", "비용", "돈", "이익", "납품", "거래처", "전기료", "profit", "books", "sales", "costs", "money", "orders", "buyers"],
   wall: ["관제 화면", "전체 화면", "full screen"],
   report: ["보고서", "주간 요약", "인쇄", "weekly summary", "print"],
   settings: ["농장 정보", "알림", "options", "preferences"],
@@ -94,7 +95,9 @@ const SCREEN_NAMES: Partial<Record<ConsoleView, string[]>> = {
 const COMMAND_NAMES: Record<string, string[]> = {
   chat: ["상담", "질문", "chat", "question"],
   handover: ["교대", "인계", "handover"],
-  forecast: ["수확량", "수확량 예측", "예측", "전망", "납품", "주문", "매출", "금액", "yield", "forecast", "order", "income"],
+  forecast: ["수확량", "수확량 예측", "예측", "전망", "yield", "forecast"],
+  sale: ["판매", "지출", "장부", "매출", "sale", "cost", "books"],
+  orders: ["납품", "주문", "거래처", "order", "delivery", "buyer"],
   work: ["오늘", "할 일", "오늘 할 일", "작업", "today", "to do", "tasks"],
   alarms: ["경보", "알람", "경고", "alarms", "alerts", "warnings"],
   address: ["주소", "링크", "공유", "보내기", "link", "share", "url"],

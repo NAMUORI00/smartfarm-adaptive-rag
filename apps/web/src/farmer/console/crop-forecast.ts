@@ -1,5 +1,5 @@
 import type { CropCycle } from "../../farm-spatial";
-import { L } from "../i18n.ts";
+import { L, term } from "../i18n.ts";
 import { isRecord, readBack } from "../storage.ts";
 import { daysUntil } from "../suggestions.ts";
 import type { CropRow } from "./crop-rows";
@@ -22,6 +22,9 @@ const FARM = 9 * 3_600_000;
 export const isRepeat = (part: string): boolean => /잎|엽/.test(part);
 /** The name two crops share when they are weighed together: "잎" and "잎자루" are both cut from standing plants, but not the same thing on a scale. */
 export const partKey = (part: string): string => (/^(뿌리줄기|근경)$/.test(part.trim()) ? "근경" : part.trim());
+
+/** A part's name at the start of a label. */
+export const sayPart = (part: string): string => { const t = term(part); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 /* ------------------------------------------------------------ weights */
 export type Range = { low: number; mid: number; high: number };
@@ -229,25 +232,29 @@ export type OrderAnswer = {
   later: Timing | null;
   /** Tiers without a date that were counted: whether they can be cut is for the farmer's eye. */
   undated: number;
+  /** What earlier orders take out of the same tiers first, at the usual weight. */
+  held: number;
 };
 
 /**
  * Whether an order can be met: enough when even light plants cover it, tight
- * when plants of the usual weight do, short when they do not.
+ * when plants of the usual weight do, short when they do not. What is already
+ * promised by then (`held`, in kilograms) comes out of the tiers first.
  */
-export function fillOrder(rows: readonly ForecastRow[], want: number, by: string): OrderAnswer {
+export function fillOrder(rows: readonly ForecastRow[], want: number, by: string, held = 0): OrderAnswer {
   // A leaf crop without dates can be cut at any time; the guide too says to harvest as the market asks.
   const ready = rows.filter((r) => r.kg && (r.when ? r.when.from <= by : isRepeat(r.row.part)));
-  const kg = addRange(ready.map((r) => r.kg)), use: ForecastRow[] = [];
-  let have = 0;
-  for (const r of ready) { if (have >= want) break; use.push(r); have += r.kg!.mid; }
+  const all = addRange(ready.map((r) => r.kg)), left = (v: number) => Math.max(0, v - held), kg = { low: left(all.low), mid: left(all.mid), high: left(all.high) }, use: ForecastRow[] = [];
+  let have = -held;
+  // A tier that the earlier orders use up is theirs; one they only begin is shared.
+  for (const r of ready) { if (have >= want) break; have += r.kg!.mid; if (have > 1e-9) use.push(r); }
   const late = rows.filter((r) => r.kg && r.when && r.when.from > by).sort((a, b) => a.when!.from.localeCompare(b.when!.from));
-  let sum = kg.mid, later: Timing | null = null;
+  let sum = all.mid - held, later: Timing | null = null;
   for (const r of late) { sum += r.kg!.mid; if (sum >= want) { later = r.when; break; } }
   return {
     later: kg.mid >= want ? null : later,
     verdict: kg.low >= want ? "enough" : kg.mid >= want ? "tight" : "short",
-    ready, kg, use, useKg: addRange(use.map((r) => r.kg)), missing: Math.max(0, want - kg.mid), undated: use.filter((r) => !r.when).length,
+    ready, kg, use, useKg: addRange(use.map((r) => r.kg)), missing: Math.max(0, want - kg.mid), undated: use.filter((r) => !r.when).length, held,
   };
 }
 
