@@ -1,7 +1,7 @@
 /**
  * Where each research module runs in this console. The console shows these
- * as tags on the exact screen spot (when "연구 모듈 보기" is on) and as the
- * "연구 모듈" map. Results live in the thesis; here the point is where the
+ * as tags on the exact screen spot (when "화면에 모듈 위치 표시" is on) and as
+ * the "연구 모듈 지도". Results live in the thesis; here the point is where the
  * code plugs into daily farm work and what it just did, so no screen names a
  * thesis chapter or a venue.
  */
@@ -19,63 +19,63 @@ export type ResearchModule = {
   does: string;
   /** Where to look for it in the dashboard. */
   where: string;
-  /** Files and functions that run here. */
-  code: string[];
+  /** Files and calls that run here, each with a few words on what it is where the name does not say. */
+  code: { at: string; note?: string }[];
 };
 
 type Pair = [ko: string, en: string];
-type ModuleText = { name: Pair; problem: Pair; does: Pair; where: Pair; code: Pair[] };
+type ModuleText = { name: Pair; problem: Pair; does: Pair; where: Pair; code: [at: string, note?: Pair][] };
 
 const TEXT: Record<ModuleId, ModuleText> = {
   rag: {
     name: ["출처 있는 재배 상담", "Cited cultivation advice"],
-    problem: ["재배 매뉴얼을 뒤지지 않고 지금 이 베드에 맞는 답을 얻고 싶다.", "Growers want an answer that fits this bed now, without searching the cultivation manuals."],
-    does: ["선택한 베드의 관측과 재배 자료를 함께 읽고, 답 아래에 번호로 출처를 붙입니다.", "Reads the selected bed's readings together with cultivation references and numbers the sources under the answer."],
-    where: ["AI 상담 → 답 아래 번호 근거 → 자세히", "AI advisor → numbered sources under the answer → Details"],
+    problem: ["지금 이 베드에 맞는 답을 얻으려면 재배 매뉴얼을 하나씩 뒤져야 합니다.", "An answer that fits this bed now takes a search through the cultivation manuals."],
+    does: ["선택한 베드의 측정값과 재배 자료를 함께 읽고, 답 아래에 번호로 출처를 붙입니다.", "Reads the selected bed's readings together with cultivation references and numbers the sources under the answer."],
+    where: ["AI 상담 → 답 아래의 번호 근거", "AI advisor → the numbered sources under an answer"],
     code: [
-      ["POST /v1/advisor/questions (상담 API, 비공개 저장소)", "POST /v1/advisor/questions (advisor API, private repository)"],
-      ["services/api/app/knowledge.py, 자료 색인·검색", "services/api/app/knowledge.py, reference indexing and search"],
+      ["POST /v1/advisor/questions", ["상담 API, 비공개 저장소", "Advisor API, private repository"]],
+      ["services/api/app/knowledge.py", ["자료 색인과 검색", "Reference indexing and search"]],
     ],
   },
   qact: {
     name: ["질문별 검색 방법 고르기", "Per-question retrieval routing"],
-    problem: ["질문마다 맞는 자료 찾기 방법이 달라, 늘 같은 방식으로 찾으면 엉뚱한 자료가 섞인다.", "Each question suits a different search method; searching the same way every time mixes in unrelated material."],
-    does: ["질문을 보고 의미 검색·낱말 검색·관계 근거 중 어느 것을 쓸지 정하고, 믿을 수 없으면 기본 방법으로 돌아갑니다.", "Chooses semantic search, keyword search or relation evidence for each question, and falls back to the default method when the choice cannot be trusted."],
-    where: ["AI 상담 → 답의 자세히 → 답변이 만들어진 과정", "AI advisor → Details → How this answer was made"],
+    problem: ["질문마다 맞는 자료 찾기 방법이 달라, 늘 같은 방식으로 찾으면 엉뚱한 자료가 섞입니다.", "Each question suits a different search method; searching the same way every time mixes in unrelated material."],
+    does: ["질문을 보고 의미 검색, 낱말 검색, 관계 근거 가운데 어느 것을 쓸지 정하고, 믿을 수 없으면 기본 방법으로 돌아갑니다.", "Chooses semantic search, keyword search or relation evidence for each question, and falls back to the default method when the choice cannot be trusted."],
+    where: ["AI 상담 → 답 → 이 답을 만든 방법", "AI advisor → an answer → How this answer was made"],
     code: [
-      ["services/api/app/knowledge.py, QactReleaseProfile.route()", "services/api/app/knowledge.py, QactReleaseProfile.route()"],
-      ["services/api/app/knowledge.py, load_qact_release_profile() 프로파일 검증", "services/api/app/knowledge.py, load_qact_release_profile() profile verification"],
+      ["services/api/app/knowledge.py, QactReleaseProfile.route()"],
+      ["services/api/app/knowledge.py, load_qact_release_profile()", ["프로파일 검증", "Profile verification"]],
     ],
   },
   sr: {
     name: ["값이 바뀐 부분만 다시 확인", "Recheck only what changed"],
-    problem: ["상담한 뒤 센서 값이 바뀌면, 예전 답을 믿고 설비를 움직이는 실수가 생긴다.", "When sensor values change after advice is given, acting on the old answer can move equipment the wrong way."],
-    does: ["답을 상태 설명·행동 안내·관측 근거로 나누고, 바뀐 값에 기대는 부분만 다시 씁니다. 계속 바뀌면 새로 물어보라고 합니다.", "Splits the answer into state, action and evidence, and rewrites only the parts that depend on changed values. If values keep changing, it asks for a new question."],
-    where: ["AI 상담 → 답 위 다시 확인 안내와 수정 전 보기, 답 아래 재확인", "AI advisor → the recheck note and Show previous above the answer, Recheck below it"],
+    problem: ["상담한 뒤 센서 값이 바뀌면, 예전 답을 믿고 설비를 움직이는 실수가 생깁니다.", "When sensor values change after advice is given, acting on the old answer can move equipment the wrong way."],
+    does: ["답을 상태 설명, 행동 안내, 읽은 측정값으로 나누고, 바뀐 값에 기대는 부분만 다시 씁니다. 계속 바뀌면 새로 물어보라고 합니다.", "Splits the answer into state, action and readings, and rewrites only the parts that depend on changed values. If values keep changing, it asks for a new question."],
+    where: ["AI 상담 → 답의 다시 확인과 수정 전 보기", "AI advisor → Recheck and Show previous on an answer"],
     code: [
-      ["github.com/NAMUORI00/smartfarm-state-revalidation (연구용 실행 엔진과 평가)", "github.com/NAMUORI00/smartfarm-state-revalidation (research engine and evaluation)"],
-      ["services/api/app/answer_review_core.py, declare_review(), affected_units()", "services/api/app/answer_review_core.py, declare_review(), affected_units()"],
-      ["POST /v1/advisor/sessions/{id}/recheck (재확인 API, 비공개 저장소)", "POST /v1/advisor/sessions/{id}/recheck (recheck API, private repository)"],
+      ["github.com/NAMUORI00/smartfarm-state-revalidation", ["연구용 실행 엔진과 평가", "Research engine and evaluation"]],
+      ["services/api/app/answer_review_core.py, declare_review(), affected_units()"],
+      ["POST /v1/advisor/sessions/{id}/recheck", ["재확인 API, 비공개 저장소", "Recheck API, private repository"]],
     ],
   },
   gate: {
     name: ["허용 직전 다시 확인", "Recheck before approval"],
-    problem: ["변경을 확인하는 사이에 상태가 바뀌면, 이미 맞지 않는 명령이 실행될 수 있다.", "If conditions change while a change is being reviewed, a command that no longer fits can still run."],
-    does: ["'변경 허용'을 누르는 순간 장치·경보 상태를 다시 읽고, 달라졌으면 실행하지 않고 다시 확인하게 합니다.", "Rereads device and alert state the moment 'Approve change' is pressed; if anything differs, the command does not run and the change must be reviewed again."],
-    where: ["설비 → 변경 내용 확인 → 변경 허용", "Equipment → Review change → Approve change"],
+    problem: ["변경을 확인하는 사이에 상태가 바뀌면, 이미 맞지 않는 명령이 실행될 수 있습니다.", "If conditions change while a change is being reviewed, a command that no longer fits can still run."],
+    does: ["'변경 허용'을 누르는 순간 장치와 경보의 상태를 다시 읽고, 달라졌으면 실행하지 않고 다시 확인하게 합니다.", "Rereads device and alert state the moment 'Allow change' is pressed; if anything differs, the command does not run and the change must be reviewed again."],
+    where: ["설비 → 변경 내용 확인 → 변경 허용", "Equipment → Review change → Allow change"],
     code: [
-      ["apps/web/src/farmer/workspace-state.ts, deviceRevision()", "apps/web/src/farmer/workspace-state.ts, deviceRevision()"],
-      ["services/farm-mcp/app/service.py, approve_control()", "services/farm-mcp/app/service.py, approve_control()"],
+      ["apps/web/src/farmer/workspace-state.ts, deviceRevision()"],
+      ["services/farm-mcp/app/service.py, approve_control()"],
     ],
   },
   video: {
     name: ["보이는 것만 답하는 카메라 확인", "Camera answers from visible evidence"],
-    problem: ["카메라가 여러 대여도 근거가 안 보이는 화면으로 추측해 답하면 오히려 위험하다.", "Even with several cameras, guessing from a view that does not show the evidence is worse than no answer."],
-    does: ["근거가 보이는 카메라를 먼저 고르고, 보이면 답하고 안 보이면 기권합니다. 공개 기준을 못 넘으면 결론을 감춥니다.", "Picks the camera that shows the evidence, answers if it is visible and abstains if not. If the release threshold is not met, the conclusion is withheld."],
-    where: ["카메라 → 연구 모델: 여러 카메라에서 근거 고르기", "Cameras → Research model: choosing the evidence among cameras"],
+    problem: ["카메라가 여러 대여도 근거가 안 보이는 화면으로 추측해 답하면 오히려 위험합니다.", "Even with several cameras, guessing from a view that does not show the evidence is worse than no answer."],
+    does: ["근거가 보이는 카메라를 먼저 고르고, 보이면 답하고 안 보이면 판단을 보류합니다. 공개 기준을 못 넘으면 결론을 감춥니다.", "Picks the camera that shows the evidence, answers if it is visible and stays undecided if not. If the release threshold is not met, the conclusion is withheld."],
+    where: ["카메라 → 두 화면 비교", "Cameras → Two views compared"],
     code: [
-      ["github.com/NAMUORI00/multiview-selective-vqa, src/mvevirag (시점 선택과 응답·기권)", "github.com/NAMUORI00/multiview-selective-vqa, src/mvevirag (view selection, answer or abstain)"],
-      ["대시보드 연결과 공개 기준 보정 (비공개 저장소)", "Dashboard connection and release calibration (private repository)"],
+      ["github.com/NAMUORI00/multiview-selective-vqa, src/mvevirag", ["시점 선택과 응답, 판단 보류", "View selection, answered or undecided"]],
+      ["", ["대시보드 연결과 공개 기준 보정, 비공개 저장소", "Dashboard connection and release calibration, private repository"]],
     ],
   },
 };
@@ -86,7 +86,7 @@ function moduleOf(id: ModuleId): ResearchModule {
   for (const key of ["name", "problem", "does", "where"] as const) {
     Object.defineProperty(m, key, { enumerable: true, get: () => L(t[key][0], t[key][1]) });
   }
-  Object.defineProperty(m, "code", { enumerable: true, get: () => t.code.map(([ko, en]) => L(ko, en)) });
+  Object.defineProperty(m, "code", { enumerable: true, get: () => t.code.map(([at, note]) => ({ at, note: note && L(note[0], note[1]) })) });
   return m;
 }
 

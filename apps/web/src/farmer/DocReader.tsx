@@ -1,14 +1,24 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { getKnowledge } from "../api";
+import type { RefObject } from "react";
 import type { FarmId, KnowledgeDocument } from "../types";
-import { evidenceFeedback, knowledgeDocument, originalStatus, sendEvidenceFeedback } from "./assist-api";
+import { evidenceFeedback, originalStatus, sendEvidenceFeedback } from "./assist-api";
 import type { KnowledgeDocumentDetail, OriginalStatus } from "./assist-api";
-import { bookKey, findSpan, isFileUrl, pageNumber, segments, textFragmentUrl } from "./doc-reader";
+import { bookParts } from "./book-text";
+import { whyNot } from "./console/desk-words";
+import { useSetAside } from "./console/finder-window";
+import { bring, scrollRootOf, useScreen } from "./console/library-dom";
+import { korean } from "./console/library-list";
+import { plainTitle, plainWords } from "./console/library-model";
+import { GivenPart, settingOf, typeset } from "./console/library-page";
+import { libraryDocuments, sameGuide, sourceText } from "./console/library-texts";
+import { findSpan, isFileUrl, pageNumber, textFragmentUrl } from "./doc-reader";
 import type { Mark } from "./doc-reader";
 import type { Highlight, Jump } from "./original-types";
 import { FarmIcon } from "./FarmIcon";
-import { getLang, L, term } from "./i18n";
+import { L, term } from "./i18n";
+import { replaying } from "./replaying";
 import { readableLocator } from "./readable-excerpt";
+import "./console/library.css";
 
 const OriginalViewer = lazy(() => import("./OriginalViewer").then((m) => ({ default: m.OriginalViewer })));
 
@@ -22,27 +32,70 @@ export type ReaderTarget = {
   responseId?: string | null;
 };
 
-// Every page of the library, read once, to step to the neighbouring pages of the same guide.
-const libraries = new Map<string, Promise<KnowledgeDocument[]>>();
-function libraryDocuments(farmId: FarmId) {
-  if (!libraries.has(farmId)) libraries.set(farmId, getKnowledge(farmId).then((r) => r.data).catch(() => { libraries.delete(farmId); return []; }));
-  return libraries.get(farmId)!;
-}
-export const forgetLibraryDocuments = () => libraries.clear();
+/** What is known of the guide, from its own record or from the library's list. */
+type About = { id: string; title: string; issuer: string | null; year: number | null; type: string | null; url: string | null; locator: string | null; scope: string; retrieval: string };
 
-const korean = (text: string | null | undefined) => (getLang() !== "ko" && text && /[가-힣]/.test(text) ? "ko" : undefined);
-const withoutPage = (title: string) => title.replace(/\s*[·|-]\s*(?:\d+\s*쪽|섹션\s*\d+)\s*$/u, "").trim() || title;
+/** On these screens the source fills the space of the answer it stands over. */
+const FILLS = "(max-width: 899px)";
+/** All that stays in use then: everything but the screen and the chat under it. */
+const NOT_UNDER = ":not(.fm-world, .con-panel, .con-chat)";
+/** Keeps the keyboard and a screen reader out of what the source covers. */
+function Cover({ of }: { of: RefObject<HTMLElement | null> }) {
+  useSetAside(of, NOT_UNDER);
+  return null;
+}
 
 /**
- * The evidence reader. The cited part is shown inside its document: the
- * excerpt the AI was given is marked strongly, the rest of the passage it came
- * from lightly, and a quoted sentence on its own. Passages of one answer are
- * stepped through; neighbouring pages of the same guide are one tap away; a
- * guide opens first as its original file with the passage marked where it is
- * written (a PDF page, a web page as published, an article, a Word document),
- * the extracted text one tap away; the whole guide opens in the
- * library's reader. Beside the chat on a wide screen, so the answer and its
- * source are read together.
+ * A guide's text and whether its original can be shown. Each reply is kept with
+ * what it was asked for, so nothing of the last guide stands under this one's
+ * name, and only what could not be reached is asked for `again`.
+ */
+function useSource(farmId: FarmId, documentId: string | null) {
+  const [tries, setTries] = useState({ text: 0, original: 0 });
+  const textKey = `${farmId} ${documentId} ${tries.text}`;
+  const originalKey = `${farmId} ${documentId} ${tries.original}`;
+  const [text, setText] = useState<{ key: string; state: "ready" | "missing" | "lost"; doc: KnowledgeDocumentDetail | null } | null>(null);
+  const [asked, setAsked] = useState<{ key: string; original: OriginalStatus | null; lost: boolean } | null>(null);
+  useEffect(() => {
+    if (!documentId) return;
+    let live = true;
+    void sourceText(farmId, documentId).then((found) => {
+      if (live) setText(typeof found === "string" ? { key: textKey, state: found, doc: null } : { key: textKey, state: "ready", doc: found });
+    });
+    return () => { live = false; };
+  }, [farmId, documentId, textKey]);
+  useEffect(() => {
+    if (!documentId) return;
+    let live = true;
+    originalStatus(farmId, documentId).then(
+      (original) => { if (live) setAsked({ key: originalKey, original, lost: false }); },
+      (e: { status?: number }) => { if (live) setAsked({ key: originalKey, original: null, lost: !e?.status }); },
+    );
+    return () => { live = false; };
+  }, [farmId, documentId, originalKey]);
+  const here = text?.key === textKey ? text : null;
+  const known = asked?.key === originalKey ? asked : null;
+  return {
+    state: here?.state ?? ("loading" as const),
+    doc: here?.doc ?? null,
+    original: known?.original ?? null,
+    /** The original was asked about: until then the extracted text does not flash up before the original replaces it. */
+    checked: !!known,
+    /** It could not be asked about: the extracted text is shown, and asking again is offered. */
+    unchecked: !!known?.lost,
+    again: () => setTries((n) => ({ text: n.text + (here?.state === "lost" ? 1 : 0), original: n.original + (known?.lost ? 1 : 0) })),
+  };
+}
+
+/**
+ * The source beside its answer. The part the AI was given is shown inside its
+ * document, on a light ground with a word at its head; a quoted sentence is
+ * underlined. The passages of one answer are stepped through, the neighbouring
+ * pages of the guide are one tap away, and the guide opens as its original file
+ * first when there is one. When the document's own text is not at hand, the
+ * part the AI was given is still shown and the page says so. It stands left of
+ * the chat on a wide screen, so the answer and its source are read together,
+ * and fills a phone's screen.
  */
 export function DocReader({ farmId, target, onClose, onOpenLibrary, beside = false }: {
   farmId: FarmId;
@@ -53,80 +106,39 @@ export function DocReader({ farmId, target, onClose, onOpenLibrary, beside = fal
   /** Next to the open chat window. */
   beside?: boolean;
 }) {
-  const [index, setIndex] = useState(() => Math.min(Math.max(0, target.start ?? 0), Math.max(0, target.passages.length - 1)));
-  const [pageDoc, setPageDoc] = useState<string | null>(null);
+  const last = target.passages.length - 1;
+  // Where the reader stands: at a passage, or turned to a page beside it. Another source tapped starts over at its own first passage.
+  const [at, setAt] = useState<{ target: ReaderTarget; index: number; page: string | null } | null>(null);
+  const index = at?.target === target ? at.index : Math.max(0, Math.min(target.start ?? 0, last));
   const passage = target.passages[index] ?? null;
-  const documentId = pageDoc ?? passage?.documentId ?? null;
-  const [doc, setDoc] = useState<KnowledgeDocumentDetail | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  // Why the document could not be read: not found or not visible here, or the connection (tried again on request).
-  const [missing, setMissing] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [mode, setMode] = useState<"text" | "original">("text");
-  const chosen = useRef(false);
-  const [original, setOriginal] = useState<OriginalStatus | null>(null);
-  // Whether the original was asked about yet: the extracted text does not flash up before the original replaces it.
-  const [checked, setChecked] = useState(false);
-  // The original could not be asked about (the connection): the extracted text is shown, and asking again is offered.
-  const [statusLost, setStatusLost] = useState(false);
-  const [failed, setFailed] = useState("");
+  const documentId = (at?.target === target ? at.page : null) ?? passage?.documentId ?? null;
+  const { state, doc, original, checked, unchecked, again } = useSource(farmId, documentId);
+  // The way of reading chosen is kept from passage to passage; until one is, the original opens first when there is one.
+  const [choice, setChoice] = useState<"text" | "original" | null>(null);
+  const [failure, setFailure] = useState<{ id: string; why: string } | null>(null);
+  const failed = failure?.id === documentId ? failure : null;
+  const canOriginal = !!original && (original.available || original.fetchable) && !failed;
+  const view = canOriginal && choice !== "text" ? "original" : "text";
+  const waiting = !checked && choice !== "text";
   const [jump, setJump] = useState<Jump | null>(null);
-  // Which of this document's passages the original holds, in the order of the highlights.
-  const [marked, setMarked] = useState<boolean[] | null>(null);
-  // Of those not found as written, which were marked as the same content in the source's own words.
-  const [similar, setSimilar] = useState<boolean[] | null>(null);
+  // Which of this document's passages the original holds, in the order of the highlights, and which of the rest are marked as the same content in the source's own words.
+  const [marked, setMarked] = useState<{ id: string; located: boolean[]; similar?: boolean[] } | null>(null);
   const [library, setLibrary] = useState<KnowledgeDocument[]>([]);
   const [flagged, setFlagged] = useState<string[]>([]);
   const [flagError, setFlagError] = useState("");
   const bodyRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
-  // The way chosen (or opened) is kept from passage to passage; a document without an original shows its extracted text.
-  const canOriginal = !!original && (original.available || original.fetchable) && !failed;
-  const view = canOriginal && mode === "original" ? "original" : "text";
-  const waiting = !checked && !(chosen.current && mode === "text");
+  const fills = useScreen(FILLS);
 
-  // A new target (another citation tapped) starts over at its own first passage.
-  useEffect(() => {
-    setIndex(Math.min(Math.max(0, target.start ?? 0), Math.max(0, target.passages.length - 1)));
-    setPageDoc(null);
-  }, [target]);
-  useEffect(() => {
-    if (!documentId) return;
-    let live = true;
-    setState("loading");
-    setOriginal(null);
-    setChecked(false);
-    setStatusLost(false);
-    setMarked(null);
-    setSimilar(null);
-    setFailed("");
-    setMissing(false);
-    knowledgeDocument(farmId, documentId)
-      .then((d) => { if (live) { setDoc(d); setState("ready"); } })
-      .catch((e: { status?: number }) => {
-        if (!live) return;
-        setMissing(e?.status === 404 || e?.status === 403);
-        setState("error");
-      });
-    originalStatus(farmId, documentId)
-      .then((s) => {
-        if (!live) return;
-        setOriginal(s);
-        // The original opens first when there is one, unless the reader chose the extracted text.
-        if (!chosen.current && (s.available || s.fetchable)) setMode("original");
-      })
-      .catch((e: { status?: number }) => { if (live && !e?.status) setStatusLost(true); })
-      .finally(() => { if (live) setChecked(true); });
-    return () => { live = false; };
-  }, [farmId, documentId, attempt]);
-  useEffect(() => { void libraryDocuments(farmId).then(setLibrary); }, [farmId]);
+  // Read once and kept; asked for again with the next source when it could not be reached.
+  useEffect(() => { void libraryDocuments(farmId).then(setLibrary); }, [farmId, target]);
   // A reader left open while the connection was down reads again once the browser is back online.
+  const lost = state === "lost" || unchecked;
   useEffect(() => {
-    if (!(state === "error" && !missing) && !statusLost) return;
-    const again = () => setAttempt((n) => n + 1);
+    if (!lost) return;
     window.addEventListener("online", again);
     return () => window.removeEventListener("online", again);
-  }, [state, missing, statusLost]);
+  }); // `again` asks for what is lost at the moment
   useEffect(() => {
     if (!target.responseId) return;
     let live = true;
@@ -135,8 +147,44 @@ export function DocReader({ farmId, target, onClose, onOpenLibrary, beside = fal
       .catch(() => undefined);
     return () => { live = false; };
   }, [farmId, target.responseId]);
-  // Opening moves focus into the reader; Escape (below) and the close button give it back.
-  useEffect(() => { rootRef.current?.focus(); }, [target]);
+  // Opening moves the keyboard into the reader; closing gives it back to what opened it, unless something else took it.
+  const opener = useRef<Element | null>(null);
+  useEffect(() => {
+    const from = document.activeElement;
+    if (from && from !== document.body && !rootRef.current?.contains(from)) opener.current = from;
+    rootRef.current?.focus();
+  }, [target]);
+  useEffect(() => () => {
+    const back = opener.current;
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body && back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
+    });
+  }, []);
+  // The keyboard can be left nowhere (the button pressed last is gone or spent), or stand on the bar above with
+  // nothing open there: Escape still closes the reader then.
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || rootRef.current?.closest("[inert]")) return;
+      const on = document.activeElement;
+      const nowhere = !on || on === document.body || on.matches(":disabled");
+      const onBar = !!on?.closest(".con-bar, .con-tabbar") && !document.querySelector('[aria-modal="true"], [aria-haspopup="dialog"][aria-expanded="true"]');
+      if (!nowhere && !onBar) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+
+  const entry = library.find((d) => d.id === documentId) ?? null;
+  const about: About | null = doc
+    ? { id: doc.id, title: doc.title, issuer: doc.issuer, year: doc.published_year, type: doc.document_type, url: doc.source_url, locator: doc.source_locator, scope: doc.scope, retrieval: doc.retrieval_state }
+    : entry && { id: entry.id, title: entry.title, issuer: entry.issuer, year: entry.publishedYear, type: entry.documentType, url: entry.sourceUrl, locator: entry.sourceLocator ?? null, scope: entry.scope, retrieval: entry.retrievalState };
+  const locator = about?.locator ?? null;
+  const url = about?.url && /^https?:/i.test(about.url) ? about.url : null;
+  const printed = /pdf/i.test(about?.type ?? "") || isFileUrl(url);
 
   // The marks on this document: every passage of the target that lives here.
   const marks = useMemo(() => {
@@ -148,10 +196,7 @@ export function DocReader({ farmId, target, onClose, onOpenLibrary, beside = fal
       for (const chunk of chunks.length ? chunks : doc.chunks) {
         const span = findSpan(chunk.text, p.text);
         if (p.kind === "read" && p.chunkId === chunk.id) {
-          const list = byChunk.get(chunk.id) ?? [];
-          list.push({ start: 0, end: chunk.text.length, kind: "retrieved" });
-          if (span) list.push({ ...span, kind: "read" });
-          byChunk.set(chunk.id, list);
+          byChunk.set(chunk.id, [...(byChunk.get(chunk.id) ?? []), { start: 0, end: chunk.text.length, kind: "retrieved" }, ...(span ? [{ ...span, kind: "read" as const }] : [])]);
           break;
         }
         if (span) {
@@ -164,184 +209,224 @@ export function DocReader({ farmId, target, onClose, onOpenLibrary, beside = fal
   }, [doc, target]);
   // The current passage is brought into view once its document is on screen.
   useEffect(() => {
-    if (state !== "ready" || view !== "text") return;
+    if (state !== "ready" || view !== "text" || waiting) return;
     const id = requestAnimationFrame(() => {
-      const current = passage && doc && passage.documentId === doc.id ? bodyRef.current?.querySelector<HTMLElement>(`[data-chunk="${CSS.escape(passage.chunkId ?? "")}"] .fm-mark-read, [data-chunk="${CSS.escape(passage.chunkId ?? "")}"] .fm-mark-quote`) : null;
-      const any = current ?? bodyRef.current?.querySelector<HTMLElement>(".fm-mark-read, .fm-mark-quote");
-      // The start of the cited part, not its middle: a long excerpt would open cut off at the top.
-      if (any) any.scrollIntoView({ block: "start" });
-      else bodyRef.current?.scrollTo({ top: 0 });
+      const body = bodyRef.current;
+      const here = passage && doc && passage.documentId === doc.id && passage.chunkId ? body?.querySelector<HTMLElement>(`[data-chunk="${CSS.escape(passage.chunkId)}"]`) : null;
+      const quote = (here ?? body)?.querySelector<HTMLElement>("mark.is-quote");
+      const read = here ?? body?.querySelector<HTMLElement>(".is-cited");
+      const given = read?.querySelector<HTMLElement>("mark.is-read") ?? null;
+      // The start of the cited part, not its middle: a long excerpt would open cut off at the top. The words at the passage's head stay in view when they are near.
+      const near = !given || !read || given.getBoundingClientRect().top - read.getBoundingClientRect().top < (body?.clientHeight ?? 600) * 0.45;
+      if (passage?.kind === "quote" && quote) bring(quote, "center");
+      else if (read) bring(near ? read : given, "start");
+      else scrollRootOf(body?.firstElementChild)?.scrollTo({ top: 0 });
     });
     return () => cancelAnimationFrame(id);
-  }, [state, view, doc, index, passage]);
+  }, [state, view, waiting, doc, passage]);
 
-  const pages = useMemo(() => {
-    if (!doc) return [];
-    const key = bookKey({ id: doc.id, sourceGroupId: doc.source_group_id, sourceUrl: doc.source_url });
-    return library
-      .filter((d) => bookKey(d) === key)
-      .map((d) => ({ id: d.id, page: pageNumber(d.sourceLocator) ?? pageNumber(d.title) }))
-      .sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
-  }, [doc, library]);
-  const pageAt = pages.findIndex((p) => p.id === doc?.id);
+  const pages = useMemo(() => (entry ? bookParts(sameGuide(entry, library).map((d) => d.id), library) : []), [entry, library]);
+  const pageAt = pages.findIndex((p) => p.id === documentId);
   const prevPage = pageAt > 0 ? pages[pageAt - 1] : null;
   const nextPage = pageAt >= 0 && pageAt < pages.length - 1 ? pages[pageAt + 1] : null;
-  const locator = doc?.source_locator ?? null;
-  const passageText = passage && doc && passage.documentId === doc.id ? passage.text ?? null : null;
-  const siteLink = doc?.source_url && /^https?:/i.test(doc.source_url) ? textFragmentUrl(doc.source_url, passageText) : null;
+  // The passage the reader stands at, unless a page beside it is being read.
+  const onPage = passage && passage.documentId === documentId ? passage : null;
+  const passageText = onPage?.text ?? null;
+  const siteLink = url ? textFragmentUrl(url, passageText) : null;
   // The passages of this answer that live in this document, the current one as the one opened at.
-  const highlights: Highlight[] = useMemo(() => (doc
-    ? target.passages.filter((p) => p.documentId === doc.id && p.text).map((p) => ({ text: p.text!, page: original?.page ?? pageNumber(locator), kind: p === passage ? "quote" as const : "cited" as const }))
-    : []), [doc, target, passage, original, locator]);
+  const highlights: Highlight[] = useMemo(() => target.passages
+    .filter((p) => p.documentId === documentId && p.text)
+    .map((p) => ({ text: p.text!, page: original?.page ?? pageNumber(locator), kind: p === passage ? "quote" as const : "cited" as const })), [documentId, target, passage, original, locator]);
   // Stepping to another passage of the same document turns the original to it.
   useEffect(() => {
-    if (view === "original" && passage && doc && passage.documentId === doc.id) setJump({ page: original?.page ?? pageNumber(locator), text: passage.text ?? null, nonce: Date.now() });
-  }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (view === "original" && onPage) setJump({ page: original?.page ?? pageNumber(locator), text: passageText, nonce: Date.now() });
+  }, [passage]); // eslint-disable-line react-hooks/exhaustive-deps
   // The passage opened at could not be found in the original (it holds the other passages, or none).
+  const located = marked?.id === documentId ? marked : null;
   const quoteAt = highlights.findIndex((h) => h.kind === "quote");
-  const quoteMissing = marked !== null && quoteAt >= 0 && marked[quoteAt] === false;
-  const quoteLike = quoteMissing && !!similar?.[quoteAt];
-  const flagKey = passage ? `${passage.documentId}:${passage.chunkId ?? ""}` : "";
-  const stateBadge = doc?.retrieval_state === "needs_review" ? L("검토 대기", "Waiting for a check") : doc?.retrieval_state === "paused" ? L("답변에 쓰지 않음", "Not used in answers") : null;
+  const quoteMissing = !!located && quoteAt >= 0 && located.located[quoteAt] === false;
+  const quoteLike = quoteMissing && !!located.similar?.[quoteAt];
+  const flagKey = onPage ? `${onPage.documentId}:${onPage.chunkId ?? ""}` : "";
+  const readText = () => { setChoice("text"); bodyRef.current?.focus({ preventScroll: true }); };
 
   async function flag() {
-    if (!passage) return;
+    if (!onPage) return;
     setFlagError("");
     try {
-      await sendEvidenceFeedback(farmId, { document_id: passage.documentId, chunk_id: passage.chunkId ?? null, response_id: target.responseId ?? null });
+      await sendEvidenceFeedback(farmId, { document_id: onPage.documentId, chunk_id: onPage.chunkId ?? null, response_id: target.responseId ?? null });
       setFlagged((f) => [...new Set([...f, flagKey])]);
+      rootRef.current?.focus({ preventScroll: true });
     } catch (e) {
-      setFlagError(e instanceof Error ? e.message : L("기록하지 못했습니다.", "Could not record it."));
+      setFlagError(whyNot(e));
     }
   }
-  // Another passage or page keeps the way it is being read (the original turns to it).
-  function go(step: number) {
-    setPageDoc(null);
-    setIndex((i) => Math.min(target.passages.length - 1, Math.max(0, i + step)));
-  }
-  const readKinds = target.passages.some((p) => p.kind === "read");
+  // Another passage or page keeps the way it is being read (the original turns to it). A button at the end of its way keeps the focus and does nothing.
+  const step = (by: number) => { setFlagError(""); setAt({ target, index: Math.max(0, Math.min(last, index + by)), page: null }); };
+  const turn = (to: string | undefined) => { if (to) { setFlagError(""); setAt({ target, index, page: to }); } };
+  const retry = () => { again(); bodyRef.current?.focus({ preventScroll: true }); };
 
+  // A guide's pages can be stored under names of their own: the one opened stays at the head while the pages beside it are read.
+  const named = library.find((d) => d.id === passage?.documentId)?.title ?? about?.title;
+  const title = named ? plainTitle(named) : L("근거 원문", "Source text");
+  const meta = about ? [about.issuer ? plainWords(about.issuer) : null, about.year ? L(`${about.year}년`, String(about.year)) : null, about.type ? plainWords(term(about.type)) : null, locator ? readableLocator(locator) : null].filter(Boolean).join(", ") : "";
+  const quotes = passage?.kind === "quote";
+  // What the AI was given of this document, for when the document itself is not at hand.
+  const given = target.passages.filter((p) => p.documentId === documentId && p.text?.trim());
   return (
-    <section
-      ref={rootRef}
-      className={`fm-reader is-floating ${beside ? "is-beside" : ""}`}
-      role="dialog"
-      aria-label={L("근거 원문", "Source text")}
-      tabIndex={-1}
-      onKeyDown={(e) => { if (e.key === "Escape" && onClose) { e.stopPropagation(); onClose(); } }}
-    >
-      <header className="fm-reader-head">
-        <FarmIcon name="file" />
-        <div className="fm-reader-title">
-          <h2 lang={korean(doc?.title)}>{doc ? withoutPage(doc.title) : L("근거 원문", "Source text")}</h2>
-          {doc && (
-            <p>
-              <span lang={korean([doc.issuer, doc.document_type].join(""))}>{[doc.issuer, doc.published_year, doc.document_type ? term(doc.document_type) : null, locator ? readableLocator(locator) : null].filter(Boolean).join(", ")}</span>
-              <em className={`fm-badge ${doc.scope === "private" ? "is-info" : "is-off"}`}>{doc.scope === "private" ? L("농장 전용", "Farm only") : L("공개 자료", "Public")}</em>
-              {stateBadge && <em className="fm-badge is-warn">{stateBadge}</em>}
+    <>
+      <section
+        ref={rootRef}
+        className={`con-library-source ${beside ? "is-beside" : ""}`}
+        role="dialog"
+        aria-label={L("근거 원문", "Source text")}
+        tabIndex={-1}
+        onKeyDown={(e) => { if (e.key === "Escape" && onClose) { e.stopPropagation(); onClose(); } }}
+      >
+        <header role="presentation" className="con-library-sourcehead">
+          <div>
+            <h2 lang={korean(title)}>{title}</h2>
+            {about && (
+              <p>
+                <span lang={korean(meta)}>{meta}</span>
+                {about.scope === "private" && <span className="con-tag is-info">{L("농장 전용", "Farm only")}</span>}
+                {about.retrieval === "needs_review" && <span className="con-tag is-warn">{L("검토 대기", "To check")}</span>}
+                {about.retrieval === "paused" && <span className="con-tag">{L("답변에 안 씀", "Not used in answers")}</span>}
+              </p>
+            )}
+          </div>
+          {onClose && <button type="button" className="con-btn is-icon" aria-label={L("원문 닫기", "Close source")} onClick={onClose}><FarmIcon name="close" /></button>}
+        </header>
+        {(last > 0 || canOriginal || pages.length > 1) && (
+          <div className="con-library-sourcebar">
+            {last > 0 && (
+              <div className="con-library-step" role="group" aria-label={quotes ? L("인용한 문장", "Quoted sentences") : L("AI가 찾은 부분", "Passages the AI found")}>
+                <button type="button" className="con-btn is-icon con-library-prev" aria-label={quotes ? L("이전 문장", "Previous sentence") : L("이전 부분", "Previous passage")} aria-disabled={index === 0 || undefined} onClick={() => step(-1)}><FarmIcon name="chevron" /></button>
+                <span aria-live="polite"><span className="con-library-stepword">{quotes ? L("인용한 문장", "Sentence") : L("찾은 부분", "Passage")}</span> {L(`${index + 1}/${last + 1}`, `${index + 1} of ${last + 1}`)}</span>
+                <button type="button" className="con-btn is-icon" aria-label={quotes ? L("다음 문장", "Next sentence") : L("다음 부분", "Next passage")} aria-disabled={index === last || undefined} onClick={() => step(1)}><FarmIcon name="chevron" /></button>
+              </div>
+            )}
+            {canOriginal && (
+              <div className="con-seg" role="group" aria-label={L("보기 방식", "View")}>
+                <button type="button" aria-pressed={view === "original"} onClick={() => setChoice("original")}>{L("원본", "Original")}</button>
+                <button type="button" aria-pressed={view === "text"} onClick={() => setChoice("text")}>{L("추출한 글", "Extracted text")}</button>
+              </div>
+            )}
+            {pages.length > 1 && (
+              <div className="con-library-turn" role="group" aria-label={L("이 자료의 앞뒤", "Before and after in this guide")}>
+                <button type="button" className="con-btn con-library-prev" aria-disabled={!prevPage || undefined} onClick={() => turn(prevPage?.id)}>
+                  <FarmIcon name="chevron" />{prevPage?.label ?? L("이전", "Previous")}
+                </button>
+                <button type="button" className="con-btn" aria-disabled={!nextPage || undefined} onClick={() => turn(nextPage?.id)}>
+                  {nextPage?.label ?? L("다음", "Next")}<FarmIcon name="chevron" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {/* Told above the page, so it stays in sight when the page opens at the cited part. */}
+        <div className="con-library-told" role="status">
+          {unchecked && state === "ready" && (
+            <p className="con-library-note">
+              {L("원본이 있는지 확인하지 못해 추출한 글로 보여 줍니다.", "Could not check for the original, so the extracted text is shown.")}{" "}
+              <button type="button" className="con-link" onClick={retry}>{L("원본 다시 확인", "Check for the original again")}</button>
             </p>
           )}
-        </div>
-        {onClose && <button type="button" className="fm-reader-close" aria-label={L("원문 닫기", "Close source")} onClick={onClose}><FarmIcon name="close" /></button>}
-      </header>
-      <div className="fm-reader-bar">
-        {target.passages.length > 1 && (
-          <div className="fm-reader-step" role="group" aria-label={L("인용한 곳", "Cited passages")}>
-            <button type="button" aria-label={L("이전 인용", "Previous passage")} disabled={index === 0} onClick={() => go(-1)}><FarmIcon name="back" /></button>
-            <span>{L(`인용 ${index + 1}/${target.passages.length}`, `Passage ${index + 1} of ${target.passages.length}`)}</span>
-            <button type="button" aria-label={L("다음 인용", "Next passage")} disabled={index >= target.passages.length - 1} onClick={() => go(1)}><FarmIcon name="chevron" /></button>
-          </div>
-        )}
-        {canOriginal && (
-          <div className="fm-segment fm-reader-mode" role="group" aria-label={L("보기 방식", "View")}>
-            <button type="button" aria-pressed={view === "original"} onClick={() => { chosen.current = true; setMode("original"); }}>{L("원본", "Original")}</button>
-            <button type="button" aria-pressed={view === "text"} onClick={() => { chosen.current = true; setMode("text"); }}>{L("추출한 글", "Extracted text")}</button>
-          </div>
-        )}
-        {pages.length > 1 && (
-          <div className="fm-reader-pages" role="group" aria-label={L("같은 자료의 다른 쪽", "Other pages of this guide")}>
-            <button type="button" disabled={!prevPage} onClick={() => prevPage && setPageDoc(prevPage.id)}>
-              <FarmIcon name="back" />{prevPage?.page ? L(`${prevPage.page}쪽`, `p. ${prevPage.page}`) : L("이전 쪽", "Previous")}
-            </button>
-            <button type="button" disabled={!nextPage} onClick={() => nextPage && setPageDoc(nextPage.id)}>
-              {nextPage?.page ? L(`${nextPage.page}쪽`, `p. ${nextPage.page}`) : L("다음 쪽", "Next")}<FarmIcon name="chevron" />
-            </button>
-          </div>
-        )}
-      </div>
-      {view === "text" && marks.size > 0 && (
-        <p className="fm-reader-legend">
-          {readKinds && <span><i className="fm-mark-read" aria-hidden="true" />{L("AI에게 넘긴 부분", "Given to the AI")}</span>}
-          {readKinds && <span><i className="fm-mark-retrieved" aria-hidden="true" />{L("같은 검색 조각", "Rest of the passage found")}</span>}
-          {target.passages.some((p) => p.kind === "quote") && <span><i className="fm-mark-quote" aria-hidden="true" />{L("인용한 문장", "Quoted sentence")}</span>}
-        </p>
-      )}
-      {statusLost && state === "ready" && (
-        <p className="fm-book-failed" role="status">
-          {L("서버에 연결하지 못해 원본을 확인하지 못했습니다. 추출한 글로 보여 줍니다.", "Could not reach the server to check for the original, so the extracted text is shown.")}{" "}
-          <button type="button" className="fm-link-button" onClick={() => setAttempt((n) => n + 1)}>{L("다시 확인", "Check again")}</button>
-        </p>
-      )}
-      {failed && <p className="fm-book-failed" role="status">{L(`원본을 열지 못해 추출한 글로 보여 줍니다. ${failed}`, `The original could not be opened, so the extracted text is shown. ${failed}`)}</p>}
-      {view === "original" && original?.origin === "local_changed" && (
-        <p className="fm-book-failed" role="status">{L("이 원본은 자료를 모은 뒤 다시 받은 파일이라 일부가 다를 수 있습니다.", "This original was downloaded again after the guide was collected, so parts of it may differ.")}</p>
-      )}
-      {view === "original" && quoteMissing && (
-        <p className="fm-book-failed" role="status">
-          {quoteLike
-            ? L("이 자료는 원문을 요약해 담아 인용한 글과 같은 글은 원본에 없습니다. 같은 내용을 담은 원문 문장을 점선으로 표시했습니다.", "This guide was kept as a summary, so the cited words are not in the original. The original sentences that say the same are underlined with dashes.")
-            : L("이 인용은 원본의 글과 달라 원본에서 찾지 못했습니다(요약이나 번역으로 담긴 자료 등).", "This passage reads differently in the original, so it could not be found there (a guide kept as a summary or a translation, for example).")}{" "}
-          <button type="button" className="fm-link-button" onClick={() => { chosen.current = true; setMode("text"); }}>{L("추출한 글에서 보기", "See it in the extracted text")}</button>
-        </p>
-      )}
-      <div className={`fm-reader-body ${view === "original" ? "is-original" : ""}`} ref={bodyRef} lang={korean(doc?.chunks[0]?.text)}>
-        {(state === "loading" || (state === "ready" && waiting)) && <p className="fm-hint" role="status">{L("원문을 불러오는 중…", "Loading the source…")}</p>}
-        {state === "error" && (missing
-          ? <p role="alert">{L("이 자료를 찾지 못했습니다. 자료가 지워졌거나 이 농장에서 볼 수 없는 자료입니다.", "This guide was not found. It may have been removed or is not visible on this farm.")}</p>
-          : (
-            <div className="fm-reader-retry" role="alert">
-              <p>{L("서버에 연결하지 못해 원문을 불러오지 못했습니다.", "Could not reach the server to load the source.")}</p>
-              <button type="button" onClick={() => setAttempt((n) => n + 1)}>{L("다시 불러오기", "Try again")}</button>
-            </div>
-          ))}
-        {state === "ready" && doc && view === "text" && !waiting && (
-          doc.chunks.length ? doc.chunks.map((chunk) => (
-            <p key={chunk.id} className="fm-reader-chunk" data-chunk={chunk.id}>
-              {segments(chunk.text, marks.get(chunk.id) ?? []).map((s, i) =>
-                s.kind ? <mark key={i} className={`fm-mark-${s.kind}`}>{s.text}</mark> : <span key={i}>{s.text}</span>,
-              )}
+          {failed && (
+            <p className="con-library-note">
+              {state === "ready" ? L("원본을 열지 못해 추출한 글로 보여 줍니다.", "The original could not be opened, so the extracted text is shown.") : L("원본을 열지 못했습니다.", "The original could not be opened.")} {failed.why}{" "}
+              <button type="button" className="con-link" onClick={() => { setFailure(null); bodyRef.current?.focus({ preventScroll: true }); }}>{L("원본 다시 열기", "Open the original again")}</button>
             </p>
-          )) : <p className="fm-hint">{L("이 자료에서 추출한 글이 없습니다.", "No text was extracted from this document.")}</p>
-        )}
-        {state === "ready" && doc && view === "original" && original && (
-          <Suspense fallback={<p className="fm-hint" role="status">{L("원본 보기를 준비하는 중…", "Preparing the original…")}</p>}>
-            <OriginalViewer
-              farmId={farmId}
-              documentId={doc.id}
-              status={original}
-              sourceUrl={doc.source_url && /^https?:/i.test(doc.source_url) && !isFileUrl(doc.source_url) ? doc.source_url : null}
-              highlights={highlights}
-              focusPage={original.page ?? pageNumber(locator)}
-              jump={jump}
-              onMarked={(located, like) => { setMarked(located); setSimilar(like ?? null); }}
-              onFail={setFailed}
-            />
-          </Suspense>
-        )}
-      </div>
-      <footer className="fm-reader-foot">
-        {siteLink && (
-          <a href={siteLink} target="_blank" rel="noreferrer">
-            {isFileUrl(doc?.source_url) ? L("원문 파일 열기", "Open the source file") : passageText ? L("원문 사이트에서 이 부분 보기", "See this part on the source site") : L("원문 사이트 열기", "Open the source site")}
-            <FarmIcon name="external" />
-          </a>
-        )}
-        {onOpenLibrary && doc && <button type="button" onClick={() => onOpenLibrary(doc.id, passageText)}>{L("자료 전체 읽기", "Read the whole guide")}</button>}
-        {target.responseId && passage && (flagged.includes(flagKey)
-          ? <span className="fm-reader-flagged" role="status"><FarmIcon name="check" />{L("질문과 관계없다고 기록함", "Recorded as not fitting")}</span>
-          : <button type="button" className="fm-reader-flag" onClick={() => void flag()} title={L("검색 평가 자료로만 남깁니다. 답변과 자료는 바뀌지 않습니다.", "Kept for evaluating search only. The answer and the guide do not change.")}><FarmIcon name="flag" />{L("질문과 관계없음", "Does not fit the question")}</button>)}
-        {flagError && <small role="alert">{flagError}</small>}
-      </footer>
-    </section>
+          )}
+          {view === "original" && original?.origin === "local_changed" && (
+            <p className="con-library-note">{L("이 원본은 자료를 모은 뒤 다시 받은 파일이라 일부가 다를 수 있습니다.", "This original was downloaded again after the guide was collected, so parts of it may differ.")}</p>
+          )}
+          {view === "original" && quoteMissing && (
+            <p className="con-library-note">
+              {quoteLike
+                ? L("요약해 담은 자료라 같은 글은 원본에 없습니다. 같은 내용을 담은 문장에 점선을 그었습니다.", "This guide was kept as a summary, so the same words are not in the original. The sentences that say the same are underlined with dashes.")
+                : L("같은 글을 원본에서 찾지 못했습니다. 요약하거나 번역해 담은 자료일 수 있습니다.", "The same words were not found in the original. The guide may have been kept as a summary or a translation.")}{" "}
+              <button type="button" className="con-link" onClick={readText}>{L("추출한 글에서 보기", "See it in the extracted text")}</button>
+            </p>
+          )}
+          {view === "original" && located?.located.some(Boolean) && <p className="con-library-quiet">{given.some((p) => p.kind === "read") ? L("색칠한 곳은 AI에게 넘긴 부분입니다.", "Tinted parts were given to the AI.") : L("색칠한 곳은 인용한 문장입니다.", "The tinted sentence was quoted.")}</p>}
+        </div>
+        <div
+          className={`con-library-sourcebody ${view === "original" ? "is-original" : ""}`}
+          ref={bodyRef}
+          // The keyboard scrolls the source from here, also when it holds no button to stop at.
+          tabIndex={0}
+          role="group"
+          aria-label={view === "original" ? L("원본", "Original") : L("원문", "Source text")}
+        >
+          {(state === "loading" || (state === "ready" && waiting)) && <p className="con-empty" role="status">{L("원문을 불러오는 중", "Loading the source")}</p>}
+          {(state === "missing" || state === "lost") && view === "text" && (
+            <>
+              <div className="con-library-absent">
+                <p role="status">{state === "lost" ? L("서버에 연결하지 못해 원문을 받지 못했습니다.", "Could not reach the server to load the source.")
+                  : replaying() ? L("원문은 이 기록에 없습니다.", "The source text is not in this record.")
+                    : L("원문을 찾지 못했습니다. 지워졌거나 이 농장에서 볼 수 없는 자료입니다.", "The source was not found. The guide was removed or is not visible on this farm.")}</p>
+                {state === "lost" && <button type="button" className="con-btn" onClick={retry}>{L("다시 받기", "Try again")}</button>}
+              </div>
+              {given.map((p) => <GivenPart key={`${p.chunkId ?? ""}:${p.text!.slice(0, 24)}`} head={p.kind === "read" ? L("AI에게 넘긴 부분", "Given to the AI") : L("인용한 문장", "Quoted sentence")} text={p.text!} printed={printed} level={3} />)}
+            </>
+          )}
+          {state === "ready" && doc && view === "text" && !waiting && (
+            doc.chunks.length ? doc.chunks.map((chunk) => <SourceChunk key={chunk.id} id={chunk.id} text={chunk.text} marks={marks.get(chunk.id) ?? []} printed={printed} />)
+              : <p className="con-empty">{L("이 자료에서 추출한 글이 없습니다.", "No text was extracted from this document.")}</p>
+          )}
+          {about && view === "original" && original && (
+            <Suspense fallback={<p className="con-empty" role="status">{L("원본 보기를 준비하는 중", "Preparing the original")}</p>}>
+              <OriginalViewer
+                farmId={farmId}
+                documentId={about.id}
+                status={original}
+                sourceUrl={url && !isFileUrl(url) ? url : null}
+                highlights={highlights}
+                focusPage={original.page ?? pageNumber(locator)}
+                jump={jump}
+                onMarked={(found, similar) => setMarked({ id: about.id, located: found, similar })}
+                onFail={(why) => setFailure({ id: about.id, why })}
+              />
+            </Suspense>
+          )}
+        </div>
+        <footer className="con-library-sourcefoot">
+          {onOpenLibrary && about && <button type="button" className="con-btn" onClick={() => onOpenLibrary(about.id, passageText)}><FarmIcon name="book" />{L("자료 전체 읽기", "Read the whole guide")}</button>}
+          {siteLink && (
+            <a className="con-btn" href={siteLink} target="_blank" rel="noreferrer">
+              {isFileUrl(url) ? L("원문 파일", "Source file") : passageText ? L("원문 사이트에서 이 부분 보기", "Open at the source") : L("원문 사이트", "Source site")}
+              <FarmIcon name="external" />
+            </a>
+          )}
+          {target.responseId && onPage && (flagged.includes(flagKey)
+            ? <span className="con-library-flagged" role="status"><FarmIcon name="check" />{L("질문과 관계없다고 기록함", "Recorded as not fitting")}</span>
+            : <button type="button" className="con-btn con-library-flag" onClick={() => void flag()} title={L("AI가 자료를 잘 찾는지 살피는 데만 씁니다. 답변과 자료는 바뀌지 않습니다.", "Used only to check how well the AI finds its sources. The answer and the guide do not change.")}><FarmIcon name="flag" />{L("질문과 관계없음", "Does not fit the question")}</button>)}
+          {flagError && <p role="alert">{flagError}</p>}
+        </footer>
+      </section>
+      {/* After the source, so it stands before it is told what lies under it. */}
+      {fills && <Cover of={rootRef} />}
+    </>
+  );
+}
+
+/** A stored passage of the document. One the AI found has a word at its head; when only a part of it was given to the AI, that part is marked in it. */
+function SourceChunk({ id, text, marks, printed }: { id: string; text: string; marks: Mark[]; printed: boolean }) {
+  const given = marks.find((m) => m.kind === "read");
+  const cited = marks.some((m) => m.kind === "retrieved" || m.kind === "read");
+  const quoted = marks.some((m) => m.kind === "quote");
+  const whole = !given || given.end - given.start >= text.length * 0.9;
+  const shown = marks.filter((m) => m.kind !== "retrieved" && !(m.kind === "read" && whole));
+  return (
+    <div className={`con-library-text con-library-chunk ${cited ? "is-cited" : ""}`} data-chunk={id} lang={korean(text)}>
+      {(cited || quoted) && (
+        <p className="con-library-citedby">
+          {cited && <b>{whole ? L("AI에게 넘긴 부분", "Given to the AI") : L("AI가 찾은 부분", "Found by the AI")}</b>}{" "}
+          {cited && !whole && L("진한 곳을 AI에게 넘겼습니다.", "The darker part was given to it.")}{" "}
+          {quoted && L("밑줄 친 문장을 인용했습니다.", "The underlined sentence was quoted.")}
+        </p>
+      )}
+      {typeset(settingOf(text, printed), shown, { level: 3 })}
+    </div>
   );
 }

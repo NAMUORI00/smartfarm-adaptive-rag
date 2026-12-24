@@ -1,0 +1,225 @@
+/* The log: a duty book on the left, the chosen line's record on the right.
+   Every line of the book stands on the same columns, whichever day it is under. */
+.con-log { overflow: hidden; container: con-log / inline-size; }
+.con-log-body { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.con-log-body > .con-stale { grid-row: 1; }
+.con-log-panes { grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 31cqw, 600px); min-height: 0; }
+.con-log-panes > .con-empty { align-content: start; }
+
+/* -------------------------------------------------------------- head */
+.con .con-log-kinds button { gap: 7px; }
+/* The buttons reach over the switch's own frame, so each is a full 40px while the switch stands level with the field beside it. */
+.con .con-log-kinds button, .con .con-log-zones button { min-height: var(--tap-2); margin-block: -1px; padding: 0 12px; }
+.con-log-kinds span { font-weight: 400; font-variant-numeric: tabular-nums; }
+/* The field gives way before the buttons after it drop to a second line. */
+.con .con-log-find { flex: 1 1 120px; max-width: 176px; }
+.con .con-log-find input { width: 100%; padding-right: 6px; }
+.con-log-when, .con-log-dates { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.con .con-log-when :is(select, input) { min-height: var(--tap-2); margin: 0; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con .con-log-when :is(select, input):hover { border-color: var(--muted); }
+.con .con-log-when select { width: auto; }
+.con .con-log-dates input { width: 142px; }
+.con-log-dates i { color: var(--muted); font-style: normal; }
+.con-log-find input::-webkit-search-cancel-button { cursor: pointer; }
+/* Where one line does not hold it all: the name and the page's own buttons first, the filters under them. */
+.con-log-break { display: none; }
+.con-log.is-tight > .con-head { row-gap: 0; }
+.con-log.is-tight .con-log-break { display: block; order: 1; flex: 0 0 100%; height: 0; }
+.con-log.is-tight :is(.con-log-kinds, .con-log-zones, .con-log-when, .con-log-find) { order: 2; margin-top: 8px; }
+.con .con-log.is-tight .con-log-find { width: auto; max-width: none; }
+@container con-log (max-width: 560px) {
+  .con-log-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 0 100%; }
+  .con .con-log-kinds button { justify-content: center; }
+  .con .con-log-kinds button:nth-child(4) { border-left: 0; }
+  .con .con-log-kinds button:nth-child(n + 4) { border-top: 1px solid var(--line); }
+  /* Two dates of one's own go under the choice that asked for them, each half the width. */
+  .con-log-when { flex: 1 1 130px; flex-wrap: wrap; }
+  .con-log-when:has(.con-log-dates) { flex: 1 0 100%; }
+  .con .con-log-when select { flex: 1 1 100px; }
+  .con-log-dates { flex: 1 0 100%; }
+  .con .con-log-dates input { flex: 1 1 0; width: 0; min-width: 0; }
+}
+
+/* -------------------------------------------------------------- list */
+.con-log-list { min-width: 0; min-height: 0; padding-bottom: 24px; overflow: auto; overscroll-behavior: contain; scroll-padding: calc(var(--con-log-pinned, 0px) + 36px) 0 24px; container: con-log-list / inline-size; }
+.con-log-day { position: sticky; top: var(--con-log-pinned, 0px); z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--paper-2); color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-log-day b { color: var(--ink); font-weight: 700; }
+.con-log-open.is-pinned { position: sticky; top: 0; z-index: 2; background: var(--paper); }
+.con-log-open .con-log-day { position: static; }
+
+.con-log-end { padding: 14px 20px 0; color: var(--muted); font-size: var(--fs-1); }
+
+.con-log-row { display: grid; grid-template-columns: 54px 88px 108px minmax(0, 1fr) 84px 148px; align-items: center; gap: 0 14px; min-height: max(44px, var(--tap-2)); padding: 5px 20px; border-bottom: 1px solid var(--line); background: var(--paper); font-size: var(--fs-2); cursor: pointer; }
+.con-log-row:lang(en) { grid-template-columns: 54px 92px 104px minmax(0, 1fr) 84px 148px; }
+.con-log-row:hover { background: var(--paper-2); }
+.con-log-row[aria-selected="true"] { background: var(--accent-soft); }
+.con-log-row:focus { outline: none; }
+.con-log-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.con-log-row.is-open { min-height: 56px; }
+.con .con-log-time { display: block; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.con .con-log-time.is-age { color: var(--ink); font-weight: 600; }
+.con-log-kind { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); white-space: nowrap; }
+.con-log-kind .fm-icon { width: 17px; height: 17px; flex: none; }
+.con-log-row.is-open:has(.is-danger) .fm-icon { color: var(--danger); }
+.con-log-row.is-open:has(.is-attention) .fm-icon { color: var(--warn); }
+.con-log-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A name is never cut to make room for its note: the note goes under it, and a long name takes a second line. */
+.con-log-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; }
+.con-log-text b { display: -webkit-box; max-width: 100%; overflow: hidden; font-weight: 600; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.con .con-log-text small { display: block; flex: none; color: var(--muted); font-size: var(--fs-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.con-log-by { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.con-log-by.is-ai, .con .con-log-d-part.is-ai h4 { color: var(--research-ink); }
+.con-log-result { overflow: hidden; font-weight: 600; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+:is(.con-log-result, .con-log-lines span, .con-log-d-when b).is-danger { color: var(--danger); }
+:is(.con-log-result, .con-log-lines span, .con-log-d-when b).is-attention { color: var(--warn); }
+:is(.con-log-result, .con-log-lines span, .con-log-d-when b).is-ok { color: var(--ok-ink); }
+.con-log-result.is-plain, .con-log-result.is-info { color: var(--muted); font-weight: 500; }
+/* With room to spare the columns stay together at the left, so an eye does not have to cross the screen for a result. */
+@container con-log-list (min-width: 1100px) {
+  .con-log-row { grid-template-columns: 62px 100px 124px minmax(0, 440px) 104px minmax(148px, 1fr); gap: 0 18px; }
+  .con-log-row:lang(en) { grid-template-columns: 62px 104px 120px minmax(0, 580px) 104px minmax(148px, 1fr); }
+}
+/* With less, who did it goes under what was done. A line that has a note there already names its kind. */
+@container con-log-list (max-width: 860px) {
+  .con-log-row { grid-template-columns: 54px 84px 96px minmax(0, 1fr) 144px; gap: 0 12px; }
+  .con-log-row:lang(en) { grid-template-columns: 54px 92px 88px minmax(0, 1fr) 144px; }
+  .con-log-row > .con-log-time { grid-area: 1 / 1 / span 2; }
+  .con-log-row > .con-log-kind { grid-area: 1 / 2 / span 2; }
+  .con-log-row > .con-log-where { grid-area: 1 / 3 / span 2; }
+  .con-log-row > .con-log-text { grid-area: 1 / 4 / span 2; }
+  .con-log-row:not(:has(small, .con-log-by:empty)) > .con-log-text { grid-row: 1; }
+  .con-log-row > .con-log-by { grid-area: 2 / 4; font-size: var(--fs-1); }
+  .con-log-row > .con-log-result { grid-area: 1 / 5 / span 2; }
+  .con-log-row:has(small) .con-log-by, .con-log-by:empty { display: none; }
+}
+@container con-log-list (max-width: 680px) {
+  .con-log-row { grid-template-columns: 50px 76px 88px minmax(0, 1fr) auto; }
+  .con-log-row:lang(en) { grid-template-columns: 50px 92px 76px minmax(0, 1fr) auto; }
+  .con-log-text { display: grid; gap: 1px; }
+  .con-log-text b { -webkit-line-clamp: 3; }
+  .con .con-log-text small { white-space: normal; }
+}
+/* On a phone a line is two: the time over its kind, the work over its place, how it ended over who did it. */
+@container con-log-list (max-width: 600px) {
+  .con-log-row, .con-log-row.is-open { grid-template-columns: 48px max-content minmax(0, 1fr) auto; align-items: start; align-content: center; gap: 1px 12px; min-height: 60px; padding-block: 9px; }
+  /* "11 days" and "Equipment" are wider than any clock time. */
+  .con-log-row:lang(en) { grid-template-columns: 62px max-content minmax(0, 1fr) auto; }
+  .con-log-row > .con-log-time { grid-area: 1 / 1; }
+  .con-log-row > .con-log-kind { grid-area: 2 / 1; font-size: var(--fs-1); }
+  .con-log-row > .con-log-where { grid-area: 2 / 2; color: var(--muted); font-size: var(--fs-1); }
+  .con-log-row > .con-log-result { grid-area: 1 / 4; max-width: 36cqw; text-align: right; text-wrap: balance; white-space: normal; }
+  .con-log-row > .con-log-by { grid-area: 2 / 3 / auto / span 2; justify-self: end; }
+  .con-log-kind .fm-icon { display: none; }
+  .con-log-text { display: contents; }
+  .con-log-text b { grid-area: 1 / 2 / auto / span 2; -webkit-line-clamp: 5; }
+  .con .con-log-text small { grid-area: 2 / 3 / auto / span 2; justify-self: end; max-width: 100%; text-align: right; }
+}
+
+/* ------------------------------------------------------------ record */
+.con-log-detail { min-width: 0; min-height: 0; padding-bottom: 32px; overflow: auto; overscroll-behavior: contain; border-left: 1px solid var(--line-strong); background: var(--paper); }
+.con-log-d-head { padding: 14px 20px 16px; }
+.con .con-log-d-kind { display: flex; align-items: center; gap: 7px; min-height: 22px; color: var(--muted); font-size: var(--fs-2); }
+.con-log-d-kind b { color: var(--ink); font-weight: 600; }
+.con-log-d-kind .fm-icon { width: 17px; height: 17px; flex: none; }
+.con .con-log-d-head h3 { width: fit-content; max-width: 100%; margin: 4px 0 0; font-size: var(--fs-4); font-weight: 700; line-height: 1.35; }
+.con .con-log-d-when { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: 3px; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-log-d-when b { color: var(--ink); font-weight: 700; }
+.con-log-d-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.con-log-d-acts .con-btn .fm-icon { width: 18px; height: 18px; }
+.con-log-d-said { flex-basis: 100%; color: var(--ink); font-size: var(--fs-2); }
+.con-log-d-said:empty { display: none; }
+
+.con-log-d-part { padding: 14px 20px 0; }
+.con .con-log-d-part h4 { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 10px 0 8px; font-size: var(--fs-3); font-weight: 700; }
+.con .con-log-d-part h4 small { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-1); font-weight: 400; font-variant-numeric: tabular-nums; }
+.con-log-d-part.is-text p { font-size: var(--fs-2); line-height: 1.6; }
+.con-log-d-part.is-text p + p { margin-top: 6px; }
+.con .con-log-d-none { display: flex; gap: 12px; padding: 2px 0 6px; color: var(--muted); }
+.con-log-d-none b { color: var(--ink); font-weight: 600; }
+
+.con-log-facts { display: grid; margin: 14px 20px 0; border-top: 1px solid var(--line); }
+.con-log-facts > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.con-log-facts dt { color: var(--muted); }
+.con-log-facts dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.con .con-log-facts time { display: inline; color: var(--muted); font-size: var(--fs-2); font-weight: 400; }
+.con .con-log-facts .con-link { justify-content: flex-start; min-height: var(--tap-2); margin: -9px 0; padding: 9px 0; text-align: left; }
+
+/* What stood before, and what was asked for. */
+.con-log-change { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; gap: 12px; margin: 0 20px; padding: 12px 0 14px; border-block: 1px solid var(--line-strong); }
+.con-log-change > span { color: var(--muted); font-size: var(--fs-4); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.con-log-change > .is-after { color: var(--ink); font-weight: 700; }
+.con .con-log-change small { display: block; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-log-change .fm-icon { width: 20px; height: 20px; color: var(--muted); }
+.con-log-change + .con-log-facts { border-top: 0; margin-top: 0; }
+
+/* A reading before and after the moment. */
+.con-log-markkey { width: 1px; height: 12px; background: var(--muted); }
+.con-log-reading { margin: 0; }
+.con-log-reading + .con-log-reading { margin-top: 12px; }
+.con-log-reading figcaption { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 14px; padding-bottom: 4px; }
+.con-log-reading figcaption b { font-weight: 600; }
+.con-log-reading figcaption span { color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-log-reading em { margin-left: 4px; color: var(--ink); font-size: var(--fs-2); font-style: normal; font-weight: 700; }
+.con .con-log-reading time { display: inline; margin: 0 2px 0 2px; color: var(--muted); font-size: var(--fs-1); }
+
+/* Short tables inside a record. */
+.con-log-lines { border-top: 1px solid var(--line-strong); }
+.con-log-lines > div { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 40px; padding: 6px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.con-log-lines > .con-log-lines-head { min-height: 30px; padding: 0; color: var(--muted); font-size: var(--fs-1); }
+.con-log-lines span { min-width: 0; }
+.con-log-lines span:first-child { color: var(--muted); white-space: nowrap; }
+.con-log-lines span:last-child { font-weight: 500; text-align: right; }
+.con-log-lines span:last-child:where(:not(.is-ok, .is-attention, .is-danger)) { color: var(--muted); }
+.con-log-lines-head span:last-child { font-weight: 400; }
+.con-log-lines b { font-weight: 600; }
+.con-log-lines em { font-size: var(--fs-1); font-style: normal; font-weight: 600; }
+.con-log-lines em.is-danger { color: var(--danger); }
+.con-log-lines em.is-attention { color: var(--warn); }
+.con .con-log-lines small { display: block; margin-top: 1px; color: var(--muted); font-size: var(--fs-1); }
+.con-log-lines .is-link { position: relative; }
+.con-log-lines .is-link:hover { background: var(--paper-2); }
+.con-log-lines .is-link:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.con .con-log-lines button { display: block; width: 100%; min-height: var(--tap-2); margin: -6px 0; padding: 6px 0; border: 0; background: none; font-size: var(--fs-2); font-weight: 400; line-height: 1.45; text-align: left; }
+.con-log-lines button::after { content: ""; position: absolute; inset: 0; }
+.con-log-lines button:focus-visible { outline: none; }
+.con-log-lines button:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.con .con-log-more { justify-content: center; width: 100%; min-height: 40px; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--accent-ink); font-weight: 600; }
+.con .con-log-more:hover { background: var(--paper-2); }
+
+.con-log-detail .con-case-evidence { border-top-color: var(--line-strong); }
+.con-log-detail .con-case-file { padding: 16px 20px 0; }
+
+/* The frame the camera's record rests on, with the outline of what was seen. */
+.con .con-log-shot { position: relative; margin: 0 20px; border: 1px solid var(--line-strong); }
+.con-log-shot img { display: block; width: 100%; height: auto; }
+.con .con-log-shot p { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--bar); color: var(--bar-muted); font-size: var(--fs-1); }
+.con-log-shot > i { position: absolute; border: 2px solid var(--bar-ink); outline: 1px solid var(--bar); }
+.con-log-shot > i.is-open { border-color: var(--lamp-warn); }
+.con-log-shot figcaption { position: absolute; top: 0; left: 0; padding: 3px 9px; background: var(--bar); color: var(--bar-ink); font-size: var(--fs-1); font-weight: 600; }
+
+/* ------------------------------------------------------- one column */
+.con-log-back { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.con .con-log-back h2 { margin: 0; font-size: var(--fs-3); font-weight: 700; }
+.con-log.is-one .con-log-panes { grid-template-columns: minmax(0, 1fr); }
+.con-log.is-one .con-log-detail { border-left: 0; }
+
+@media (max-width: 899px) {
+  .con-log { display: block; overflow: auto; overscroll-behavior: contain; }
+  .con-log-body, .con-log-panes { display: block; }
+  .con-log-list, .con-log-detail { overflow: visible; }
+  .con-log > .con-head { column-gap: 8px; padding: 6px 16px 12px; }
+  .con .con-log-kinds button, .con .con-log-zones button { min-height: var(--tap-2); margin-block: 0; }
+  .con .con-log-zones button { margin-block: -1px; }
+  .con .con-log-find input, .con .con-log-when :is(select, input) { min-height: var(--tap-2); }
+  .con .con-log-when :is(select, input) { font-size: var(--fs-3); }
+  .con-log .con-btn, .con .con-log-more { min-height: var(--tap-2); }
+  .con-log .con-stale, .con-log-panes > .con-empty { padding-inline: 16px; }
+  .con-log-back { position: sticky; top: 0; z-index: 3; }
+  .con-log-day, .con-log-row, .con-log-end { padding-inline: 16px; }
+  .con-log-d-head, .con-log-d-part { padding-inline: 16px; }
+  .con-log-facts, .con-log-change, .con .con-log-shot { margin-inline: 16px; }
+  .con-log-detail .con-case-file { padding-inline: 16px; }
+  .con-log-lines > div:not(.con-log-lines-head), .con .con-log-lines button { min-height: 48px; }
+  .con .con-log-facts .con-link { min-height: var(--tap-2); }
+  .con .con-log-d-acts .fm-primary { min-height: var(--tap-2); }
+}

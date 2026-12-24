@@ -22,7 +22,7 @@ export type Mark = Span & { kind: MarkKind };
 export type Segment = { text: string; kind: MarkKind | null; start: number; end: number };
 
 /** The text with each whitespace run as one space, and for every kept character its index in the original. */
-export function collapse(text: string): { text: string; index: number[] } {
+function collapse(text: string): { text: string; index: number[] } {
   let out = "";
   const index: number[] = [];
   let space = true;
@@ -134,7 +134,7 @@ export function passagePlaces(locators: (string | null | undefined)[]): string |
   }
   if (pages.size) {
     const list = [...pages].sort((a, b) => a - b).join(", ");
-    return L(`${list}쪽`, `p. ${list}`);
+    return L(`${list}쪽`, `${pages.size > 1 ? "pp." : "p."} ${list}`);
   }
   return other ? readableLocator(other) : null;
 }
@@ -161,52 +161,4 @@ export function bookKey(doc: { id: string; sourceGroupId?: string | null; source
   }
   const group = doc.sourceGroupId?.replace(/#pages:\d+(?:-\d+)?$/, "");
   return group || doc.id;
-}
-
-/**
- * Which text pieces of a PDF page carry a passage. A PDF splits its words into
- * pieces and spaces them its own way, so the page and the passage are both
- * compared with every space removed; a sentence the server trimmed is anchored
- * on its head and tail. Returns the first and last piece, or null.
- */
-export function locateInItems(items: string[], passage: string | null | undefined): { first: number; last: number } | null {
-  if (!passage) return null;
-  let text = "";
-  const owner: number[] = [];
-  items.forEach((item, i) => {
-    for (let k = 0; k < item.length; k += 1) {
-      if (/\s/.test(item[k])) continue;
-      text += item[k];
-      owner.push(i);
-    }
-  });
-  const wanted = trimMarks(passage).replace(/\s+/g, "").replace(/[.。]$/, "");
-  if (!wanted || !text) return null;
-  const at = text.indexOf(wanted);
-  if (at >= 0) return { first: owner[at], last: owner[at + wanted.length - 1] };
-  if (wanted.length >= 24) {
-    const head = wanted.slice(0, 14);
-    const tail = wanted.slice(-10);
-    const h = text.indexOf(head);
-    if (h >= 0) {
-      const t = text.indexOf(tail, h + head.length);
-      if (t >= 0 && t + tail.length - h <= wanted.length * 1.4) return { first: owner[h], last: owner[t + tail.length - 1] };
-    }
-  }
-  return null;
-}
-
-/** An answer's text with its source numbers split out: "…적온입니다 [1]." → ["…적온입니다", 1, "."]. */
-export function splitMarkers(text: string): (string | number)[] {
-  const out: (string | number)[] = [];
-  let last = 0;
-  for (const match of text.matchAll(/\[(\d{1,2})\](?!\()/g)) {
-    const at = match.index ?? 0;
-    // The number sits against the word it supports, as a footnote mark does.
-    if (at > last) out.push(text.slice(last, at).replace(/[ \t]+$/, ""));
-    out.push(Number(match[1]));
-    last = at + match[0].length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
 }

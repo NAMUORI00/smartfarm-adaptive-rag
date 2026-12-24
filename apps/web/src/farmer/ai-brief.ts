@@ -1,12 +1,19 @@
 import type { Actuator, Alert, AdvisorTurn, CultivationStrategyThreshold, Metric } from "../types";
 import type { CropCycle } from "../farm-spatial";
-import { L, place, term } from "./i18n.ts";
-import { daysUntil } from "./suggestions.ts";
+import { getLang, josa, L, place, term } from "./i18n.ts";
+import { shortPeriod } from "./console/crop-rows.ts";
+import { metricName, readAlertId } from "./console/incidents.ts";
+import { byHarvest, harvestState } from "./console/harvest.ts";
+import type { HarvestState } from "./console/harvest.ts";
 import { metricPrecision, relatedDeviceTargets } from "./sensor-links.ts";
+import { deviceName as nameOf } from "./console/device-words.ts";
 import { deviceLevel, deviceShortLabel } from "./stage-cues.ts";
 import { shortAlertTitle } from "./todo-engine.ts";
 import type { DemoCamera } from "./demo-cameras.ts";
 import type { DiseaseWatch, WeatherForecast } from "./assist-api.ts";
+import { quietItem } from "./console/camera-quiet.ts";
+import type { QuietCamera } from "./console/camera-quiet.ts";
+import type { Standing } from "./console/day-marks.ts";
 
 /**
  * The AI brief: what the farmer most wants to know first — where the problem
@@ -15,8 +22,7 @@ import type { DiseaseWatch, WeatherForecast } from "./assist-api.ts";
  * a reading checked against the other sensors of the same zone, a device's
  * own report, an unanswered change, a registered harvest date, an example
  * camera's saved analysis, an advice the assistant rechecked after a value
- * changed. When the AI alert analysis is available for an alert, its own
- * words replace the rule line (see `advisoryLines`).
+ * changed. The AI alert analysis stands apart under the item, as the AI's own words.
  */
 export type BriefTone = "danger" | "attention" | "info";
 export type BriefAnchor =
@@ -31,6 +37,8 @@ export type BriefGo = "reconnect" | "sensor" | "device" | "zone" | "harvest" | "
 
 export type BriefItem = {
   id: string;
+  /** Its number for the day, the same in every list, on the plan and on the wall (console/brief-numbers.ts). */
+  no?: number;
   tone: BriefTone;
   priority: number;
   anchor: BriefAnchor | null;
@@ -51,8 +59,12 @@ export type BriefItem = {
   /** The item rests on an example camera, not this farm's footage. */
   example?: boolean;
   since?: string | null;
+  /** How far past its date it is, for work that has a date instead of a beginning. */
+  late?: string;
   /** When the farmer marked the alert as seen (server record). */
   acknowledgedAt?: string | null;
+  /** What it stands for today, so that the same thing happening again is not taken for what was ticked (console/day-marks.ts). */
+  stands?: Standing;
   /** A reference-only item: the card carries the matching notice. */
   ref?: "disease" | "weather";
 };
@@ -65,17 +77,19 @@ export type CameraEventItem = {
 
 export type BriefInput = {
   connected: boolean;
-  alerts: Pick<Alert, "id" | "severity" | "title" | "detail" | "kind" | "zoneId" | "occurredAt">[];
+  alerts: (Pick<Alert, "id" | "severity" | "title" | "detail" | "kind" | "zoneId" | "occurredAt"> & Partial<Pick<Alert, "occurrenceId">>)[];
   metrics: Pick<Metric, "key" | "label" | "value" | "unit" | "status" | "quality" | "zoneId">[];
   thresholds: Pick<CultivationStrategyThreshold, "metric" | "lower" | "upper">[];
-  actuators: Pick<Actuator, "key" | "target" | "label" | "zoneId" | "state" | "health" | "effectiveValue" | "reportedValue" | "desiredValue" | "capability">[];
+  actuators: Pick<Actuator, "key" | "target" | "label" | "zoneId" | "state" | "health" | "mode" | "effectiveValue" | "reportedValue" | "desiredValue" | "capability">[];
   pending: { target: string; zoneId: string | null }[];
-  cycles: Pick<CropCycle, "bed_id" | "tier" | "crop" | "remaining_count" | "planned_harvest_from" | "status">[];
+  cycles: (Pick<CropCycle, "bed_id" | "tier" | "crop" | "remaining_count" | "planned_harvest_from" | "status"> & Partial<Pick<CropCycle, "planned_harvest_to">>)[];
   beds: { id: string; label: string; zone_id: string }[];
   zoneLabel: (id?: string | null) => string;
   cameras: DemoCamera[];
   /** Open records the camera readings raised (camera_feeds.py); when given, the saved example findings are not used. */
   cameraEvents?: CameraEventItem[];
+  /** Cameras that send no picture, or whose picture could not be read. */
+  quiet?: readonly QuietCamera[];
   turns: Pick<AdvisorTurn, "id" | "status" | "stateReview" | "queryContext" | "recordedAt">[];
   now?: number;
   /** alertId → when it was marked seen; seen items stay, lower in the list. */
@@ -95,13 +109,12 @@ const num = (m?: Pick<Metric, "value"> | null) => {
 };
 const show = (key: string, v: number) => v.toFixed(metricPrecision(key));
 const unitOf = (unit: string) => (unit === "%" || unit === "°C" ? unit : ` ${unit}`);
-/** The metric an alert is about, from its id ("farm:root_zone_temperature_c:threshold:high"). */
-export function alertMetricKey(alertId: string): string | null {
-  const part = alertId.split(":")[1];
-  return part && /_[a-z0-9]+$/.test(part) ? part : null;
-}
+/** The metric an alert is about, from its id: "farm:root_zone_temperature_c:threshold:high" in the first zone, "farm:zone-b:root_zone_temperature_c:threshold:high" in any other. */
+export const alertMetricKey = (alertId: string): string | null => readAlertId(alertId).metric;
+/** The irrigation rule only ever speaks of too little water. */
 function alertDirection(alertId: string): "high" | "low" | null {
-  return /threshold:high|:high\b/.test(alertId) ? "high" : /threshold:low|:low\b/.test(alertId) ? "low" : null;
+  const { rule } = readAlertId(alertId);
+  return rule === "high" || rule === "low" ? rule : rule === "flow" ? "low" : null;
 }
 // Values a greenhouse sensor cannot really report: the reading is the problem, not the room.
 function implausible(key: string, v: number): boolean {
@@ -114,23 +127,56 @@ function implausible(key: string, v: number): boolean {
 function plain(answer: string | null | undefined) {
   return (answer ?? "").replace(/^(예|네|아니요|아니오|Yes|No)[,.]\s*/i, "");
 }
-/** 이/가 after a Korean word: "환기팬이", "냉각기가". */
-function iGa(word: string) {
-  const last = word.trim().slice(-1);
-  const code = last.charCodeAt(0) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0 ? `${word}이` : `${word}가`;
+/** A Korean word with the particle its last syllable takes: "환기팬" + 이/가 gives "환기팬이", "냉각기" gives "냉각기가". */
+const withJosa = (word: string, closed: string, open: string) => `${word}${josa(word, closed, open)}`;
+/** A name inside an English sentence: "Root-zone temperature" goes small, "EC" and "pH" stay as they are written. */
+const inText = (name: string) => (getLang() === "en" && /^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
+
+/** Machines that run or stand still; a vent or a curtain is only somewhere between open and closed. */
+const RUNS: readonly string[] = ["heater", "ventilation_fan", "root_zone_chiller", "irrigation_pump"];
+/**
+ * Machines this reading would steer that go on by schedule. While the reading
+ * is in doubt nobody can change them here, so someone has to look at them.
+ */
+export const runningBySchedule = <D extends Pick<Actuator, "target" | "zoneId" | "mode" | "state" | "effectiveValue" | "reportedValue" | "capability">>(actuators: readonly D[], zoneId: string | null, metricKey: string | null): D[] => {
+  const steered: readonly string[] = metricKey ? relatedDeviceTargets(metricKey) : [];
+  return actuators.filter((d) => d.zoneId === zoneId && (d.mode === "scheduled" || d.mode === "assisted") && !!d.target && RUNS.includes(d.target) && steered.includes(d.target) && deviceLevel(d).on);
+};
+function stillRunning(names: string[], connected: boolean): string {
+  if (!names.length) return "";
+  const ko = names.map((n, i) => (i < names.length - 1 ? `${withJosa(n, "과", "와")} ` : n)).join("");
+  if (!connected) return L(`${withJosa(ko, "은", "는")} 마지막 수신 때 예약대로 가동 중이었습니다. 현장에서 확인하세요.`, `${names.map((n, i) => (i ? inText(n) : n)).join(" and ")} ${names.length > 1 ? "were" : "was"} running on schedule when last heard from. Check on site.`);
+  return L(`${withJosa(ko, "은", "는")} 예약대로 가동 중이니 현장에서 확인하세요.`, `${names.map((n, i) => (i ? inText(n) : n)).join(" and ")} ${names.length > 1 ? "are" : "is"} still running on schedule, so check on site.`);
 }
 const CROSS_CHECK = ["root_zone_temperature_c", "relative_humidity_pct", "air_temperature_c", "substrate_moisture_pct"];
 
 /**
  * A place and what was found there, without saying the same word twice:
- * "A구역 통로" and "통로 막힘 확인" read "A구역 통로 막힘 확인".
+ * "A구역 통로" and "통로 막힘 확인" read "A구역 통로 막힘 확인", "Zone A aisle"
+ * and "Aisle blocked" read "Zone A aisle blocked".
  */
-export function placeAndTitle(placeName: string, title: string): string {
-  const last = placeName.trim().split(/\s+/).at(-1) ?? "";
-  const rest = title.trim();
-  return last && rest.startsWith(`${last} `) ? `${placeName.trim()} ${rest.slice(last.length + 1)}` : `${placeName.trim()} ${rest}`;
+export function placeAndTitle(placeName: string, title: string, between = " "): string {
+  const name = placeName.trim(), rest = title.trim(), last = name.split(/\s+/).at(-1) ?? "";
+  return last && rest.toLowerCase().startsWith(`${last.toLowerCase()} `) ? `${name} ${rest.slice(last.length + 1)}` : `${name}${between}${rest}`;
 }
+
+/** The places the settings offer, for English screens. A name typed by hand stays as it was typed. */
+const TOWNS: Record<string, string> = { 제주: "Jeju", 철원: "Cheorwon", 평창: "Pyeongchang", 봉화: "Bonghwa" };
+export const townName = (label: string): string => L(label, TOWNS[label.trim()] ?? label);
+
+/** What can wait may be put away for the day. An alert has its own way to be answered; a lost line and a change without a result stand until they end. */
+export const canHide = (i: Pick<BriefItem, "alertId" | "go">) => !i.alertId && i.go !== "reconnect" && i.go !== "pending";
+/** An earlier version let more be put away, and kept it: only what may be is taken from the list. */
+export const isPutAway = (i: Pick<BriefItem, "id" | "alertId" | "go">, hidden: readonly string[]) => canHide(i) && hidden.includes(i.id);
+
+/** Whether a device's output stays away from what was asked of it; null when either is not reported. */
+function outputGap({ desiredValue: want, effectiveValue: got }: Pick<Actuator, "desiredValue" | "effectiveValue">): boolean | null {
+  if (want === undefined || want === null || got === undefined || got === null) return null;
+  return typeof want === "number" && typeof got === "number" ? Math.abs(want - got) >= 20 : typeof want === "boolean" && typeof got === "boolean" ? want !== got : false;
+}
+/** The items about a device that has since reported it is well. They carry no occurrence, so a mark on one ends here (console/day-marks.ts). */
+export const mendedItems = (actuators: readonly Pick<Actuator, "key" | "health" | "desiredValue" | "effectiveValue">[]): string[] =>
+  actuators.flatMap((d) => (d.health !== "normal" && d.health !== "degraded" ? [] : [`device:${d.key}`, ...(outputGap(d) === false ? [`output:${d.key}`] : [])]));
 
 export function buildBrief(input: BriefInput): BriefItem[] {
   const items: BriefItem[] = [];
@@ -143,7 +189,7 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     items.push({
       id: "reconnect", tone: "attention", priority: 100, anchor: null, go: "reconnect", ask: null, sources: ["sensor"],
       what: L("농장 데이터 수신 끊김", "Farm data disconnected"),
-      why: L("화면의 값은 마지막 수신값입니다. 연결이 돌아오면 다시 판단합니다.", "Values shown are the last received. The brief is redone once data returns."),
+      why: input.metrics.length ? L("화면의 값은 마지막 수신값입니다. 연결이 돌아오면 다시 판단합니다.", "Values shown are the last received. The brief is redone once data returns.") : L("아직 받은 농장 값이 없습니다. 연결되면 판단합니다.", "No farm data has been received yet. The brief is made once it arrives."),
       todo: L("다시 연결", "Reconnect"),
     });
   }
@@ -151,7 +197,7 @@ export function buildBrief(input: BriefInput): BriefItem[] {
   // Alerts: one item per zone and kind, the most severe first.
   const groups = new Map<string, BriefInput["alerts"]>();
   for (const a of input.alerts) {
-    const key = `${a.zoneId ?? "farm"}:${a.kind}`;
+    const key = `${a.zoneId ?? "farm"}:${a.kind}:${alertMetricKey(a.id) ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), a]);
   }
   const rank = { critical: 3, warning: 2, info: 1 } as const;
@@ -163,30 +209,33 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     const key = alertMetricKey(first.id);
     const metric = key ? input.metrics.find((m) => m.key === key && (!zoneId || m.zoneId === zoneId)) ?? null : null;
     const value = num(metric);
-    const label = metric ? term(metric.label) : term(shortAlertTitle(first.title));
+    // A sensor that sends nothing at all is not among the readings; the alert still says which one it is.
+    const label = metric ? term(metric.label) : metricName(key) ?? term(shortAlertTitle(first.title));
     const since = group.map((a) => a.occurredAt).filter(Boolean).sort()[0] ?? null;
-    const base = { alertId: first.id, since, tone: (critical ? "danger" : "attention") as BriefTone, askAt: { zoneId } };
+    const base = { alertId: first.id, since, tone: (critical ? "danger" : "attention") as BriefTone, askAt: { zoneId }, stands: { of: group.map((a) => a.occurrenceId || a.id), since } };
 
     if (first.kind === "sensor_health") {
       const others = input.metrics
         .filter((m) => m.zoneId === zoneId && m.key !== key && CROSS_CHECK.includes(m.key) && (m.quality ?? "good") === "good" && m.status === "normal")
         .slice(0, 2)
-        .map((m) => `${term(m.label)} ${show(m.key, num(m) ?? 0)}${unitOf(m.unit)}`);
+        .map((m, i) => `${i ? inText(term(m.label)) : term(m.label)} ${show(m.key, num(m) ?? 0)}${unitOf(m.unit)}`);
       const odd = key && value !== null && implausible(key, value);
       const sensorDevice = key === "air_temperature_c" ? deviceIn(zoneId, "air_temperature_sensor_reset") : null;
       const reading = metric && value !== null ? `${show(metric.key, value)}${unitOf(metric.unit)}` : null;
       items.push({
-        ...base, id: `alert:${zoneId}:sensor`, priority: critical ? 95 : 75,
+        ...base, id: `alert:${zoneId}:${key ?? "all"}:sensor`, priority: critical ? 95 : 75,
         anchor: sensorDevice && zoneId ? { kind: "device", zoneId, deviceKey: sensorDevice.key } : zoneId ? { kind: "zone", zoneId } : null,
         what: L(`${label} 센서 이상 의심`, `${label} sensor suspect`),
         why: [
           reading
             ? odd
-              ? L(`수신값 ${reading}는 온실에서 나오기 어려운 값입니다.`, `A reading of ${reading} is not possible in a greenhouse.`)
+              ? L(`수신값 ${reading}는 온실에서 나오기 어려운 값입니다.`, `A reading of ${reading} is unlikely in a greenhouse.`)
               : L(`수신값 ${reading}의 품질이 판단 기준에 못 미칩니다.`, `The ${reading} reading does not meet the quality bar.`)
             : L("센서 값의 품질이 판단 기준에 못 미칩니다.", "The sensor readings do not meet the quality bar."),
+          // What goes on by itself meanwhile comes before the reasoning: it is the part somebody has to go and see.
+          stillRunning(runningBySchedule(input.actuators, zoneId, key).map((d) => deviceShortLabel(d.target, d.label)), input.connected),
           others.length
-            ? L(`같은 구역 ${others.join(", ")}는 정상이라 실제 환경보다 센서 문제로 보입니다.`, `${others.join(" and ")} in the same zone read normal, so the sensor is the likelier problem.`)
+            ? L(`같은 구역 ${others.join(", ")}에는 이상 표시가 없어 실제 환경보다 센서 문제로 보입니다.`, `${others.join(" and ")} in the same zone carry no warning, so the sensor is the likelier problem.`)
             : "",
           L("점검 전까지 이 값으로 설비를 조절하지 않습니다.", "Equipment is not adjusted on this value until it is checked."),
         ].filter(Boolean).join(" "),
@@ -202,10 +251,10 @@ export function buildBrief(input: BriefInput): BriefItem[] {
       const device = target ? deviceIn(zoneId, target) : null;
       if (device) faultDevices.add(device.key);
       items.push({
-        ...base, id: `alert:${zoneId}:equipment`, priority: critical ? 92 : 82,
+        ...base, id: `alert:${zoneId}:${key ?? "all"}:equipment`, priority: critical ? 92 : 82,
         anchor: device && zoneId ? { kind: "device", zoneId, deviceKey: device.key } : zoneId ? { kind: "zone", zoneId } : null,
-        what: device ? L(`${term(device.label)} 이상`, `${term(device.label)} fault`) : term(shortAlertTitle(first.title)),
-        why: L("설비가 이상을 보고했습니다. 전원·통신과 현장 상태를 확인하세요.", "The equipment reported a fault. Check power, communication and the unit on site."),
+        what: device ? L(`${nameOf(device.target, device.label)} 이상`, `${nameOf(device.target, device.label)} fault`) : term(shortAlertTitle(first.title)),
+        why: L("설비가 이상을 보고했습니다. 전원, 통신, 현장 상태를 확인하세요.", "The equipment reported a fault. Check power, communication and the unit on site."),
         todo: L("설비 확인", "Check equipment"), go: device ? "device" : "zone",
         ask: device ? `${device.label} 고장 점검 방법` : null,
         sources: ["device"],
@@ -219,13 +268,15 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     const device = key ? relatedDeviceTargets(key).map((t) => deviceIn(zoneId, t)).find(Boolean) ?? null : null;
     const running = device ? deviceLevel(device).on : false;
     const range = threshold && threshold.lower !== null && threshold.upper !== null && metric
-      ? `${show(metric.key, threshold.lower)}–${show(metric.key, threshold.upper)}${unitOf(metric.unit)}` : null;
+      ? L(`${show(metric.key, threshold.lower)}~${show(metric.key, threshold.upper)}${unitOf(metric.unit)}`, `${show(metric.key, threshold.lower)} to ${show(metric.key, threshold.upper)}${unitOf(metric.unit)}`) : null;
     const reading = metric && value !== null ? `${show(metric.key, value)}${unitOf(metric.unit)}` : null;
     const deviceName = device ? term(deviceShortLabel(device.target, device.label)) : null;
     items.push({
-      ...base, id: `alert:${zoneId}:crop`, priority: critical ? 90 : 70,
+      ...base, id: `alert:${zoneId}:${key ?? "all"}:crop`, priority: critical ? 90 : 70,
       anchor: device && zoneId ? { kind: "device", zoneId, deviceKey: device.key } : zoneId ? { kind: "zone", zoneId } : null,
-      what: dir
+      what: key === "irrigation_flow_l_min" && /유량이 없/.test(first.detail)
+        ? L(`${label} 없음`, `No ${inText(label)}`)
+        : dir
         ? L(`${label} ${dir === "high" ? "높음" : "낮음"}`, `${label} ${dir === "high" ? "high" : "low"}`)
         : term(shortAlertTitle(first.title)),
       why: [
@@ -234,11 +285,11 @@ export function buildBrief(input: BriefInput): BriefItem[] {
           : reading ? L(`현재 ${reading}입니다.`, `Currently ${reading}.`) : "",
         device && deviceName
           ? running
-            ? L(`${iGa(deviceName)} 가동 중인데도 벗어나 있어 설비 상태를 확인해야 합니다.`, `${deviceName} is running yet the value is out of range; check the unit.`)
-            : L(`${iGa(deviceName)} 꺼져 있습니다.`, `${deviceName} is off.`)
+            ? L(`${withJosa(deviceName, "이", "가")} 가동 중인데도 벗어나 있어 설비 상태를 확인해야 합니다.`, `${deviceName} is running yet the value is out of range; check the unit.`)
+            : L(`${withJosa(deviceName, "이", "가")} 정지 상태입니다.`, `${deviceName} is off.`)
           : "",
-      ].filter(Boolean).join(" ") || L("관측과 설비를 함께 확인하세요.", "Check the readings and the equipment together."),
-      todo: device && deviceName ? (running ? L(`${deviceName} 확인`, `Check ${deviceName}`) : L(`${deviceName} 조절`, `Adjust ${deviceName}`)) : L("값 확인", "Check values"),
+      ].filter(Boolean).join(" ") || L("측정값과 설비를 함께 확인하세요.", "Check the readings and the equipment together."),
+      todo: device && deviceName ? (running ? L(`${deviceName} 확인`, `Check ${inText(deviceName)}`) : L(`${deviceName} 조절`, `Adjust ${inText(deviceName)}`)) : L("값 확인", "Check values"),
       go: device ? "device" : "zone",
       ask: metric ? `고추냉이 ${metric.label} ${dir === "low" ? "낮을 때" : "높을 때"} 관리` : null,
       sources: device ? ["sensor", "device"] : ["sensor"],
@@ -252,7 +303,7 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     items.push({
       id: `device:${d.key}`, tone: "attention", priority: 84, go: "device", sources: ["device"], askAt: { zoneId: d.zoneId },
       anchor: { kind: "device", zoneId: d.zoneId, deviceKey: d.key },
-      what: L(`${term(d.label)} ${offline ? "응답 없음" : "점검 필요"}`, `${term(d.label)} ${offline ? "not responding" : "needs service"}`),
+      what: L(`${nameOf(d.target, d.label)} ${offline ? "응답 없음" : "점검 필요"}`, `${nameOf(d.target, d.label)} ${offline ? "not responding" : "needs service"}`),
       why: offline
         ? L("장치가 보고를 보내지 않습니다. 전원과 통신을 확인하세요.", "The device sends no report. Check power and communication.")
         : L("장치가 이상을 보고했습니다. 현장에서 확인하세요.", "The device reported a fault. Check it on site."),
@@ -264,10 +315,10 @@ export function buildBrief(input: BriefInput): BriefItem[] {
   for (const p of input.pending) {
     const d = deviceIn(p.zoneId, p.target);
     items.push({
-      id: `pending:${p.zoneId}:${p.target}`, tone: "attention", priority: 80, go: "pending", ask: null, sources: ["device", "records"],
+      id: `pending:${p.zoneId}:${p.target}`, tone: "attention", priority: 80, go: "pending", ask: null, sources: ["device"],
       anchor: d && p.zoneId ? { kind: "device", zoneId: p.zoneId, deviceKey: d.key } : p.zoneId ? { kind: "zone", zoneId: p.zoneId } : null,
-      what: L(`${d ? term(d.label) : "설비"} 변경 결과 미확인`, `${d ? term(d.label) : "Equipment"} change unconfirmed`),
-      why: L("변경을 보낸 뒤 장치 응답을 받지 못했습니다. 같은 요청으로 결과만 다시 확인합니다.", "No reply came after the change was sent. Only the same request is checked again."),
+      what: L(`${d ? nameOf(d.target, d.label) : "설비"} 변경 결과 미확인`, `${d ? nameOf(d.target, d.label) : "Equipment"} change unconfirmed`),
+      why: L("변경을 보낸 뒤 장치 응답을 받지 못했습니다. 처리 기록에서 결과를 다시 확인합니다.", "No reply came after the change was sent. The result is looked up in the records."),
       todo: L("결과 확인", "Check result"),
     });
   }
@@ -292,7 +343,7 @@ export function buildBrief(input: BriefInput): BriefItem[] {
         id: `advice:${at}:${t.id}`, tone: "info", priority: 50, anchor, go: "advice", ask: null, sources: ["advice", "sensor"], askAt: { zoneId, bedId: bed?.id ?? null },
         what: L(`${where} 답변을 새 값으로 고침`, `${where}: answer updated to new values`),
         why: changed
-          ? L(`센서 값이 바뀌어 답의 ${changed}부분을 다시 확인하고 고쳤습니다. 나머지는 그대로입니다.`, `Readings changed, so ${changed} ${changed === 1 ? "part" : "parts"} of the answer were rechecked and rewritten. The rest stands.`)
+          ? L(`센서 값이 바뀌어 답에서 ${changed}곳을 다시 확인하고 고쳤습니다. 나머지는 그대로입니다.`, `Readings changed, so ${changed} ${changed === 1 ? "part of the answer was" : "parts of the answer were"} rechecked and rewritten. The rest stands.`)
           : L("센서 값이 바뀌어 답을 다시 확인했습니다.", "Readings changed, so the answer was rechecked."),
         todo: L("답변 보기", "View answer"),
       });
@@ -313,12 +364,17 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     items.push({
       id: `camera-event:${e.id}`, tone: "attention", priority: 56, go: "camera", sources: ["camera"], example: e.synthetic,
       anchor: { kind: "camera", zoneId: e.zoneId, cameraId: e.cameraId, bedId: e.bedId },
-      what: bed ? L(`${bed.label} ${e.title}`, `${place(bed.label)}: ${e.title}`) : L(placeAndTitle(e.cameraTitle, e.title), `${e.cameraTitle}: ${e.title}`),
-      why: L(`${e.cameraTitle} 카메라 AI 판독: ${e.text}`, `${e.cameraTitle} camera, AI reading: ${e.text}`),
+      what: bed ? L(`${bed.label} ${e.title}`, `${place(bed.label)}: ${e.title}`) : placeAndTitle(e.cameraTitle, e.title, L(" ", ": ")),
+      // Where it is stands in the name and what it rests on in the line below, so the reading speaks alone.
+      why: e.text,
       todo: L("화면 보기", "View camera"),
       ask: e.ask, askAt: { zoneId: e.zoneId, bedId: e.bedId }, since: e.createdAt,
     });
   }
+
+  // Cameras that say nothing because they cannot: one line for all of them.
+  const silent = quietItem(input.quiet ?? [], now);
+  if (silent) items.push(silent);
 
   // Example cameras: the saved finding, never presented as this farm's footage.
   for (const c of input.cameraEvents ? [] : input.cameras) {
@@ -336,28 +392,31 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     });
   }
 
-  // Harvests that are due: past, today, or within three days.
-  const byBed = new Map<string, { days: number; cycle: BriefInput["cycles"][number] }>();
+  // Harvests to plan the day around: past their window, inside it, or within three days.
+  const byBed = new Map<string, { state: HarvestState; cycle: BriefInput["cycles"][number] }>();
   for (const c of input.cycles) {
     if (c.status !== "growing") continue;
-    const d = daysUntil(c.planned_harvest_from, now);
-    if (d === null || d > 3) continue;
+    const state = harvestState({ planned_harvest_from: c.planned_harvest_from, planned_harvest_to: c.planned_harvest_to ?? null }, now);
+    if (state.phase === "none" || (state.phase === "before" && state.days > 3)) continue;
     const prev = byBed.get(c.bed_id);
-    if (!prev || d < prev.days) byBed.set(c.bed_id, { days: d, cycle: c });
+    if (!prev || byHarvest(state, prev.state) < 0) byBed.set(c.bed_id, { state, cycle: c });
   }
-  for (const [bedId, { days, cycle }] of byBed) {
+  for (const [bedId, { state, cycle }] of byBed) {
     const bed = input.beds.find((b) => b.id === bedId);
     if (!bed) continue;
-    const when = days < 0 ? L("수확 예정일 지남", "harvest overdue") : days === 0 ? L("오늘 수확", "harvest today") : L(`수확 D-${days}`, `harvest in ${days} ${days === 1 ? "day" : "days"}`);
+    const past = state.phase === "past", last = state.phase === "now" && state.days === 0;
+    const when = past ? L("수확 예정일 지남", "harvest overdue") : state.phase === "now" ? state.text.replace(/^Harvest/, "harvest") : L(`수확 D-${state.days}`, `harvest in ${state.days} ${state.days === 1 ? "day" : "days"}`);
+    const dates = shortPeriod(cycle.planned_harvest_from ?? null, cycle.planned_harvest_to ?? null, now);
     items.push({
-      id: `harvest:${bedId}`, tone: days < 0 ? "attention" : "info", priority: days < 0 ? 42 : days === 0 ? 40 : 25, go: "harvest", sources: ["records"],
+      id: `harvest:${bedId}`, tone: past ? "attention" : "info", priority: past ? 42 : last ? 40 : state.phase === "now" ? 34 : 25, go: "harvest", sources: ["records"],
       anchor: { kind: "bed", zoneId: bed.zone_id, bedId },
       what: L(`${bed.label} ${when}`, `${place(bed.label)}: ${when}`),
       why: L(
-        `${cycle.tier}단 ${cycle.crop} ${cycle.remaining_count}주, 예정일 ${cycle.planned_harvest_from}.${days < 0 ? " 수확했으면 기록을, 미뤘으면 예정일을 고치세요." : ""}`,
-        `Tier ${cycle.tier}, ${term(cycle.crop)} ${cycle.remaining_count} plants, planned ${cycle.planned_harvest_from}.${days < 0 ? " Record the harvest, or move the date." : ""}`,
+        `${cycle.tier}단 ${cycle.crop} ${cycle.remaining_count}포기, 예정일 ${dates}.${past ? " 수확했으면 기록을 남기세요." : ""}`,
+        `Tier ${cycle.tier}, ${inText(term(cycle.crop))}, ${cycle.remaining_count} ${cycle.remaining_count === 1 ? "plant" : "plants"}, planned ${dates}.${past ? " If it was harvested, record it." : ""}`,
       ),
       todo: L("수확 기록", "Record harvest"), ask: "고추냉이 수확 시기", askAt: { zoneId: bed.zone_id, bedId },
+      ...(past && { late: L(`${state.days}일 지남`, `${state.days} ${state.days === 1 ? "day" : "days"} late`) }),
     });
   }
 
@@ -365,14 +424,12 @@ export function buildBrief(input: BriefInput): BriefItem[] {
   for (const d of input.actuators) {
     if (!d.zoneId || d.health === "fault" || d.health === "offline" || input.settling?.includes(d.key) || items.some((i) => i.anchor?.kind === "device" && i.anchor.deviceKey === d.key)) continue;
     const want = d.desiredValue, got = d.effectiveValue;
-    if (want === undefined || want === null || got === undefined || got === null) continue;
-    const gap = typeof want === "number" && typeof got === "number" ? Math.abs(want - got) >= 20 : typeof want === "boolean" && typeof got === "boolean" ? want !== got : false;
-    if (!gap) continue;
-    const show = (v: unknown) => (typeof v === "boolean" ? (v ? L("켜짐", "on") : L("꺼짐", "off")) : `${Math.round(Number(v))}%`);
+    if (!outputGap(d)) continue;
+    const show = (v: unknown) => (typeof v === "boolean" ? (v ? L("가동", "on") : L("정지", "off")) : `${Math.round(Number(v))}%`);
     items.push({
       id: `output:${d.key}`, tone: "attention", priority: 62, go: "device", sources: ["device"], askAt: { zoneId: d.zoneId },
       anchor: { kind: "device", zoneId: d.zoneId, deviceKey: d.key },
-      what: L(`${term(d.label)} 출력이 요청과 다름`, `${term(d.label)} output differs from request`),
+      what: L(`${nameOf(d.target, d.label)} 출력이 요청과 다름`, `${nameOf(d.target, d.label)} output differs from request`),
       why: L(`요청 ${show(want)}, 실제 출력 ${show(got)}입니다. 설비 보고값이며 고장 판정은 아닙니다. 현장에서 동작을 확인하세요.`, `Requested ${show(want)}, actual output ${show(got)}. This is the device's own report, not a fault verdict; check it on site.`),
       todo: L("설비 확인", "Check equipment"), ask: `${d.label} 출력이 요청보다 낮을 때 점검 방법`,
     });
@@ -405,7 +462,7 @@ export function buildBrief(input: BriefInput): BriefItem[] {
       items.push({
         id: `weather:hot:${day.date}`, tone: "info", priority: 44, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
         what: L(`${when} 최고 ${day.t_max}°C 예보`, `${when}: high of ${day.t_max}°C forecast`),
-        why: L(`${w.label} 예보가 재배실 기준 상한 ${upper}°C보다 높습니다. 차광·환기·냉각을 미리 점검하세요.`, `The ${w.label} forecast is above the room's upper limit of ${upper}°C. Check shading, ventilation and cooling ahead.`),
+        why: L(`${w.label} 예보가 재배실 기준 상한 ${upper}°C보다 높습니다. 차광, 환기, 냉각을 미리 점검하세요.`, `The ${townName(w.label)} forecast is above the room's upper limit of ${upper}°C. Check shading, ventilation and cooling ahead.`),
         todo: L("대비 방법 묻기", "Ask how to prepare"), ask: "고추냉이 고온기 차광과 환기 관리",
       });
     }
@@ -413,7 +470,7 @@ export function buildBrief(input: BriefInput): BriefItem[] {
       items.push({
         id: `weather:cold:${day.date}`, tone: "info", priority: 43, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
         what: L(`${when} 최저 ${day.t_min}°C 예보`, `${when}: low of ${day.t_min}°C forecast`),
-        why: L(`${w.label} 예보가 재배실 기준 하한 ${lower}°C보다 낮습니다. 난방과 보온을 미리 점검하세요.`, `The ${w.label} forecast is below the room's lower limit of ${lower}°C. Check heating and insulation ahead.`),
+        why: L(`${w.label} 예보가 재배실 기준 하한 ${lower}°C보다 낮습니다. 난방과 보온을 미리 점검하세요.`, `The ${townName(w.label)} forecast is below the room's lower limit of ${lower}°C. Check heating and insulation ahead.`),
         todo: L("대비 방법 묻기", "Ask how to prepare"), ask: "고추냉이 저온기 보온 관리",
       });
     }
@@ -433,30 +490,12 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     // Seen goes behind everything not yet seen (camera 55, harvest 42), still in the list.
     if (at) { item.acknowledgedAt = at; item.priority = Math.min(item.priority - 60, 30); }
   }
-  return items.filter((i) => !input.hidden?.includes(i.id)).sort((a, b) => b.priority - a.priority);
+  return items.filter((i) => !isPutAway(i, input.hidden ?? [])).sort((a, b) => b.priority - a.priority);
 }
 
-/**
- * The AI alert analysis is markdown with fixed sections. The brief needs two
- * lines of it: the first thing to check and the first adjustment advice.
- * Long decimals from raw readings are rounded for reading.
- */
-export function advisoryLines(warning: string): { check: string | null; adjust: string | null } {
-  // An English analysis carries English labels (the server asks for fixed ones; older replies vary).
-  const section = (label: RegExp) => {
-    const found = label.exec(warning);
-    if (!found) return null;
-    const rest = warning.slice(found.index + found[0].length);
-    const end = rest.search(/\n\s*\*\*[^*]+\*\*|\n##\s/);
-    const body = end >= 0 ? rest.slice(0, end) : rest;
-    const line = body.split("\n").map((l) => l.trim()).find((l) => /^(\d+\.|[-*])\s+/.test(l));
-    return line ? clean(line.replace(/^(\d+\.|[-*])\s+/, "")) : null;
-  };
-  return {
-    check: section(/\*\*\s*(?:우선 점검|priority checks?|checks? first|what to check first)\s*:?\s*\*\*/i),
-    adjust: section(/\*\*\s*(?:조정 제안|adjustment suggestions?|suggested adjustments?|adjustments?)\s*:?\s*\*\*/i),
-  };
-}
+/** The particle that follows a word ending in a consonant, for one written after "recipe". */
+const AFTER_CONSONANT: Record<string, string> = { 를: "을", 와: "과", 가: "이", 는: "은", 로: "으로" };
+
 /**
  * Text written by the server names zones by number ("1구역") and severities in
  * English ("critical"); the screen names zones as the layout does ("A구역").
@@ -470,14 +509,8 @@ export function farmWords(text: string, zoneLabel: (id: string) => string): stri
     .replace(/\bZone 2\b/g, () => zoneLabel("zone-b"))
     .replace(/\bcritical\b/g, L("긴급", "critical"))
     .replace(/\bwarning\b/g, L("주의", "warning"))
+    .replace(/\brecipe(를|와|가|는|로)/g, (_m, particle: string) => `재배 기준${AFTER_CONSONANT[particle]}`)
     .replace(/\brecipe\b/g, L("재배 기준", "recipe"))
     // Raw sensor decimals ("64.9992°C") read as a person reads them.
     .replace(/\d+\.\d{3,}/g, (m) => String(Number(Number(m).toFixed(1))));
-}
-function clean(text: string) {
-  return text
-    .replace(/\*\*/g, "")
-    .replace(/\d+\.\d{3,}/g, (m) => String(Number(Number(m).toFixed(1))))
-    .replace(/\s+/g, " ")
-    .trim();
 }

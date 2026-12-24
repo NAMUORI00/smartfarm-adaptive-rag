@@ -78,6 +78,7 @@ import { AdvisorMarkdown } from './AdvisorMarkdown'
 import { actuatorCanBeControlled, actuatorControlTarget, actuatorForControl, actuatorStateIsEnabled, controlIdentity, deviceActionLabel, deviceScopeLabel, deviceStateWithMode, filterDevices, normalizedPercent, sameControlScope, sensorStability } from './operator-ui'
 import type { DeviceCategory } from './operator-ui'
 import { knowledgeUploadCompletionCopy, knowledgeUploadErrorCopy, knowledgeUploadIssue, knowledgeUploadTitle } from './knowledge-upload'
+import { assetUrl } from './farmer/asset-url'
 import type { KnowledgeUploadCompletion } from './knowledge-upload'
 import {
   ALERT_ANALYSIS_RETRY_MS,
@@ -619,10 +620,13 @@ function App({ runtime, onFarm }: { runtime?: FarmRuntime; onFarm?: () => void }
     }
   }
 
-  useEffect(() => {
-    if (!runtime) return;
-    setSnapshot(runtime.snapshot);setApprovals(runtime.approvals);setAuditEvents(runtime.audit);setOperationCases(runtime.cases);setCultivationStrategies(runtime.strategies);setRuntimeState(runtime.connected?'connected':'unavailable');setRuntimeError(runtime.error||null);setIsLoading(false);
-  }, [runtime?.snapshot,runtime?.approvals,runtime?.audit,runtime?.cases,runtime?.strategies,runtime?.connected,runtime?.error]);
+  // Each follows its own source. Readings arrive every two seconds, and must not put an older list back over one just changed here.
+  useEffect(() => { if (runtime) setSnapshot(runtime.snapshot) }, [runtime?.snapshot]);
+  useEffect(() => { if (runtime) setApprovals(runtime.approvals) }, [runtime?.approvals]);
+  useEffect(() => { if (runtime) setAuditEvents(runtime.audit) }, [runtime?.audit]);
+  useEffect(() => { if (runtime) setOperationCases(runtime.cases) }, [runtime?.cases]);
+  useEffect(() => { if (runtime) setCultivationStrategies(runtime.strategies) }, [runtime?.strategies]);
+  useEffect(() => { if (runtime) { setRuntimeState(runtime.connected?'connected':'unavailable');setRuntimeError(runtime.error||null);setIsLoading(false) } }, [runtime?.connected,runtime?.error]);
 
   useEffect(() => {
     void loadFarm()
@@ -1342,7 +1346,7 @@ function App({ runtime, onFarm }: { runtime?: FarmRuntime; onFarm?: () => void }
         {navItems.map((item) => <button key={item.id} className={screen === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setScreen(item.id)}><Icon name={item.icon} size={19} /><span>{item.label}</span></button>)}
       </nav>
       <div className="sidebar-data-status"><span className={`pulse ${alertAutomation.liveUpdates ? displayedRuntimeState : 'paused'}`} /><div><b>{!alertAutomation.liveUpdates ? '화면 갱신 일시 정지' : displayedRuntimeState === 'connected' ? '운영 데이터 수신 중' : displayedRuntimeState === 'degraded' ? '제한된 데이터 경로' : '연결 확인 필요'}</b><small>{!alertAutomation.liveUpdates ? '설정에서 즉시 재개 가능' : snapshot?.dataOrigin === 'fixture_fallback' ? '복구 데이터 경로' : '현재 입력 경로'}</small></div></div>
-      <div className="sidebar-footer"><button className="nav-item" onClick={() => { window.location.href = "/answer-review.html" }}><Icon name="activity" size={18} /><span>연구용 답변 비교</span></button><button className="nav-item" onClick={() => setShowDiagnostics(true)}><Icon name="activity" size={18} /><span>시스템 진단</span></button><div className="user-card"><div className="user-avatar">운</div><div><b>농가 운영자</b><small>운영자</small></div></div></div>
+      <div className="sidebar-footer"><button className="nav-item" onClick={() => { window.location.href = assetUrl("/answer-review.html") }}><Icon name="activity" size={18} /><span>연구용 답변 비교</span></button><button className="nav-item" onClick={() => setShowDiagnostics(true)}><Icon name="activity" size={18} /><span>시스템 진단</span></button><div className="user-card"><div className="user-avatar">운</div><div><b>농가 운영자</b><small>운영자</small></div></div></div>
     </aside>}
     <main className="main-area">
       {screen !== 'farm3d' && screen !== 'history' && <header className="topbar"><div className="mobile-brand"><strong>스마트팜</strong></div><div className="breadcrumb"><span>농장 운영</span><Icon name="chevron" size={13} /><b>{screenLabel(screen)}</b></div><TruthBadge mode={snapshot?.inputMode ?? 'unavailable'} /><div className={`validation-badge ${operatingReady ? 'ready' : 'attention'}`}><span />{operatingReady ? '운영 준비됨' : dataReady ? 'AI 연결 확인 필요' : '운영 연결 확인 필요'}</div><div className="topbar-actions"><button className="icon-button" onClick={() => setShowDemoGuide(true)} aria-label="10분 시연 안내 열기"><Icon name="help" size={18} /></button><button className="icon-button refresh-button" onClick={() => void loadFarm(true)} aria-label="데이터 새로고침"><Icon name="refresh" size={17} /></button><button className="icon-button" onClick={() => setShowSettings(true)} aria-label="AI 및 운영 설정 열기"><Icon name="settings" size={18} /></button><button className="icon-button" onClick={() => setShowDiagnostics(true)} aria-label="시스템 진단 열기"><Icon name="activity" size={18} /></button><button className="icon-button notification" onClick={() => { setScreen('dashboard'); setShowSettings(true) }} aria-label="경보 및 알림 설정 열기"> <Icon name="bell" size={18} />{snapshot?.alerts.filter((alert) => alert.status === 'new').length ? <span /> : null}</button></div></header>}
@@ -1779,13 +1783,13 @@ function FieldCameraPanel({ zones, selected, onSelect }: { zones: Array<'zone-a'
     setSelectedCameraId(next.id)
     if (next.sensorZone && zones.includes(next.sensorZone)) onSelect(next.sensorZone)
   }
-  const picture = <img src={camera.image} alt={`${camera.label} 고설베드 재배실 카메라 화면 예시`} />
+  const picture = <img src={assetUrl(camera.image)} alt={`${camera.label} 고설베드 재배실 카메라 화면 예시`} />
   return <>
     <section className="field-camera-panel panel" aria-labelledby="field-camera-title">
       <div className="field-camera-copy"><div><span className="panel-kicker">현장 카메라</span><h2 id="field-camera-title">재배실 화면 살펴보기</h2></div><span className={`camera-example-badge ${camera.state}`}>{camera.state === 'preparing' ? '연결 준비' : '화면 예시'}</span></div>
       <div className="field-camera-layout">
         <div><button type="button" className="field-camera-frame" onClick={() => setExpanded(true)} aria-label={`${camera.label} 현장 카메라 화면 확대보기`}>{picture}<span><Icon name="external" size={14} />확대보기</span></button><dl className="camera-view-meta"><div><dt>위치</dt><dd>{camera.label}</dd></div><div><dt>시야 방향</dt><dd>{camera.direction}</dd></div><div><dt>관찰 포인트</dt><dd>{camera.observation}</dd></div></dl></div>
-        <div className="camera-filmstrip" role="list" aria-label="현장 카메라 화면 목록">{fieldCameraViews.map((view) => <div role="listitem" key={view.id}><button type="button" className={camera.id === view.id ? 'active' : ''} aria-pressed={camera.id === view.id} onClick={() => selectCamera(view)}><img src={view.image} alt="" /><span><b>{view.label}</b><small>{view.direction}</small><small>기능 설명용 예시 · 촬영 시각 없음</small><em>{view.state === 'preparing' ? '연결 준비' : view.sensorZone ? '센서 조회 연결' : '화면 예시'}</em></span></button></div>)}</div>
+        <div className="camera-filmstrip" role="list" aria-label="현장 카메라 화면 목록">{fieldCameraViews.map((view) => <div role="listitem" key={view.id}><button type="button" className={camera.id === view.id ? 'active' : ''} aria-pressed={camera.id === view.id} onClick={() => selectCamera(view)}><img src={assetUrl(view.image)} alt="" /><span><b>{view.label}</b><small>{view.direction}</small><small>기능 설명용 예시 · 촬영 시각 없음</small><em>{view.state === 'preparing' ? '연결 준비' : view.sensorZone ? '센서 조회 연결' : '화면 예시'}</em></span></button></div>)}</div>
       </div>
       <footer><p><b>기능 설명용 예시 · 촬영 시각 없음</b><span>{camera.sensorZone ? `${zoneLabel(camera.sensorZone)} 센서 조회 범위와 함께 살펴보는 화면입니다. ` : ''}연결 후 사용 가능: 실시간 보기 · 구역별 비교 · 기록 확인</span></p></footer>
     </section>

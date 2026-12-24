@@ -1,3 +1,5 @@
+import { farmParts } from "./formats.ts";
+
 /**
  * One timestamp format for the whole console, in farm time (Asia/Seoul):
  * "2026.09.23 15:20". Seconds are left out; the reading's own time is what
@@ -5,16 +7,10 @@
  */
 export function stamp(value: string | null | undefined): string {
   if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return "-";
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hour12: false,
-    }).formatToParts(date).map((p) => [p.type, p.value]),
-  );
-  const hour = parts.hour === "24" ? "00" : parts.hour;
-  return `${parts.year}.${parts.month}.${parts.day} ${hour}:${parts.minute}`;
+  const at = new Date(value);
+  if (Number.isNaN(at.valueOf())) return "-";
+  const { year, month, day, hour, minute } = farmParts(at);
+  return `${year}.${month}.${day} ${hour}:${minute}`;
 }
 
 /** "15:20" for today, "09.22 15:20" for another day. */

@@ -2,7 +2,7 @@ import type { AdvisorTurn } from "../types";
 import { L } from "./i18n.ts";
 
 export function unitLabel(id: string): string {
-  return ({ state: L("상태 설명", "Status"), action: L("행동 안내", "Action"), evidence: L("관측 근거", "Evidence") } as Record<string, string>)[id] ?? id;
+  return ({ state: L("상태 설명", "Status"), action: L("행동 안내", "Action"), evidence: L("읽은 측정값", "Readings") } as Record<string, string>)[id] ?? id;
 }
 
 const channelWords = (): Array<[RegExp, string]> => [
@@ -13,8 +13,9 @@ const channelWords = (): Array<[RegExp, string]> => [
 
 /** "자료 5개, 의미 검색 + 관계 근거" — how the answer found its sources, in farmer words. */
 export function retrievalSummary(turn: Pick<AdvisorTurn, "evidence" | "retrieval" | "assistantMessage">): string {
-  const count = turn.evidence.length;
-  if (!count) return L("참고 자료 없음. 관측만 사용", "No sources. Readings only");
+  // The farm's own readings were not searched for.
+  const count = turn.evidence.filter((e) => e.sourceKind !== "private_simulation").length;
+  if (!count) return L("참고 자료 없음. 측정값만 사용", "No sources. Readings only");
   const raw = [...(turn.retrieval?.channels ?? []), ...(turn.assistantMessage?.searchPath ?? [])];
   const methods: string[] = [];
   for (const [pattern, word] of channelWords()) {
@@ -82,12 +83,11 @@ export function revisionTally(rev: AnswerRevision): string {
   return L(`재확인 ${rev.changed.length} / ${changed} / ${rev.refreshCount}회차`, `${rev.changed.length} rechecked / ${changed} / round ${rev.refreshCount}`);
 }
 
-/** Titles of the sources behind an answer, for one line under the text. */
-export function sourcesLine(titles: string[], max = 2): string {
-  if (!titles.length) return L("근거: 관측만 사용", "Sources: readings only");
+/** The guides behind an answer in one line: at most two by title, the rest by count. */
+export function sourcesLine(titles: readonly string[], max = 2): string {
+  if (!titles.length) return L("측정값만 사용", "Readings only");
   const shown = titles.slice(0, max).join(", ");
-  const more = titles.length > max ? L(` 외 ${titles.length - max}`, ` and ${titles.length - max} more`) : "";
-  return `${L("근거", "Sources")}: ${shown}${more}`;
+  return titles.length > max ? shown + L(` 외 ${titles.length - max}건`, ` and ${titles.length - max} more`) : shown;
 }
 
 export function revisionSummary(rev: AnswerRevision): string {

@@ -1,0 +1,217 @@
+/* Console 2: one set of tokens.
+   The palette is a control cabinet's: the light grey of a desk panel, the
+   anthracite of a frame, and yellow, red, blue and green near the usual signal
+   colours, each darkened until its text reads at 4.5:1 or better on every
+   surface it sits on. They are screen colours, not matched paint. Colour has one job:
+   blue is what can be pressed or is chosen, green is normal or running, amber
+   asks for a look, red asks for a hand now, teal is what the AI did. Normal
+   things stay grey. This file is the only place a colour may be written.
+
+   Type has five sizes (13, 14, 16, 20, 28), space steps in 4px, corners are
+   2px. Plates are divided by one-pixel lines; nothing floats and nothing casts
+   a shadow. */
+html[data-fm-theme="light"] body { background: #dfe3e5; }
+
+.farmer-workspace {
+  --bg: #dfe3e5;
+  --paper: #ffffff;
+  --paper-2: #f2f4f5;
+  --paper-3: #e6eaec;
+  --ink: #1b2328;
+  --muted: #4c5860;
+  --faint: #6c7880;
+  --line: #d2d8db;
+  --line-strong: #a7b1b7;
+  /* The edge of a field: 3:1 on paper, where a dividing line may be lighter. */
+  --field-line: #7f8b93;
+  /* The arrow of every box to choose from. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%234c5860' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4.2 4 4 4-4'/%3E%3C/svg%3E");
+  --accent: #14559e;
+  --accent-ink: #0f4680;
+  --accent-soft: #e3ecf6;
+  --on-accent: #ffffff;
+  --ok: #1c6c41;
+  --ok-ink: #1a6340;
+  --ok-soft: #e2f0e8;
+  --warn: #8a5200;
+  --warn-soft: #fff1d0;
+  --warn-line: #e3bb62;
+  --danger: #b4271f;
+  --danger-soft: #fbe8e6;
+  --danger-line: #e5a9a3;
+  --on-danger: #ffffff;
+  --research: #0b6872;
+  --research-ink: #09565f;
+  --research-soft: #dff0f1;
+  --on-research: #ffffff;
+
+  /* The frame: the anthracite bar at the top of every screen. */
+  --bar: #2e363b;
+  --bar-ink: #ffffff;
+  --bar-muted: #bcc6cb;
+  --bar-line: #4a555c;
+  --bar-hover: #3d474d;
+  /* Indicator lamps: the plain signal colours, for marks and never for text. */
+  --lamp-ok: #2b8f57;
+  --lamp-warn: #eda600;
+  --lamp-danger: #c92a20;
+  --lamp-off: #aab4b9;
+  --on-lamp-warn: #1b2328;
+  --on-lamp-danger: #ffffff;
+  /* Over the page while something stands in front of it. */
+  --scrim: rgb(10 14 16 / 0.55);
+  /* The zones in charts: hues no state uses, checked for colour-blind separation on each surface. */
+  --zone-1: #4a50b8;
+  --zone-2: #b8487f;
+  --zone-3: #6f7d0a;
+  --grid: #e3e8ea;
+  --band: #e4eee8;
+  --band-line: #9dbfac;
+
+  --stage: #f2f4f5;
+  --stage-floor: #ffffff;
+  --stage-ink: #1b2328;
+  --stage-muted: #4c5860;
+  --stage-line: #bac3c8;
+  --stage-fill: #ffffff;
+  --stage-fill-2: #e6eaec;
+  /* The floor under the 3D racks; its photo darkens it further. */
+  --stage-concrete: #e6eaec;
+  --stage-on: #e6f1ea;
+  --stage-crop: #b4d9c3;
+  --stage-ok: #2b7d50;
+  --stage-warn: #8a5200;
+  --stage-warn-fill: #fff1d0;
+  --stage-danger: #b4271f;
+  --stage-run: #3a464d;
+  --stage-on-run: #ffffff;
+
+  --radius: 2px;
+  --tap: 48px;
+  --tap-2: 40px;
+
+  --fs-1: 13px;
+  --fs-2: 14px;
+  --fs-3: 16px;
+  --fs-4: 20px;
+  --fs-5: 28px;
+}
+/* A hand on glass needs a larger target than a mouse. */
+@media (max-width: 899px) {
+  .farmer-workspace { --tap-2: 48px; }
+}
+.farmer-workspace.high-contrast {
+  --muted: #2f3a41;
+  --faint: #4c5860;
+  --line: #a7b1b7;
+  --line-strong: #6c7880;
+  --field-line: #4c5860;
+  --stage-line: #7c888f;
+  --grid: #c6ced2;
+}
+
+/* The dark set, on screens only: paper is white, so a dark screen prints with the set above. */
+@media screen {
+  html[data-fm-theme="dark"] body { background: #14181b; }
+  .farmer-workspace[data-theme="dark"] {
+    --bg: #14181b;
+    --paper: #1c2226;
+    --paper-2: #242b30;
+    --paper-3: #2f383e;
+    --ink: #e8edef;
+    --muted: #a7b3b9;
+    --faint: #87949b;
+    --line: #2f383e;
+    --line-strong: #4c585f;
+    --field-line: #6b7880;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a7b3b9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4.2 4 4 4-4'/%3E%3C/svg%3E");
+    --accent: #74b2f2;
+    --accent-ink: #a3cdf8;
+    --accent-soft: #16304b;
+    --on-accent: #08182a;
+    --ok: #5fc78e;
+    --ok-ink: #8ad8ad;
+    --ok-soft: #153022;
+    --warn: #f2b64a;
+    --warn-soft: #372a0f;
+    --warn-line: #6d5421;
+    --danger: #f68e80;
+    --danger-soft: #40201c;
+    --danger-line: #75382f;
+    --on-danger: #2a0b07;
+    --research: #58c4cc;
+    --research-ink: #8ad8de;
+    --research-soft: #0f3034;
+    --on-research: #06201f;
+
+    --bar: #0f1214;
+    --bar-ink: #ffffff;
+    --bar-muted: #a9b5bb;
+    --bar-line: #2c353a;
+    --bar-hover: #20272b;
+    --lamp-ok: #45b87c;
+    --lamp-warn: #f2b235;
+    --lamp-danger: #ef6351;
+    --lamp-off: #5d6a71;
+    --on-lamp-warn: #1b1403;
+    --on-lamp-danger: #1f0603;
+    --zone-1: #7c88e8;
+    --zone-2: #d4709f;
+    --zone-3: #9aa63c;
+    --grid: #283035;
+    --band: #1b2c24;
+    --band-line: #3f6551;
+
+    --stage: #171c1f;
+    --stage-floor: #1f262a;
+    --stage-ink: #e8edef;
+    --stage-muted: #a7b3b9;
+    --stage-line: #46525a;
+    --stage-fill: #232b30;
+    --stage-fill-2: #2c353b;
+    --stage-concrete: #77838a;
+    --stage-on: #1b3125;
+    --stage-crop: #2f6349;
+    --stage-ok: #54b983;
+    --stage-warn: #f2b64a;
+    --stage-warn-fill: #372a0f;
+    --stage-danger: #f68e80;
+    --stage-run: #cfd8dc;
+    --stage-on-run: #171c1f;
+  }
+  .farmer-workspace.high-contrast[data-theme="dark"] {
+    --muted: #cfd9de;
+    --faint: #aab6bc;
+    --line: #4c585f;
+    --line-strong: #7b888f;
+    --field-line: #a7b3b9;
+    --stage-line: #7b888f;
+    --grid: #3a454b;
+  }
+}
+
+/* A contrast theme of the system's own. The browser repaints words and boxes by itself but leaves a drawing in the
+   screen's colours, dark words on the system's black included, and empties every lamp and key that is only a filled box.
+   Those take the system's palette here. A hue stays where a mark needs one, light or dark as the system is, not as the screen was set. */
+@media (forced-colors: active) {
+  .con :is(svg:not(.fm-icon), .con-lamp, .con-linekey, .con-key, .con-readouts-key, .con-rule, .con-equipment-key, .con-equipment-bar, .con-equipment-line, .con-climate-band, .con-climate-check, .con-climate-lanes,
+    .con-crops-key, .con-crops-bar, .con-crops-size, .con-harvest-bar, .con-dev-scale, .con-settings-track, .con-camera-track, .con-list-beds, .con-wall-rule, .con-wall-live, .con-land-range, .con-land-bars, .con-land-share, .con-land-kinds, .con-land-ticks, .con-land-plan) {
+    forced-color-adjust: none; color: CanvasText;
+    --paper: Canvas; --paper-2: Canvas; --paper-3: Canvas; --stage: Canvas; --stage-floor: Canvas; --stage-fill: Canvas; --stage-fill-2: Canvas;
+    --ink: CanvasText; --muted: CanvasText; --faint: CanvasText; --stage-ink: CanvasText; --stage-muted: CanvasText; --stage-run: CanvasText; --stage-on-run: Canvas;
+    --line: color-mix(in srgb, CanvasText 35%, Canvas); --line-strong: color-mix(in srgb, CanvasText 60%, Canvas); --stage-line: var(--line-strong); --grid: var(--line);
+    --accent: Highlight; --accent-ink: LinkText; --accent-soft: Canvas; --on-accent: HighlightText;
+    --ok: var(--lamp-ok); --ok-ink: CanvasText; --ok-soft: Canvas; --stage-ok: var(--lamp-ok); --band-line: var(--lamp-ok); --band: color-mix(in srgb, var(--lamp-ok) 24%, Canvas);
+    --stage-on: Canvas; --stage-crop: color-mix(in srgb, var(--lamp-ok) 45%, Canvas);
+    --warn: CanvasText; --warn-soft: Canvas; --warn-line: var(--lamp-warn); --stage-warn: CanvasText; --stage-warn-fill: Canvas;
+    --danger: CanvasText; --danger-soft: Canvas; --danger-line: var(--lamp-danger); --stage-danger: CanvasText;
+    --research: CanvasText; --research-ink: CanvasText; --research-soft: Canvas; --on-research: Canvas; --lamp-off: var(--line-strong);
+    --lamp-ok: #2b8f57; --lamp-warn: #c98a00; --lamp-danger: #c92a20; --on-lamp-warn: #1b2328; --on-lamp-danger: #ffffff; --zone-1: #4a50b8; --zone-2: #b8487f; --zone-3: #6f7d0a;
+  }
+}
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .con :is(svg:not(.fm-icon), .con-lamp, .con-linekey, .con-key, .con-readouts-key, .con-rule, .con-equipment-key, .con-equipment-bar, .con-equipment-line, .con-climate-band, .con-climate-check, .con-climate-lanes,
+    .con-crops-key, .con-crops-bar, .con-crops-size, .con-harvest-bar, .con-dev-scale, .con-settings-track, .con-camera-track, .con-list-beds, .con-wall-rule, .con-wall-live, .con-land-range, .con-land-bars, .con-land-share, .con-land-kinds, .con-land-ticks, .con-land-plan) {
+    --lamp-ok: #45b87c; --lamp-warn: #f2b235; --lamp-danger: #ef6351; --on-lamp-warn: #1b1403; --on-lamp-danger: #1f0603; --zone-1: #7c88e8; --zone-2: #d4709f; --zone-3: #9aa63c;
+  }
+}

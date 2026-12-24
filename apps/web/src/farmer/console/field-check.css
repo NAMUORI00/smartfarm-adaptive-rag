@@ -1,0 +1,27 @@
+/* The check made at the sensor: one line per thing to look at, its answer at
+   the right, tall enough for a gloved finger. */
+.con-check { padding: 0 0 16px; border-bottom: 1px solid var(--line-strong); }
+.con .con-check-past { margin: 0 0 10px; color: var(--muted); font-size: var(--fs-2); }
+.con-check-row { display: grid; grid-template-columns: minmax(0, 1fr) 188px; align-items: center; gap: 4px 12px; min-height: 60px; padding: 6px 0; border-top: 1px solid var(--line); }
+.con .con-check-row > :is(label, span:first-child) { display: grid; gap: 1px; margin: 0; color: var(--ink); font-size: var(--fs-2); font-weight: 400; }
+.con-check-row b { font-weight: 600; }
+.con-check-row small { color: var(--muted); font-size: var(--fs-1); }
+.con-check-row > .con-seg { display: grid; grid-template-columns: 1fr 1fr; }
+.con .con-check-row .con-seg button { min-width: 0; min-height: var(--tap); padding: 0 4px; }
+.con .con-check-row .con-seg button.is-bad[aria-pressed="true"] { background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn); }
+.con .con-check-row .con-form-unit input { width: 100%; min-height: var(--tap); margin: 0; padding: 0 48px 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-4); font-weight: 700; font-variant-numeric: tabular-nums; }
+.con .con-check-row .con-form-unit input:hover { border-color: var(--muted); }
+.con .con-check-row .con-form-unit input[aria-invalid] { border-color: var(--warn); }
+.con .con-check-row > p { grid-column: 1 / -1; color: var(--ink); font-size: var(--fs-2); text-align: right; }
+.con .con-check-row > p:empty { display: none; }
+.con .con-check-row > p.is-wrong { color: var(--warn); }
+.con .con-check-memo { display: grid; gap: 5px; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); color: var(--ink); font-size: var(--fs-2); font-weight: 600; }
+.con .con-check-memo input { width: 100%; min-height: var(--tap); margin: 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-2); }
+.con .con-check-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap-2); margin-top: 6px; color: var(--muted); font-size: var(--fs-1); }
+.con-check-foot button { flex: none; }
+
+/* A narrow phone: the two answers go under what they answer. */
+@media (max-width: 359px) {
+  .con-check-row { grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
+  .con .con-check-row > p { text-align: left; }
+}

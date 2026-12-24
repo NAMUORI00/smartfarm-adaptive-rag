@@ -1,4 +1,5 @@
 import { L } from "./i18n";
+import "./console/chat.css";
 
 /**
  * The customary "for reference only" notice on AI and third-party helpers:
@@ -16,13 +17,13 @@ export function refText(kind: RefKind): string {
     case "harvest":
       return L("재배 자료의 일반적인 기간을 옮긴 참고 정보이며 이 농장의 수확 시기나 수량을 보증하지 않습니다.", "General periods quoted from the growing guides, for reference only. They do not guarantee this farm's harvest time or yield.");
     case "report":
-      return L("기록된 값만 집계한 참고 자료입니다. 공식 보고·정산·인증 자료로 쓰기 전에 원자료를 확인하세요.", "A reference summary of recorded values only. Check the source records before using it for official reports, settlement or certification.");
+      return L("기록된 값만 집계한 참고 자료입니다. 공식 보고, 정산, 인증 자료로 쓰기 전에 원자료를 확인하세요.", "A reference summary of recorded values only. Check the source records before using it for official reports, settlement or certification.");
     case "notify":
       return L("알림은 보조 수단이며 전달을 보장하지 않습니다. 중요한 경보는 화면에서 직접 확인하세요.", "Notifications are an aid and delivery is not guaranteed. Check important alerts on screen.");
     case "weather":
       return L("Open-Meteo 예보를 바탕으로 한 참고 정보이며 실제 기상과 다를 수 있습니다. 기상청 특보를 함께 확인하세요.", "Reference information based on the Open-Meteo forecast; actual weather may differ. Check official weather warnings too.");
     case "standards":
-      return L("등록된 문서를 근거로 한 참고 답변이며 법적 효력이 없습니다. 최신 인증·출하 기준은 해당 기관에 확인하세요.", "A reference answer from the registered documents, with no legal force. Confirm current certification and shipping standards with the issuing body.");
+      return L("등록된 문서를 근거로 한 참고 답변이며 법적 효력이 없습니다. 최신 인증과 출하 기준은 해당 기관에 확인하세요.", "A reference answer from the registered documents, with no legal force. Confirm current certification and shipping standards with the issuing body.");
     case "translation":
       return L("AI가 작성한 답변은 참고용이며 원문 자료와 차이가 있을 수 있습니다.", "Answers written by the AI are for reference and may differ from the source documents.");
     case "disease":
@@ -33,10 +34,5 @@ export function refText(kind: RefKind): string {
 }
 
 export function RefNote({ kind, compact = false }: { kind: RefKind; compact?: boolean }) {
-  return (
-    <p className={`fm-refnote ${compact ? "is-compact" : ""}`} role="note">
-      <span className="fm-refnote-tag">{L("참고용", "Reference")}</span>
-      {refText(kind)}
-    </p>
-  );
+  return <p className={`con-chat-ref ${compact ? "is-compact" : ""}`} role="note"><b>{L("참고용", "Reference")}</b> {refText(kind)}</p>;
 }

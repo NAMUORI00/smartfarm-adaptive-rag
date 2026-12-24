@@ -61,7 +61,7 @@ export function growthText(g: GrowthDisplay | null): string {
   const day = L(`정식 ${g.days}일째`, `Day ${g.days} since planting`);
   if (g.basis === "observation") {
     const at = g.observedAt ? g.observedAt.slice(5, 10).replace("-", ".") : "";
-    return L(`생육 관찰 ${Math.round(g.percent ?? g.fraction * 100)}%${at ? ` (${at})` : ""} 크기`, `Size from the ${Math.round(g.percent ?? g.fraction * 100)}% growth record${at ? ` (${at})` : ""}`);
+    return L(`적어 둔 자람 정도 ${Math.round(g.percent ?? g.fraction * 100)}%${at ? ` (${at})` : ""} 크기`, `Size from the ${Math.round(g.percent ?? g.fraction * 100)}% growth record${at ? ` (${at})` : ""}`);
   }
   if (g.basis === "schedule") return L(`${day}, 수확 예정일 기준 크기`, `${day}, size drawn against the harvest date`);
   return L(`${day}, 재배 자료 ${g.months}개월 기준 크기`, `${day}, size drawn against the guides' ${g.months} months`);

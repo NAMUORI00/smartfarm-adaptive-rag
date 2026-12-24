@@ -26,6 +26,7 @@ const baseAlert: Alert = {
   time: '10:30',
   status: 'new',
   kind: 'crop_risk',
+  zoneId: 'zone-a',
 }
 
 test('alert automation defaults are enabled and invalid storage is recovered', () => {

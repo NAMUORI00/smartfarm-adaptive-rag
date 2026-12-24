@@ -81,3 +81,28 @@ test("a contents page keeps each entry on its own line", () => {
   const contents = ["Con t e nts", "오갈피나무", "1. 재배 내력과 특성 _ 12", "2. 성분과 용도 _ 14", "5. 생산과 전망 _ 26", "고추냉이", "1. 원산지와 재배 내력 _ 29", "2. 식물체 생김새 _ 32"].join("\n");
   assert.deepEqual(reflowText(contents).split("\n"), contents.split("\n"));
 });
+
+test("words looked for are cut at 200 letters, so a page pasted by mistake does not stop the search", async () => {
+  const { clipSearch, findSpans, LONGEST_SEARCH } = await import("./farmer/book-text.ts");
+  const { readLibraryAddress, wordSpans } = await import("./farmer/console/library-model.ts");
+  const page = "고추냉이(와사비) ".repeat(20_000);
+  assert.equal(clipSearch(page).length, LONGEST_SEARCH);
+  assert.doesNotThrow(() => findSpans(page, page));
+  assert.doesNotThrow(() => wordSpans(page.slice(0, 2000), page));
+  assert.equal(readLibraryAddress({ find: page }).find.length, LONGEST_SEARCH);
+  assert.equal(findSpans("뿌리 썩음", "뿌리").length, 1);
+});
+
+test("a search cut inside an emoji leaves no half of it, which no address can hold", async () => {
+  const { clipSearch, LONGEST_SEARCH } = await import("./farmer/book-text.ts");
+  const { formatRoute, parseRoute } = await import("./farmer/console/route.ts");
+  const { readLibraryAddress } = await import("./farmer/console/library-model.ts");
+  const typed = `${"가".repeat(LONGEST_SEARCH - 1)}\u{1F600}나`;
+  assert.equal(clipSearch(typed), "가".repeat(LONGEST_SEARCH - 1));
+  assert.equal(clipSearch(`${"가".repeat(LONGEST_SEARCH - 2)}\u{1F600}나`).length, LONGEST_SEARCH, "a whole one at the edge stays");
+  assert.doesNotThrow(() => encodeURIComponent(readLibraryAddress({ find: typed }).find));
+  // Whatever else cuts a text on its way to an address, the address is still written.
+  const params = (find: string) => parseRoute(formatRoute({ view: "library", params: { find } }))?.params.find;
+  assert.equal(params("잎\uD83D"), "잎");
+  assert.equal(params("잎\u{1F600}"), "잎\u{1F600}");
+});

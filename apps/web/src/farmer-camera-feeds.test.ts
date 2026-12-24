@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { feedHeadline, feedTone, openCameraEvents, outcomesFor, readingNote, checkBadge, eventText, feedTitle } from "./farmer/camera-feeds.ts";
+import { feedHeadline, feedTone, openCameraEvents, outcomesFor, eventText, feedTitle } from "./farmer/camera-feeds.ts";
 import { buildBrief, placeAndTitle } from "./farmer/ai-brief.ts";
+import { readingOf, rowState } from "./farmer/console/camera-model.ts";
 import { setLang } from "./farmer/i18n.ts";
 import type { CameraCheckRow, CameraSegment } from "./video-api.ts";
 
@@ -35,10 +36,20 @@ test("a camera's one line: no signal, its open records, then what the latest rea
 });
 
 test("a repeated scene says its reading was kept, and the AI writes both languages", () => {
-  assert.match(readingNote(segment([row()], "unchanged").reading), /^장면 변화 없음, .* 판독 유지$/);
-  assert.match(readingNote(segment([row()]).reading), /^AI 판독 /);
-  assert.equal(checkBadge(row({ needs_check: true, present: true })).label, "확인 필요");
-  assert.equal(checkBadge(row({ decision: "abstain", present: null })).label, "판단 보류");
+  const kept = segment([row()], "unchanged");
+  // The reading still counts, and it is dated by the picture it was made from.
+  assert.equal(feedHeadline({ state: "receiving", latest: kept, open_events: 0 }).text, "통로가 비어 있습니다.");
+  assert.equal(readingOf(kept), "2026-10-06T05:00:00Z");
+  assert.equal(readingOf({ ...segment([row()]), reading: null }), "2026-10-06T05:20:00Z");
+  assert.deepEqual([rowState(row({ needs_check: true, present: true })), rowState(row({ decision: "abstain", present: null })), rowState(row())], ["check", "held", "clear"]);
+});
+
+test("a camera without a signal is told from one that held back, and the AI writes both languages", () => {
+  assert.equal(feedTone({ state: "receiving", latest: segment([row({ decision: "abstain", present: null })]), open_events: 0 }), "held");
+  assert.equal(feedTone({ state: "no_signal", latest: segment([row()]), open_events: 0 }), "off");
+  // A picture that came but could not be read is a third thing, and the plan draws it so.
+  const failed = { ...segment([]), reading: { status: "failed" as const, checks: [] } };
+  assert.equal(feedTone({ state: "receiving", latest: failed, open_events: 0 }), "unread");
   setLang("en");
   try {
     assert.equal(feedHeadline({ state: "receiving", latest: segment([row()]), open_events: 0 }).text, "The aisle is clear.");

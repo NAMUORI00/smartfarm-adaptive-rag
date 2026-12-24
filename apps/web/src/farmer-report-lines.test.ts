@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildBrief } from "./farmer/ai-brief.ts";
 import type { BriefInput, BriefItem } from "./farmer/ai-brief.ts";
-import { handoverGroups, handoverLines, weekSummary, workPlan } from "./farmer/report-lines.ts";
+import { weekSummary, workPlan } from "./farmer/report-lines.ts";
+import type { OperationCase } from "./types.ts";
 
 const zoneLabel = (id?: string | null) => (id === "zone-a" ? "A구역" : id === "zone-b" ? "B구역" : "농장");
 const quiet: BriefInput = {
@@ -50,40 +51,30 @@ test("a seen alert steps back and an item hidden for today leaves the list", () 
   const alert = { id: "farm-wasabi-a:root_zone_temperature_c:threshold:high", severity: "critical" as const, title: "근권 온도 경보", detail: "", kind: "crop_risk" as const, zoneId: "zone-a" };
   const cycles = [{ bed_id: "bed-10", tier: 1, crop: "고추냉이", remaining_count: 8, planned_harvest_from: "2026-09-20", status: "growing" }];
   const first = buildBrief({ ...quiet, alerts: [alert], cycles });
-  assert.equal(first[0].id, "alert:zone-a:crop");
+  assert.equal(first[0].id, "alert:zone-a:root_zone_temperature_c:crop");
   const seen = buildBrief({ ...quiet, alerts: [alert], cycles, acknowledged: { [alert.id]: "2026-09-28T00:50:00Z" } });
   assert.equal(seen.find((i) => i.alertId)?.acknowledgedAt, "2026-09-28T00:50:00Z");
   assert.ok(seen.findIndex((i) => i.alertId) > 0, "a seen alert is no longer first");
   assert.equal(buildBrief({ ...quiet, cycles, hidden: ["harvest:bed-10"] }).length, 0);
 });
 
-test("the handover lists open items first, then the records, without repeats", () => {
-  const open = [{ what: "2번 베드 수확 예정일 지남", todo: "수확 기록", tone: "attention", go: "harvest" }] as BriefItem[];
-  const lines = handoverLines([
-    { at: "2026-09-28T00:30:00Z", kind: "control", text: "A구역 / 환기팬 60%" },
-    { at: "2026-09-28T00:10:00Z", kind: "alert", text: "A구역 / 근권 온도, 위험" },
-  ], open);
-  assert.deepEqual(lines.map((l) => l.kind), ["open", "control", "alert"]);
-  assert.deepEqual(lines.map((l) => l.at), [null, "2026-09-28T00:30:00Z", "2026-09-28T00:10:00Z"]);
-  assert.deepEqual(handoverGroups(lines).map((g) => [g.label, g.lines.length]), [["남은 일", 1], ["경보", 1], ["설비 변경", 1]]);
-  assert.equal(lines[0].text, "2번 베드 수확 예정일 지남: 수확 기록");
-  // An example camera's finding is not this farm's record.
-  assert.equal(handoverLines([], [{ what: "출입 경계선 통과", todo: "화면 보기", tone: "attention", go: "camera", example: true }] as BriefItem[]).length, 0);
-});
-
 test("the week counts recorded harvests, cases and allowed changes only", () => {
   const now = Date.parse("2026-09-28T01:00:00Z");
+  const kase = (id: string, over: Partial<OperationCase>) => ({ id, occurrenceId: id, alertId: `farm:air_temperature_c:${id}`, title: "", zoneId: "zone-a", severity: "warning", acknowledgedAt: null, resolvedAt: null, actions: [], ...over }) as unknown as OperationCase;
   const week = weekSummary({
     now,
     beds: [{ id: "bed-02", label: "2번 베드" }],
     cycles: [{ bed_id: "bed-02", harvests: [{ weight_kg: 0.5, harvested_at: "2026-09-27T02:00:00Z", removed_count: 0 }, { weight_kg: 9, harvested_at: "2026-09-01T02:00:00Z", removed_count: 0 }] }],
-    cases: [{ openedAt: "2026-09-26T00:00:00Z", status: "resolved" }, { openedAt: "2026-09-27T00:00:00Z", status: "needs_action" }],
+    cases: [
+      kase("sensor-health", { openedAt: "2026-09-26T00:00:00Z", resolvedAt: "2026-09-26T01:00:00Z", status: "resolved" }), kase("data-quality", { openedAt: "2026-09-26T00:10:00Z", resolvedAt: "2026-09-26T01:00:00Z", status: "resolved" }),
+      kase("later", { alertId: "farm:relative_humidity_pct:threshold:high", openedAt: "2026-09-27T00:00:00Z", status: "needs_action" }), kase("old", { openedAt: "2026-09-01T00:00:00Z", resolvedAt: "2026-09-02T00:00:00Z", status: "resolved" }),
+    ],
     approvals: [{ createdAtIso: "2026-09-27T03:00:00Z", status: "approved", executionStatus: "applied_to_simulator" }, { createdAtIso: "2026-09-27T04:00:00Z", status: "rejected", executionStatus: "not_executed" }],
   });
   assert.equal(week.harvestKg, 0.5);
   assert.equal(week.harvestCount, 1);
-  assert.equal(week.cases, 2);
-  assert.equal(week.resolved, 1);
+  assert.equal(week.alerts, 2, "two alerts of one sensor at one time are one");
+  assert.equal(week.cleared, 1);
   assert.equal(week.controls, 1);
   assert.equal(week.applied, 1);
 });

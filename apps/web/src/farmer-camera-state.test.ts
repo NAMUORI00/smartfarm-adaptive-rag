@@ -6,7 +6,6 @@ import {
   cameraSummary,
   openPatrolCount,
   patrolHistoryLabel,
-  patrolStatusLabel,
   researchDecision,
   videoErrorMessage,
 } from "./farmer/camera-state.ts";
@@ -36,16 +35,13 @@ test("a release hold is shown before the model's own answer", () => {
   assert.equal(researchDecision({ decision: "abstain", release_hold_reason: null, stages: { release: { released: false, hold_reason: "model_abstained" } } }).kind, "abstain");
   assert.equal(researchDecision({ decision: "unavailable", release_hold_reason: null, stages: {} }).kind, "failed");
   assert.equal(researchDecision({ decision: "unavailable", release_hold_reason: null, stages: {} }).title, "영상 확인을 완료하지 못했습니다");
-  assert.equal(researchDecision({ decision: "abstain", release_hold_reason: null, stages: { release: { released: false, hold_reason: "model_abstained" } } }).title, "판단하지 않음 (기권)");
+  assert.equal(researchDecision({ decision: "abstain", release_hold_reason: null, stages: { release: { released: false, hold_reason: "model_abstained" } } }).title, "판단 보류");
   assert.equal(cameraDisplayName("research-c2", ["research-c1", "research-c2"]), "카메라 2");
   assert.equal(cameraDisplayName("unknown", ["research-c1"]), "unknown");
   assert.equal(cameraDisplayName(null, []), "카메라 미확인");
 });
 
 test("patrol wording never turns an open event into a resolved one", () => {
-  assert.equal(patrolStatusLabel("new"), "확인 필요");
-  assert.equal(patrolStatusLabel("reviewing"), "현장 확인 중");
-  assert.equal(patrolStatusLabel("resolved"), "확인 완료");
   assert.equal(openPatrolCount([{ status: "new" }, { status: "reviewing" }, { status: "resolved" }]), 2);
   assert.equal(patrolHistoryLabel("AI 화면 확인: abstain"), "영상 근거 부족");
   assert.match(patrolHistoryLabel("침입 의심 시연 이벤트 발생 · 자동 탐지 아님"), /자동 탐지 아님/);

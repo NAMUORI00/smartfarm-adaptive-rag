@@ -26,14 +26,14 @@ export type SinceInput = {
 const after = (at: string | null | undefined, since: number) => !!at && Number.isFinite(Date.parse(at)) && Date.parse(at) >= since;
 
 /**
- * Each line reads as a short sentence, not a path: "A구역 재배실 온도 센서 확인, 위험",
- * "B구역 차광 커튼: 10%", "15번 베드 답변: 바뀐 부분 다시 확인". `placeOf` names where
+ * Each line reads as a short sentence, not a path: "A구역 재배실 온도 센서 확인, 긴급",
+ * "B구역 차광: 10% 펼침", "15번 베드 답변: 바뀐 부분 다시 확인". `placeOf` names where
  * a rechecked answer was asked (a bed or a zone); without it the line says "상담 답변".
  */
 export function sinceSummary(input: SinceInput, sinceIso: string, zoneLabel: (id?: string | null) => string, max = 8, placeOf?: (turn: SinceInput["turns"][number]) => string | null): SinceSummary {
   const since = Date.parse(sinceIso);
   const items: SinceItem[] = [];
-  for (const a of input.alerts) if (after(a.occurredAt, since)) items.push({ at: a.occurredAt!, kind: "alert", text: `${place(zoneLabel(a.zoneId))} ${term(shortAlertTitle(a.title))}${a.severity === "critical" ? L(", 위험", ", critical") : ""}`, zoneId: a.zoneId });
+  for (const a of input.alerts) if (after(a.occurredAt, since)) items.push({ at: a.occurredAt!, kind: "alert", text: `${place(zoneLabel(a.zoneId))} ${term(shortAlertTitle(a.title))}${a.severity === "critical" ? L(", 긴급", ", urgent") : ""}`, zoneId: a.zoneId });
   for (const p of input.approvals) if (after(p.createdAtIso, since)) items.push({ at: p.createdAtIso!, kind: "control", text: `${place(zoneLabel(p.zoneId))} ${term(p.device.split("·").pop()!.trim())}: ${term(p.requestedValue)}`, zoneId: p.zoneId });
   for (const t of input.turns) {
     if (!t.stateReview?.previous_response_id || !after(t.recordedAt, since)) continue;
@@ -58,22 +58,13 @@ export function sinceSummary(input: SinceInput, sinceIso: string, zoneLabel: (id
   const parts = [
     counts.alerts ? L(`경보 ${counts.alerts}건`, `${counts.alerts} ${counts.alerts === 1 ? "alert" : "alerts"}`) : "",
     counts.controls ? L(`설비 변경 ${counts.controls}건`, `${counts.controls} equipment ${counts.controls === 1 ? "change" : "changes"}`) : "",
-    counts.rechecks ? L(`답변 재확인 ${counts.rechecks}회`, `${counts.rechecks} advice ${counts.rechecks === 1 ? "recheck" : "rechecks"}`) : "",
+    counts.rechecks ? L(`다시 확인한 AI 답변 ${counts.rechecks}건`, `${counts.rechecks} AI ${counts.rechecks === 1 ? "answer" : "answers"} rechecked`) : "",
     counts.camera ? L(`카메라 기록 ${counts.camera}건`, `${counts.camera} camera ${counts.camera === 1 ? "record" : "records"}`) : "",
   ].filter(Boolean);
   return { counts, total: items.length, text: parts.length ? parts.join(", ") : L("새 기록 없음", "No new records"), items: items.slice(0, max) };
 }
 
 const key = (farmId: string) => `farmer.lastSeen.${farmId}`;
-
-/** The previous visit's time, or `fallbackHours` ago on a first visit or when storage is unavailable. */
-export function readLastSeen(farmId: string, now = Date.now(), fallbackHours = 12): { iso: string; known: boolean } {
-  try {
-    const saved = localStorage.getItem(key(farmId));
-    if (saved && Number.isFinite(Date.parse(saved)) && Date.parse(saved) < now) return { iso: saved, known: true };
-  } catch { /* storage unavailable */ }
-  return { iso: new Date(now - fallbackHours * 3600000).toISOString(), known: false };
-}
 
 export function writeLastSeen(farmId: string, now = Date.now()): void {
   try { localStorage.setItem(key(farmId), new Date(now).toISOString()); } catch { /* storage unavailable */ }

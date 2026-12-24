@@ -13,7 +13,7 @@ export const SETTLE_MS = 30_000;
 
 type Report = Pick<Actuator, "desiredValue" | "effectiveValue" | "reportedValue" | "health">;
 
-const shown = (v: number | boolean) => (typeof v === "boolean" ? (v ? L("켜짐", "on") : L("꺼짐", "off")) : `${Math.round(v)}%`);
+const shown = (v: number | boolean) => (typeof v === "boolean" ? (v ? L("가동", "running") : L("정지", "stopped")) : `${Math.round(v)}%`);
 
 /** Whether the device is not (yet) doing what it was asked. */
 export function deviceGap(d: Report): boolean {

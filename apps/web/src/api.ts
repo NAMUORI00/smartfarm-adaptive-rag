@@ -38,6 +38,7 @@ import { logicalControlTarget } from './operator-ui'
 import { formatSensorUpdateTime } from './sensor-update-time'
 import { normalizeApiErrorDetail } from './api-error'
 import { controlRequestKey } from './control-request-key'
+import { hasReading, readingOr, sharedReads } from './reads'
 import { mapKnowledgeSourceCommandPreviewResponse, mapKnowledgeSourceSearchResponse } from './source-command'
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
@@ -408,19 +409,14 @@ class ApiError extends Error {
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiError) return error.message
-  if (error instanceof DOMException && error.name === 'AbortError') return 'API 응답 시간이 초과되었습니다.'
-  return 'API에 연결할 수 없습니다.'
+  if (error instanceof DOMException && error.name === 'AbortError') return '응답이 늦어 기다리기를 멈췄습니다. 잠시 후 다시 해 보세요.'
+  return '서버에 연결되지 않습니다. 네트워크를 확인하세요.'
 }
 
-const pendingReads = new Map<string, Promise<unknown>>()
+const reads = sharedReads()
 function request<T>(path: string, farmId: FarmId, init?: RequestInit, timeoutMs = 8_000): Promise<T> {
-  if (init?.method && init.method !== 'GET') return executeRequest<T>(path, farmId, init, timeoutMs)
-  const key = JSON.stringify([farmId, path, init?.headers ?? null])
-  const existing = pendingReads.get(key)
-  if (existing) return existing as Promise<T>
-  const work = executeRequest<T>(path, farmId, init, timeoutMs).finally(() => pendingReads.delete(key))
-  pendingReads.set(key, work)
-  return work
+  const send = () => executeRequest<T>(path, farmId, init, timeoutMs)
+  return init?.method && init.method !== 'GET' ? reads.write(send) : reads.read(JSON.stringify([farmId, path, init?.headers ?? null]), send)
 }
 async function executeRequest<T>(path: string, farmId: FarmId, init?: RequestInit, timeoutMs = 8_000): Promise<T> {
   const controller = new AbortController()
@@ -469,20 +465,20 @@ async function requestText(path: string, farmId: FarmId, timeoutMs = 8_000): Pro
   }
 }
 
+// Made once: building a formatter costs far more than using it, and every record of every poll is written with these.
+const CLOCK = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
+const DAY_AND_CLOCK = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+
 function formatTime(value: string | null | undefined) {
   if (!value) return '시각 미상'
   const date = new Date(value)
-  return Number.isNaN(date.valueOf())
-    ? value
-    : new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(date)
+  return Number.isNaN(date.valueOf()) ? value : CLOCK.format(date)
 }
 
 function formatDate(value: string | null | undefined) {
   if (!value) return null
   const date = new Date(value)
-  return Number.isNaN(date.valueOf())
-    ? value
-    : new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(date)
+  return Number.isNaN(date.valueOf()) ? value : DAY_AND_CLOCK.format(date)
 }
 
 function mapApiEvidence(item: ApiEvidence, index: number): Evidence {
@@ -495,7 +491,7 @@ function mapApiEvidence(item: ApiEvidence, index: number): Evidence {
     source: item.title,
     category: item.source_kind === 'private_simulation' || item.source_kind === 'private_knowledge' ? '비공개' : '공개',
     excerpt: item.excerpt,
-    score: item.score ?? (item.relevance === 'high' ? 0.91 : 0.76),
+    score: item.score ?? null,
     locator: item.location ?? item.locator ?? (item.page ? `p. ${item.page}` : item.observed_at ? formatTime(item.observed_at) : '위치 정보 없음'),
     path: 'Dense',
     selected: true,
@@ -609,9 +605,15 @@ function mapTelemetry(telemetry: ApiTelemetry, zoneId: string) {
   const supplyEc = keyedSeries.get('supply_ec_ds_m') ?? []
   const drainEc = keyedSeries.get('drain_ec_ds_m') ?? []
   const supplyPh = keyedSeries.get('supply_ph') ?? []
+  const drainPh = keyedSeries.get('drain_ph') ?? []
+  const tankLevel = keyedSeries.get('tank_level_pct') ?? []
+  const pumpCurrent = keyedSeries.get('pump_current_a') ?? []
   const allSeries = [...keyedSeries.values()]
   const rowCount = Math.max(0, ...allSeries.map((points) => points.length))
-  const displayValue = (points: ApiTelemetry['series'][number]['points'], index: number) => points[index]?.value ?? Number.NaN
+  const displayValue = (points: ApiTelemetry['series'][number]['points'], index: number) => {
+    const value: unknown = points[index]?.value
+    return typeof value === 'number' ? value : Number.NaN
+  }
   return Array.from({ length: rowCount }, (_, index) => ({
     time: temp[index]?.timestamp ?? rootZoneTemperature[index]?.timestamp ?? irrigationFlow[index]?.timestamp ?? allSeries[0]?.[index]?.timestamp ?? '',
     temperature: displayValue(temp, index),
@@ -625,6 +627,9 @@ function mapTelemetry(telemetry: ApiTelemetry, zoneId: string) {
     ppfd: displayValue(ppfd, index),
     supplyPh: displayValue(supplyPh, index),
     drainEc: displayValue(drainEc, index),
+    drainPh: displayValue(drainPh, index),
+    tankLevel: displayValue(tankLevel, index),
+    pumpCurrent: displayValue(pumpCurrent, index),
   }))
 }
 
@@ -652,7 +657,7 @@ function mapDashboard(dashboard: ApiDashboard, telemetryByZone: Record<string, A
     dataMode: dashboard.data_mode ?? primaryTelemetry?.data_mode ?? 'unavailable',
     inputMode: dashboard.input_mode ?? 'unavailable',
     operationalControlAllowed: dashboard.operational_control_allowed ?? false,
-    metrics: dashboard.metrics.map((metric) => {
+    metrics: dashboard.metrics.filter((metric) => hasReading(metric.value)).map((metric) => {
       const isBoolean = metric.unit === 'boolean'
       return {
         key: metric.key,
@@ -702,9 +707,9 @@ function mapDashboard(dashboard: ApiDashboard, telemetryByZone: Record<string, A
         mcpAction: actuator.capability.mcp_action,
       } : null,
       zoneId: actuator.zone_id ?? (actuator.key.includes(':') ? actuator.key.split(':')[0] : null),
-      desiredValue: actuator.desired_value ?? null,
-      reportedValue: actuator.reported_value ?? null,
-      effectiveValue: actuator.effective_value ?? null,
+      desiredValue: readingOr(actuator.desired_value),
+      reportedValue: readingOr(actuator.reported_value),
+      effectiveValue: readingOr(actuator.effective_value),
       unit: actuator.unit ?? null,
       mode: actuator.mode ?? 'scheduled',
       health: actuator.health ?? 'normal',
@@ -740,23 +745,25 @@ function mapDashboard(dashboard: ApiDashboard, telemetryByZone: Record<string, A
   }
 }
 
-export async function getDashboard(farmId: FarmId): Promise<Resource<DashboardSnapshot | null>> {
+/** `lineless`: the zones whose past ten hours did not come. The readings of now do not wait for them, nor go with them. */
+export async function getDashboard(farmId: FarmId): Promise<Resource<DashboardSnapshot | null> & { lineless?: string[] }> {
   try {
     const dashboard = await request<ApiDashboard>('/v1/dashboard/snapshot', farmId)
     const zones = dashboard.zones?.length ? dashboard.zones : ['zone-a']
-    const telemetryEntries = await Promise.all(zones.map(async (zoneId) => [
-      zoneId,
-      await request<ApiTelemetry>(`/v1/telemetry/series?hours=10&zone_id=${encodeURIComponent(zoneId)}`, farmId),
-    ] as const))
-    const telemetryByZone = Object.fromEntries(telemetryEntries)
-    const telemetryUnavailable = telemetryEntries.some(([, telemetry]) => telemetry.data_mode === 'unavailable')
-    const telemetryConnected = telemetryEntries.every(([, telemetry]) => telemetry.data_origin === 'telemetry_service')
+    const lines = await Promise.all(zones.map(async (zoneId) => {
+      const telemetry = await request<ApiTelemetry>(`/v1/telemetry/series?hours=10&zone_id=${encodeURIComponent(zoneId)}`, farmId).catch(() => null)
+      return [zoneId, Array.isArray(telemetry?.series) ? telemetry : null] as const
+    }))
+    const came = lines.flatMap(([zoneId, telemetry]) => (telemetry ? [[zoneId, telemetry] as const] : []))
+    const lineless = lines.flatMap(([zoneId, telemetry]) => (telemetry ? [] : [zoneId]))
+    const telemetryUnavailable = came.some(([, telemetry]) => telemetry.data_mode === 'unavailable')
+    const telemetryConnected = !lineless.length && came.every(([, telemetry]) => telemetry.data_origin === 'telemetry_service')
     const state: RuntimeState = dashboard.data_mode === 'unavailable' || telemetryUnavailable
       ? 'unavailable'
       : dashboard.data_origin === 'telemetry_service' && telemetryConnected
         ? 'connected'
         : 'degraded'
-    return { data: mapDashboard(dashboard, telemetryByZone), state }
+    return { data: mapDashboard(dashboard, Object.fromEntries(came)), state, lineless }
   } catch (error) {
     return { data: null, state: 'unavailable', error: errorMessage(error) }
   }

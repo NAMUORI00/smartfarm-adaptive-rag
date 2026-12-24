@@ -57,6 +57,9 @@ export function place(label: string | null | undefined): string {
     .replace(/(\d+)단/g, "tier $1");
 }
 
+/** A bed by its number alone, as a drawing or a narrow button has it: "10번" in Korean, "10" in English. */
+export const bedNo = (label: string): string => place(label.replace(/\s*베드$/, ""));
+
 /**
  * A Korean particle after a word: the first form after a final consonant, the
  * second after a vowel ("천창과", "냉각기와"). A word that does not end in
@@ -104,8 +107,8 @@ const TERMS: [RegExp, string][] = [
   [/근권 온도 경보/g, "Root-zone temperature alert"],
   [/근권 온도/g, "Root-zone temperature"],
   [/재배실 온도/g, "Room temperature"],
-  [/공기 온도 센서 재보정/g, "Air temperature sensor recalibration"],
-  [/공기 온도 센서/g, "Air temperature sensor"],
+  [/공기 온도 센서 재보정/g, "Room temperature sensor recalibration"],
+  [/(공기|재배실) 온도 센서/g, "Room temperature sensor"],
   [/온도 센서/g, "Temperature sensor"],
   [/공기 온도/g, "Air temperature"],
   [/상대습도/g, "Relative humidity"],
@@ -113,16 +116,24 @@ const TERMS: [RegExp, string][] = [
   [/CO₂ 농도/g, "CO₂"],
   [/상대 습도/g, "Relative humidity"],
   [/습도/g, "Humidity"],
+  [/배지 온도/g, "Substrate temperature"],
+  [/배지 EC/g, "Substrate EC"],
   [/배지 수분지수/g, "Substrate moisture index"],
   [/배지 수분/g, "Substrate moisture"],
   [/공급 EC/g, "Supply EC"],
   [/배액 EC/g, "Drain EC"],
   [/공급 pH/g, "Supply pH"],
   [/배액 pH/g, "Drain pH"],
+  [/양액 pH/g, "Nutrient solution pH"],
+  [/양액 탱크/g, "Nutrient tank"],
+  [/일사량/g, "Solar radiation"],
+  [/(외부|바깥) 풍속/g, "Outside wind speed"],
+  [/강우 감지/g, "Rain detected"],
   [/광량/g, "Light"],
   [/근권 냉각기/g, "Root-zone chiller"],
   [/냉각기/g, "Chiller"],
   [/난방기/g, "Heater"],
+  [/관수 펌프 전류/g, "Irrigation pump current"],
   [/관수 펌프/g, "Irrigation pump"],
   [/환기팬/g, "Ventilation fan"],
   [/천창/g, "Roof vent"],
@@ -130,6 +141,11 @@ const TERMS: [RegExp, string][] = [
   [/차광 커튼/g, "Shade curtain"],
   [/차광/g, "Shade"],
   [/고추냉이/g, "Wasabi"],
+  // Cultivars and lines as the crop records carry them.
+  [/달마/g, "Daruma"],
+  [/마즈마/g, "Mazuma"],
+  [/선발 계통/g, "Selected line"],
+  [/시범 계통/g, "Trial line"],
   [/고설베드/g, "raised-bed"],
   [/([A-Z])동/g, "House $1"],
   [/관수 유량/g, "Irrigation flow"],
@@ -138,10 +154,13 @@ const TERMS: [RegExp, string][] = [
   [/경보/g, "alert"],
 ];
 
+/** What the farm sends under another name than the screens give it. One thing has one name everywhere. */
+const KO_NAMES: [string, string][] = [["외부 풍속", "바깥 풍속"], ["공기 온도 센서", "재배실 온도 센서"]];
+
 /** Farm-supplied names in the current language; free text is left as sent. */
 export function term(text: string | null | undefined): string {
   if (!text) return "";
-  if (current === "ko") return text;
+  if (current === "ko") return KO_NAMES.reduce((said, [sent, ours]) => said.replaceAll(sent, ours), text);
   let out = place(text);
   for (const [pattern, en] of TERMS) out = out.replace(pattern, en);
   return out;
@@ -176,11 +195,27 @@ const SENTENCES: [string, string][] = [
   ["고추냉이 고온기 차광과 환기 관리", "Shading and ventilation for wasabi in hot weather"],
   ["고추냉이 저온기 보온 관리", "Keeping wasabi warm in cold weather"],
   ["고추냉이 장마철 습도와 배수 관리", "Humidity and drainage for wasabi in the rainy season"],
+  ["관수 배관 누수 점검 방법", "How to check irrigation pipes for leaks"],
   ["지금 센서 상태를 설명하고 가능한 원인과 현장에서 확인할 일을 구분해 알려주세요.", "Explain the current sensor state, separating possible causes from what to check on site."],
   // A stored answer whose readings moved again (answer_review.py).
   ["관측이 다시 달라졌습니다. 현재 상태를 확인하고 새로 질문해 주세요.", "The readings changed again. Check the current state and ask a new question."],
   // An answer the readings overtook while it was being written (main.py).
   ["답변을 준비하는 동안 관측이 달라졌습니다. 최신 상태를 다시 확인해야 합니다.", "The readings changed while the answer was being prepared. Check the latest state again."],
+  // The program's own request layer (api.ts, api-error.ts, farm-spatial.ts): why something was not read or not done.
+  ["서버에 연결되지 않습니다. 네트워크를 확인하세요.", "The server cannot be reached. Check the network."],
+  ["응답이 늦어 기다리기를 멈췄습니다. 잠시 후 다시 해 보세요.", "The reply took too long. Try again in a moment."],
+  ["연결을 확인하지 못했습니다. 같은 요청으로 결과를 다시 확인하세요.", "The connection dropped before a reply. Check the result with the same request."],
+  ["농장 정보를 불러오지 못했습니다. 연결을 다시 확인해 주세요.", "The farm's data could not be loaded. Check the connection."],
+  ["요청 결과를 확인하지 못했습니다. 연결과 입력 내용을 확인하세요.", "The result could not be confirmed. Check the connection and what was entered."],
+  ["장치나 측정값, 앞선 요청의 상태가 달라졌습니다. 최신 상태를 확인하세요.", "The device, the readings or an earlier request has changed. Check the latest state."],
+  ["이 작업을 실행할 권한이나 운영 조건을 확인하세요.", "This is not permitted under the present rights or operating conditions."],
+  ["이미 선택한 상태입니다. 새 명령은 만들지 않았습니다.", "It is already in that state, so no new command was made."],
+  ["같은 요청 번호의 내용을 확인하세요. 이전 요청을 다시 조회해 주세요.", "This request was sent before with other contents. Look up the earlier one."],
+  ["요청 연결 정보를 확인하지 못했습니다. 화면을 새로고침한 뒤 다시 시도해 주세요.", "The request could not be tied to this session. Reload the page and try again."],
+  ["입력 내용을 확인해 주세요.", "Check what was entered."],
+  ["필수 입력값을 확인해 주세요.", "Something required is missing."],
+  ["조정 사유를 조금 더 구체적으로 입력해 주세요.", "Say a little more about the reason."],
+  ["장치 변경 결과를 확인하지 못했습니다.", "The result of the device change could not be confirmed."],
   ["경계 통과 확인 · 기존 연구 영상", "Boundary crossing check, published research video"],
   ["AIHub 다각도 CCTV 공개 연구 자료", "AIHub multi-view CCTV public research data"],
   ["사람이 표시된 경계선을 넘어 침입하고 있는가?", "Is a person crossing the marked boundary line?"],
@@ -193,7 +228,8 @@ const SENTENCES: [string, string][] = [
  */
 export function prose(text: string | null | undefined): string {
   if (!text) return "";
-  if (current === "ko") return text;
+  // The backend joins short lists with a middle dot; the console writes them with commas.
+  if (current === "ko") return text.replace(/([가-힣])·(?=[가-힣])/g, "$1, ").replace(/^구역 공용 관측 (\d+)개 기준입니다\. 관측 시각: /, "구역 공용 측정값 $1개 기준입니다. 측정 시각: ").replace(/ \(관측 확인 필요\)/g, " (센서 확인 필요)");
   for (const [ko, en] of SENTENCES) if (text.trim() === ko) return en;
   const range = text.match(/^(.+?)(?:가|이) 시범 운영 (?:recipe|재배 기준) (범위|상한|하한)(?:를|을|보다) (크게 )?(벗어났습니다|낮습니다)\.?$/);
   if (range) {
@@ -216,6 +252,12 @@ export function prose(text: string | null | undefined): string {
   return text;
 }
 
+/** What the browser itself says of a request that got no answer. Nobody on the floor is shown that. */
+const UNANSWERED: [RegExp, string][] = [
+  [/^(failed to fetch|load failed|network ?error\b.*)$/i, "서버에 연결되지 않습니다. 네트워크를 확인하세요."],
+  [/^(signal timed out|signal is aborted without reason|fetch is aborted|the user aborted a request|the operation (was aborted|timed out))\.?$/i, "응답이 늦어 기다리기를 멈췄습니다. 잠시 후 다시 해 보세요."],
+];
+
 /**
  * A backend title or sentence for display: a known sentence is translated,
  * a short name goes through `term`, and any other Korean sentence is shown
@@ -223,8 +265,9 @@ export function prose(text: string | null | undefined): string {
  */
 export function backendText(text: string | null | undefined): string {
   if (!text) return "";
-  const cleaned = text.replace(/recipe/g, "재배 기준");
-  if (current === "ko") return cleaned;
+  const own = UNANSWERED.find(([line]) => line.test(text.trim()))?.[1] ?? text;
+  const cleaned = own.replace(/recipe(를|와|가|는|로)/g, (_m, p: string) => "재배 기준" + ({ 를: "을", 와: "과", 가: "이", 는: "은", 로: "으로" } as Record<string, string>)[p]).replace(/recipe/g, "재배 기준");
+  if (current === "ko") return prose(cleaned);
   const translated = prose(cleaned);
   if (translated !== cleaned) return translated;
   return /[가-힣]/.test(cleaned) && /(니다|세요|습니다)\.?$/.test(cleaned.trim()) ? cleaned : term(cleaned);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { charsetOf, decodeText, findInPieces, locateInPieces, mainRun, markdownDocument, rangeParts, similarInPieces } from "./farmer/original-view.ts";
+import { charsetOf, decodeText, findInPieces, isWebPart, linkWay, locateInPieces, mainRun, markdownDocument, rangeParts, runsScript, similarInPieces } from "./farmer/original-view.ts";
 
 // A web page's text nodes: the library's passage was extracted from them with other line breaks.
 const NODES = ["고추냉이 재배 적지", "\n  ", "일본에서 물고추냉이 주산지는 해발 400~500m에 경사도가 5~15% 정도이고 ", "산림이 울창하며", " 북쪽을 향한 산간계곡이다."];
@@ -117,4 +117,27 @@ test("a guide kept as a summary is marked on the source sentences that say the s
   // A sentence that shares words but not its numbers is not taken for it; unrelated text marks nothing.
   assert.deepEqual(similarInPieces(article, "적정 EC 농도는 3.5~4.0ds/m, pH는 5.5로 겨울철에는 하루 5회 양액을 공급한다."), []);
   assert.deepEqual(similarInPieces(article, "근권 온도 경보에서는 냉각기 출력, 공급수 온도, 관수 유량과 최근 작업을 순서대로 확인한다."), []);
+});
+
+test("a link in an original leads within it or to a web address, and nowhere else", () => {
+  const base = "https://www.nongsaro.go.kr/portal/ps/list.ps?menuId=1";
+  assert.deepEqual(linkWay("#_Toc1"), { inside: "#_Toc1" });
+  assert.deepEqual(linkWay("https://www.rda.go.kr/a?b=1"), { outside: "https://www.rda.go.kr/a?b=1" });
+  assert.deepEqual(linkWay("sub/page.html", base), { outside: "https://www.nongsaro.go.kr/portal/ps/sub/page.html" });
+  // A published page often names its own address in front of the place it means.
+  assert.deepEqual(linkWay(`${base}#part2`, base), { inside: "#part2" });
+  for (const raw of ["javascript:alert(1)", " JavaScript:alert(1)", "java\tscript:alert(1)", "java\nscript:alert(1)", "\u0001javascript:alert(1)", "vbscript:x", "data:text/html,<script>1</script>", "file:///C:/share/plan.docx", "blob:https://a/b", "../plan.docx", "", null, undefined]) assert.equal(linkWay(raw), null, String(raw));
+  assert.equal(linkWay("javascript:alert(1)", base), null);
+  assert.equal(linkWay("mailto:a@b.kr", base), null);
+});
+
+test("an address that would run something is known however it is written", () => {
+  for (const raw of ["javascript:1", "  jAvAsCrIpT:1", "java\r\nscript:1", "\u0000javascript:1", "vbscript:1", "data:text/html;base64,AA"]) assert.ok(runsScript(raw), raw);
+  for (const raw of ["https://a.kr/javascript:1", "data:image/png;base64,AA", "data:image/svg+xml,%3Csvg/%3E", "#javascript", "", null]) assert.ok(!runsScript(raw), String(raw));
+});
+
+test("only a web page's text set into a Word document is opened as part of it", () => {
+  assert.ok(isWebPart("<html><body><p>부록</p></body></html>"));
+  assert.ok(isWebPart("<table><tr><td>18.0</td></tr></table>"));
+  for (const raw of ["MIME-Version: 1.0\r\nContent-Type: multipart/related\r\n\r\n<html><p>a</p></html>", "{\\rtf1\\ansi <p>}", "PK\u0003\u0004", "글만 있음", "", null]) assert.ok(!isWebPart(raw), String(raw));
 });
