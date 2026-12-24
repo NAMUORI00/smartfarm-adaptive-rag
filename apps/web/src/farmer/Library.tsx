@@ -1,67 +1,71 @@
-import { useEffect, useMemo, useState } from "react";
-import { deleteKnowledge, getKnowledge, updateKnowledgeRetrievalState, uploadKnowledge } from "../api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { deleteKnowledge, getKnowledge, updateKnowledgeRetrievalState } from "../api";
+import type { KnowledgeUploadResult } from "../api";
 import type { FarmId, KnowledgeDocument } from "../types";
-import { documentCitations, forgetKnowledgeDocuments, libraryStats, metricReferenceSources, searchPassages } from "./assist-api";
-import type { LibraryStats, MetricReferenceSources, PassageCitations, PassageHit } from "./assist-api";
-import { AiMark } from "./AiBrief";
-import { askedPlace, BookReader, readingHistory } from "./BookReader";
+import { documentCitations, forgetKnowledgeDocuments, libraryStats, searchPassages } from "./assist-api";
+import type { LibraryStats, PassageCitations } from "./assist-api";
+import { BookReader, readingHistory } from "./BookReader";
 import type { AskedPlace, BookStart } from "./BookReader";
-import { bookParts } from "./book-text";
+import { bookParts, clipSearch, LONGEST_SEARCH } from "./book-text";
 import type { ReadingMark } from "./book-text";
+import { whyNot } from "./console/desk-words";
+import { useLibraryAddress } from "./console/library-address";
+import { useScreen, useWidth } from "./console/library-dom";
+import { GuideTable, korean } from "./console/library-list";
+import { answersSearch, describedBy, keptWord, KINDS, kindKey, kindWord, lookAlikes, partsWord, plainTitle, plainWords, sentencesWith, shelves, sortGuides, SORTS, unreadyNote } from "./console/library-model";
+import type { GuideSort, LibraryAddress } from "./console/library-model";
+import { settingOf } from "./console/library-page";
+import { FoundPane, GuideAbout, GuideAnswers, UploadPane, UseInAnswers } from "./console/library-panes";
+import type { FoundLine, FoundState, GuideChange } from "./console/library-panes";
+import { absentWords, forgetLibraryDocuments, textAtHand } from "./console/library-texts";
 import { isFileUrl } from "./doc-reader";
-import { forgetLibraryDocuments } from "./DocReader";
 import { FarmIcon } from "./FarmIcon";
-import { getLang, josa, L, term } from "./i18n";
-import { RefNote } from "./RefNote";
-import { Switch } from "./Settings";
-import { entryOf, entryStats, filterLibrary, kindName, libraryBooks, libraryCounts, libraryEntries, scanSuspect, sortLibrary, thinOnCultivation } from "./library-entries";
-import type { EntryStats, LibraryEntry, LibraryFilter, LibrarySort } from "./library-entries";
-import { readableLocator } from "./readable-excerpt";
-import { shortStamp } from "./time-format";
+import { count as number } from "./formats";
+import { josa, L, term } from "./i18n";
+import { entryOf, entryStats, filterLibrary, libraryBooks, libraryCounts, libraryEntries } from "./library-entries";
+import type { EntryStats, LibraryEntry, LibraryFilter } from "./library-entries";
+import "./console/library.css";
 
-const PAGE = 30;
-/** Guides shown per kind before "show all". */
-const FIRST = 5;
-const korean = (text: string | null | undefined) => (getLang() !== "ko" && text && /[가-힣]/.test(text) ? "ko" : undefined);
-const number = (n: number) => n.toLocaleString(getLang() === "ko" ? "ko-KR" : "en-US");
-
-// Which guides the readings' reference boxes quote: one request, kept by the server until a guide changes.
-const references = new Map<string, Promise<MetricReferenceSources | null>>();
-const referencesOf = (farmId: FarmId) => {
-  if (!references.has(farmId)) references.set(farmId, metricReferenceSources(farmId).catch(() => { references.delete(farmId); return null; }));
-  return references.get(farmId)!;
-};
-/** "고추냉이 재배 기술 자료 · 34쪽" with its location "34쪽": the place is named once, in the screen's language. */
-const sourceName = (title: string, location: string | null) => {
-  const bare = title.replace(/\s*[·|-]\s*(?:\d+\s*쪽|섹션\s*\d+)\s*$/u, "").trim() || title;
-  return [bare, location ? readableLocator(location) : null].filter(Boolean).join(", ");
-};
-/** Kinds of guide, in the order a grower reaches for them. */
-const KINDS = ["official_agronomy", "farm_sop", "public_reference", "peer_reviewed", "simulated"];
-const kindOf = (e: LibraryEntry) => (KINDS.includes(e.evidenceClass ?? "") ? e.evidenceClass! : "other");
+/** From this width on, the list and the guide stand side by side. */
+const TWO_COLUMNS = 1080;
+const PHONE = "(max-width: 599px), (max-height: 559px)";
+/** Letters a search in the guides' text starts from. */
+const ENOUGH = 2;
+/** Found sentences listed at once. */
+const LISTED = 100;
+const NOTHING: FoundState = { state: "ready", lines: [], total: 0, scope: "all" };
 const printedGuide = (e: LibraryEntry) => /pdf/i.test(e.type ?? "") || isFileUrl(e.url);
-const entryMeta = (e: LibraryEntry) => [e.issuer, e.year, e.type ? term(e.type) : null, e.pages ? readableLocator(e.pages) : e.parts > 1 ? L(`${e.parts}개 부분`, `${e.parts} parts`) : null].filter(Boolean).join(", ");
+const guideMeta = (e: LibraryEntry, chars: number) => [
+  e.issuer ? plainWords(e.issuer) : null,
+  e.year ? L(`${e.year}년`, String(e.year)) : null,
+  e.type ? plainWords(term(e.type)) : null,
+  keptWord(e, chars),
+].filter(Boolean).join(", ");
 
-type Change = { kind: "use" | "stop" | "remove"; entry: LibraryEntry };
-type Open = { entryId: string; start?: BookStart | null };
+/** `linked`: opened by its address, not by a press, so the keyboard is not moved to it. */
+type Open = { entryId: string; start: BookStart | null; quiet: boolean; linked?: boolean; turn: number };
 /** Opened from another screen: a page of a guide, and a sentence on it. */
 export type LibraryFocus = { documentId: string; quote?: string | null };
 
 /**
- * 자료실, made for reading. One list, top to bottom: the guides read lately
- * (to carry on), those waiting for a check, those the AI cites most, then each
- * kind of guide with its most useful first; those that say little about growing
- * are set apart. A guide opens in the reader. Searching finds guides by title
- * and sentences in their text. Managing (answer use, adding and removing) is
- * one step aside, and beside each guide's text.
+ * 자료실, laid out like a catalogue beside a reading desk. The list on the left
+ * names every guide with its kind, issuer, year, length and how many answers
+ * cited it, and is sorted by its column heads; the guide open on the right has
+ * its contents, its text, the answers that cited it and what it is. Searching
+ * finds guides by name and sentences in their text. A narrow screen shows the
+ * list first and the guide in its place. What is open, looked for and sorted by
+ * is kept in the address.
  */
-export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading, onOpenAnswer, placeOf }: {
+export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading, answerKept = () => true, onOpenAnswer, placeOf }: {
   farmId: FarmId;
   /** A page to open, when another screen pointed here. */
   focus?: LibraryFocus | null;
   metricKeys: string[];
   metricLabel: (key: string) => string;
   onOpenReading: (metricKey: string) => void;
+  /** Whether an answer that cited a guide is still in the conversation: one that is not says so instead of leading nowhere. */
+  answerKept?: (responseId: string) => boolean;
   onOpenAnswer: (asked: AskedPlace) => void;
   /** Where an answer was asked about (a bed or a zone). */
   placeOf: (asked: AskedPlace) => string | null;
@@ -69,34 +73,52 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
   const [docs, setDocs] = useState<KnowledgeDocument[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [stats, setStats] = useState<LibraryStats | null>(null);
-  const [mode, setMode] = useState<"read" | "manage">("read");
-  const [expanded, setExpanded] = useState<string[]>([]);
+  // The guides are put on their shelves once their counts are here, or are not coming.
+  const [settled, setSettled] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
+  const [aside, setAside] = useState(false);
   const [citations, setCitations] = useState<PassageCitations | null>(null);
+  const [citationsLost, setCitationsLost] = useState(false);
+  const [citationsAsked, setCitationsAsked] = useState(0);
   const [history, setHistory] = useState<ReadingMark[]>(() => readingHistory(farmId));
-  const [filter, setFilter] = useState<LibraryFilter>({ state: "all", scope: "all", query: "", kind: "all" });
-  const [sort, setSort] = useState<LibrarySort>("suggested");
-  // Most of the crawled literature is chemistry, medicine or tourism: it can be set aside while managing.
-  const [hideThin, setHideThin] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
   const [busy, setBusy] = useState<string | null>(null);
-  const [change, setChange] = useState<Change | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [change, setChange] = useState<GuideChange | null>(null);
   const [message, setMessage] = useState("");
-  const [found, setFound] = useState<{ query: string; items: PassageHit[]; state: "idle" | "loading" | "ready" | "error" }>({ query: "", items: [], state: "idle" });
+  const [found, setFound] = useState<FoundState & { query: string }>({ ...NOTHING, query: "" });
+  const [root, width] = useWidth<HTMLElement>();
+  const phone = useScreen(PHONE);
+  const two = width >= TWO_COLUMNS;
+  const turn = useRef(0);
+  const list = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const deskPane = useRef<HTMLDivElement>(null);
+  // Where the keyboard stood before a step, for the way back: a found sentence, or the button that adds a guide.
+  const lastFound = useRef<string | null>(null);
+  const formClosed = useRef(false);
+  // Where it goes on when a press turned its own button off or away with the screen.
+  const goOn = useRef("");
 
-  async function load() {
-    const result = await getKnowledge(farmId);
-    setDocs(result.data);
-    setState(result.state === "connected" ? "ready" : "error");
-    if (result.error) setMessage(result.error);
+  const [at, go, leave] = useLibraryAddress(comeBack);
+
+  /** The guides as the farm keeps them now; null when they could not be asked for, and a list already here then stays as it was. */
+  async function load(): Promise<KnowledgeDocument[] | null> {
+    const { data, state: reached } = await getKnowledge(farmId);
+    const got = reached === "connected" ? data : null;
+    if (got) setDocs(got);
+    setState((was) => (got || was === "ready" ? "ready" : "error"));
+    return got;
   }
-  function refreshCounts() {
-    libraryStats(farmId).then(setStats).catch(() => undefined);
-  }
-  useEffect(() => { void load(); refreshCounts(); }, [farmId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const refreshCounts = () => libraryStats(farmId).then(setStats).catch(() => undefined).finally(() => setSettled(true));
+  useEffect(() => {
+    void load();
+    void refreshCounts();
+    // A slow count does not hold the list back for long.
+    const id = window.setTimeout(() => setSettled(true), 2500);
+    return () => window.clearTimeout(id);
+  }, [farmId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const entries = useMemo(() => libraryBooks(libraryEntries(docs, farmId)), [docs, farmId]);
+  const alike = useMemo(() => lookAlikes(entries), [entries]);
   const statsOf = useMemo(() => {
     const cache = new Map<string, EntryStats>();
     return (e: LibraryEntry) => {
@@ -104,536 +126,445 @@ export function Library({ farmId, focus, metricKeys, metricLabel, onOpenReading,
       return cache.get(e.id)!;
     };
   }, [stats]);
-  // In each kind the guides that say most about growing, and the most cited, come first.
-  const byUse = (a: LibraryEntry, b: LibraryEntry) => {
-    const sa = statsOf(a), sb = statsOf(b);
-    return Number(thinOnCultivation(sa)) - Number(thinOnCultivation(sb)) || sb.cited - sa.cited || sb.cultivationTerms - sa.cultivationTerms || a.title.localeCompare(b.title, "ko");
-  };
   const openEntry = open ? entries.find((e) => e.id === open.entryId) ?? null : null;
+  const openParts = useMemo(() => (openEntry ? bookParts(openEntry.documentIds, docs) : []), [openEntry, docs]);
+  const query = at.find.trim();
+  const pane = at.show === "found" && query.length < ENOUGH ? "guide" : at.show;
+  const filtered = at.kind !== "all" || at.use !== "all" || query !== "";
+  const listed = useMemo(() => sortGuides(
+    filterLibrary(entries, { state: at.use, scope: "all", query: at.find }).filter((e) => at.kind === "all" || kindKey(e.evidenceClass) === at.kind),
+    at.sort, at.reversed, statsOf,
+  ), [entries, at.use, at.find, at.kind, at.sort, at.reversed, statsOf]);
+  const onShelves = useMemo(() => (stats ? shelves(listed, statsOf) : listed.length ? [{ key: "growing" as const, guides: listed }] : []), [stats, listed, statsOf]);
 
-  // Pointed here from the evidence reader or an answer: that page of that guide, the sentence marked.
-  useEffect(() => {
-    if (!focus || !entries.length) return;
-    const e = entryOf(entries, focus.documentId);
-    if (e) { setOpen({ entryId: e.id, start: { documentId: focus.documentId, quote: focus.quote ?? null } }); setMode("read"); }
-  }, [focus, entries.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Where answers cited the open guide, passage by passage.
-  useEffect(() => {
-    setCitations(null);
-    if (!openEntry) return;
-    let live = true;
-    documentCitations(farmId, openEntry.documentIds).then((c) => { if (live) setCitations(c); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [farmId, openEntry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The guides' own sentences that carry every searched word, a moment after typing stops.
-  useEffect(() => {
-    const q = filter.query.trim();
-    if (q.length < 2 || mode === "manage") { setFound({ query: "", items: [], state: "idle" }); return; }
-    const ctrl = new AbortController();
-    const id = window.setTimeout(() => {
-      setFound((f) => ({ ...f, query: q, state: "loading" }));
-      searchPassages(farmId, q, ctrl.signal)
-        .then((r) => setFound({ query: q, items: r.passages, state: "ready" }))
-        .catch(() => { if (!ctrl.signal.aborted) setFound({ query: q, items: [], state: "error" }); });
-    }, 400);
-    return () => { window.clearTimeout(id); ctrl.abort(); };
-  }, [farmId, filter.query, mode]);
-
-  function read(e: LibraryEntry, start?: BookStart | null) {
-    setOpen({ entryId: e.id, start: start ?? null });
+  // ---------------------------------------------------------------- opening
+  function read(e: LibraryEntry, start: BookStart | null = null, step = true, as: Pick<LibraryAddress, "tab" | "show"> = { tab: "text", show: "guide" }) {
+    turn.current += 1;
+    setOpen({ entryId: e.id, start, quiet: false, linked: !step && !focus, turn: turn.current });
     setChange(null);
-    requestAnimationFrame(() => document.querySelector(".fm-library")?.scrollTo({ top: 0 }));
+    setMessage("");
+    go({ guide: start?.documentId ?? bookParts(e.documentIds, docs)[0]?.id ?? e.documentIds[0], tab: as.tab, show: as.show }, step);
   }
-  function closeBook() {
+  function readDocument(documentId: string, quote: string | null, as?: Pick<LibraryAddress, "tab" | "show">) {
+    const e = entryOf(entries, documentId);
+    if (e) read(e, { documentId, quote }, false, as);
+    else { go({ guide: null }); setMessage(L("찾는 자료가 자료실에 없습니다.", "That guide is not in the library.")); }
+  }
+  /** The browser went back or forward: the desk is laid out as that address says. */
+  function comeBack(then: LibraryAddress) {
+    setChange(null);
+    const e = entryOf(entries, then.guide);
+    if (e) {
+      turn.current += 1;
+      setOpen({ entryId: e.id, start: { documentId: then.guide }, quiet: false, turn: turn.current });
+    } else setOpen(null);
+    if (formClosed.current) {
+      formClosed.current = false;
+      requestAnimationFrame(() => addButton.current?.focus());
+    } else if (then.show === "found") {
+      const key = lastFound.current;
+      requestAnimationFrame(() => { if (key) deskPane.current?.querySelector<HTMLElement>(`[data-found="${CSS.escape(key)}"]`)?.focus(); });
+    } else if (!e && !two) returnTo(open?.entryId ?? null);
+  }
+  /** Back at the list on a narrow screen, on the line the guide was opened from. */
+  function returnTo(entryId: string | null) {
+    requestAnimationFrame(() => {
+      const row = entryId ? list.current?.querySelector<HTMLElement>(`[data-guide="${CSS.escape(entryId)}"]`) : null;
+      row?.focus();
+    });
+  }
+  function toList() {
+    if (two) { setAside(false); return; }
+    const id = pane === "guide" ? open?.entryId ?? null : null;
+    // Leaving a list of sentences or a form shows the list; the guide opened before stays closed too.
     setOpen(null);
     setChange(null);
     setHistory(readingHistory(farmId));
+    go({ guide: null, tab: "text", show: "guide" }, true);
+    returnTo(id);
   }
-  function ask(next: Change) {
+  // Another screen pointed here, or the address names a guide: it opens once the list has arrived.
+  const ready = state === "ready" && entries.length > 0;
+  useEffect(() => {
+    if (!ready) return;
+    if (focus) readDocument(focus.documentId, focus.quote ?? null);
+    else if (at.guide && !open) readDocument(at.guide, null, at);
+  }, [ready, focus]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Side by side, the right half is never empty: the guide read last, or the first of the list, lies open there.
+  useEffect(() => {
+    if (!two || !ready || !settled || open || at.guide || focus) return;
+    const last = history.flatMap((h) => { const e = entries.find((x) => x.id === h.entryId); return e ? [{ h, e }] : []; })[0];
+    const e = last?.e ?? onShelves[0]?.guides[0];
+    if (!e) return;
+    turn.current += 1;
+    setOpen({ entryId: e.id, start: last ? { documentId: last.h.documentId } : null, quiet: true, turn: turn.current });
+  }, [two, ready, settled, open, at.guide]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The guide that lay open is not in the library any more: the desk is cleared for another.
+  useEffect(() => {
+    if (!ready || !open || openEntry) return;
+    setOpen(null);
+    go({ guide: null, tab: "text" });
+  }, [ready, open, openEntry]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Side by side, an address that carries a search and no guide shows what was found.
+  useEffect(() => {
+    if (two && query.length >= ENOUGH && !at.guide && !focus && at.show === "guide") go({ show: "found" });
+  }, [two]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Where answers cited the open guide, passage by passage.
+  useEffect(() => {
+    setCitations(null);
+    setCitationsLost(false);
+    if (!openEntry) return;
+    let live = true;
+    documentCitations(farmId, openEntry.documentIds).then((c) => { if (live) setCitations(c); }).catch(() => { if (live) setCitationsLost(true); });
+    return () => { live = false; };
+  }, [farmId, openEntry?.id, citationsAsked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function askCitationsAgain() {
+    setCitationsAsked((n) => n + 1);
+    // The button pressed goes away with the message: the keyboard waits on the tab the answers come under.
+    deskPane.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+  }
+
+  /** A press put another sheet on the desk (what was found, the form that adds a guide): the keyboard goes on from its title. */
+  function show(sheet: "found" | "add") {
+    setMessage("");
+    go({ show: sheet }, true);
+    requestAnimationFrame(() => deskPane.current?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }));
+  }
+
+  // ---------------------------------------------------------------- looking for words
+  function look(typed: string) {
+    const find = clipSearch(typed);
+    const enough = find.trim().length >= ENOUGH;
+    // The guide that made room for the search lies open again at the page it was left at.
+    if (pane === "found" && !enough && open) {
+      turn.current += 1;
+      setOpen({ ...open, start: at.guide ? { documentId: at.guide } : open.start, turn: turn.current });
+    }
+    // A form being filled in stays; the line above the list leads to what was found.
+    go({ find, show: pane === "add" ? "add" : enough && two ? "found" : "guide" });
+  }
+  function closeForm() {
+    formClosed.current = true;
+    leave({ show: "guide" });
+    // Closed without a step back, nothing comes to take the keyboard to the button.
+    requestAnimationFrame(() => { if (addButton.current && document.activeElement === document.body) { formClosed.current = false; addButton.current.focus(); } });
+  }
+  // The guides' own sentences that carry every searched word, a moment after typing stops (and once it is known which guides answers cite).
+  useEffect(() => {
+    if (query.length < ENOUGH || !ready || !settled) { setFound({ ...NOTHING, query: "" }); return; }
+    const ctrl = new AbortController();
+    const id = window.setTimeout(() => {
+      setFound({ ...NOTHING, state: "loading", query });
+      void findSentences(query, ctrl.signal).then((f) => { if (!ctrl.signal.aborted) setFound({ ...f, query }); });
+    }, 400);
+    return () => { window.clearTimeout(id); ctrl.abort(); };
+  }, [farmId, query, ready, settled]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function findSentences(words: string, signal: AbortSignal): Promise<FoundState> {
+    const reply = await searchPassages(farmId, words, signal).catch(() => null);
+    // A reply about other words says nothing about these, so it is not shown as "none found".
+    if (reply && answersSearch(words, reply)) {
+      const lines = reply.passages.flatMap((p): FoundLine[] => {
+        const entry = entryOf(entries, p.document_id);
+        return entry ? [{ key: `${p.chunk_id}:${p.sentence}`, entry, documentId: p.document_id, quote: p.sentence, sentence: p.sentence, place: p.location }] : [];
+      });
+      return { state: "ready", lines: lines.slice(0, LISTED), total: lines.length + Math.max(0, (reply.count ?? 0) - reply.passages.length), scope: "all" };
+    }
+    // The text of the guides answers cite most is looked through here instead, and the screen says so.
+    const guides: string[] = [];
+    const lines: FoundLine[] = [];
+    for (const entry of sortGuides(entries, "suggested", false, statsOf).filter((e) => !stats || statsOf(e).cited > 0).slice(0, 6)) {
+      const parts = bookParts(entry.documentIds, docs);
+      const texts = await textAtHand(farmId, parts.map((p) => p.id));
+      if (signal.aborted) break;
+      if (!texts.length) continue;
+      const name = `'${plainTitle(entry.title)}'`;
+      guides.push(texts.length < entry.parts ? L(`${name} ${partsWord(entry, entry.parts)} 가운데 ${texts.length}${entry.pages ? "쪽" : "개"}`, `${name} (${texts.length} of ${partsWord(entry, entry.parts)})`) : name);
+      const printed = printedGuide(entry);
+      for (const s of sentencesWith(texts.map((t) => ({ id: t.id, ...settingOf(t.text, printed) })), words)) {
+        lines.push({ key: `${s.documentId}:${s.at}`, entry, documentId: s.documentId, quote: s.quote, sentence: s.sentence, place: parts.find((p) => p.id === s.documentId)?.label ?? null });
+      }
+    }
+    return { state: "ready", lines: lines.slice(0, LISTED), total: lines.length, scope: { guides } };
+  }
+
+  // ---------------------------------------------------------------- changing a guide
+  useEffect(() => {
+    if (busy || !goOn.current) return;
+    const next = goOn.current;
+    goOn.current = "";
+    if (document.activeElement === document.body) root.current?.querySelector<HTMLElement>(next)?.focus({ preventScroll: true });
+  }, [busy, open, state, filtered]); // eslint-disable-line react-hooks/exhaustive-deps
+  function ask(next: GuideChange) {
     // Removing always asks; using or not using applies at once.
     if (next.kind === "remove") setChange(next);
     else void apply(next);
   }
-  async function apply({ kind, entry }: Change) {
+  async function apply({ kind, entry }: GuideChange) {
     setChange(null);
     setBusy(entry.id);
     setMessage("");
+    goOn.current = kind === "remove" ? ".con-library-danger-line" : '.con-library-headtools :is([role="switch"], .fm-primary)';
+    const name = plainTitle(entry.title), it = `'${name}'${josa(name, "을", "를")}`;
+    const wanted = kind === "use" ? "active" : "paused";
+    const mine = (d: KnowledgeDocument) => entry.documentIds.includes(d.id);
+    const tell = () => setMessage(kind === "remove" ? L(`${it} 자료실에서 지웠습니다.`, `Removed '${name}' from the library.`)
+      : kind === "use" ? L(`${it} 답변에 씁니다.`, `Answers now use '${name}'.`)
+        : L(`${it} 답변에 쓰지 않습니다.`, `Answers no longer use '${name}'.`));
+    let refused: unknown = null;
     try {
       if (kind === "remove") {
         for (const id of entry.documentIds) await deleteKnowledge(farmId, id);
-        setOpen(null);
-        setMessage(L(`'${entry.title}'${josa(entry.title, "을", "를")} 자료실에서 지웠습니다.`, `Removed '${entry.title}' from the library.`));
+        setDocs((all) => all.filter((d) => !mine(d)));
       } else {
         for (const group of entry.groupIds) {
-          const updated = await updateKnowledgeRetrievalState(farmId, group, kind === "use" ? "active" : "paused");
+          const updated = await updateKnowledgeRetrievalState(farmId, group, wanted);
           setDocs((all) => all.map((d) => updated.find((u) => u.id === d.id) ?? d));
         }
-        setMessage(kind === "use"
-          ? L(`'${entry.title}'${josa(entry.title, "을", "를")} 답변에 씁니다.`, `Answers now use '${entry.title}'.`)
-          : L(`'${entry.title}'${josa(entry.title, "을", "를")} 답변에 쓰지 않습니다.`, `Answers no longer use '${entry.title}'.`));
       }
-      forgetKnowledgeDocuments();
-      forgetLibraryDocuments();
-      await load();
-      refreshCounts();
+      tell();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : L("바꾸지 못했습니다.", "Could not change it."));
-    } finally {
-      setBusy(null);
+      refused = e;
     }
+    forgetKnowledgeDocuments();
+    forgetLibraryDocuments();
+    const fresh = await load();
+    void refreshCounts();
+    // Some of its parts may have changed, or all of it with the reply lost on the way: the list tells.
+    const done = !refused || (!!fresh && (kind === "remove" ? !fresh.some(mine) : fresh.filter(mine).every((d) => d.retrievalState === wanted)));
+    if (!done) setMessage(whyNot(refused));
+    else if (refused) tell();
+    if (done && kind === "remove") goOn.current = "#con-library-title";
+    // The last guide that waited is in use: a list of guides that wait has nothing more to show.
+    if (done && kind === "use" && at.use === "needs_review" && fresh && !fresh.some((d) => d.retrievalState === "needs_review")) go({ use: "all" });
+    setBusy(null);
+  }
+  /** The farm's own document was taken in: it lies open to be checked, on the list of guides that wait. A file the library had already opens as it stands. */
+  async function added(typed: string, { document: doc, job }: KnowledgeUploadResult) {
+    forgetKnowledgeDocuments();
+    forgetLibraryDocuments();
+    const fresh = (await load()) ?? (doc ? [...docs.filter((d) => d.id !== doc.id), doc] : docs);
+    setDocs(fresh);
+    void refreshCounts();
+    const e = libraryBooks(libraryEntries(fresh, farmId)).find((x) => (doc ? x.documentIds.includes(doc.id) : x.state === "needs_review" && x.title === typed));
+    const waits = !e || e.state === "needs_review";
+    go({ use: waits ? "needs_review" : "all", kind: "all", find: "", show: "guide" });
+    goOn.current = e ? ".con-library-pane h3" : "#con-library-title";
+    if (e) read(e, { documentId: doc?.id ?? e.documentIds[0] });
+    const title = e ? plainTitle(e.title) : typed, name = `'${title}'${josa(title, "을", "를")}`;
+    const done = job?.resultKind === "reused" ? L(`같은 파일이 이미 있어 ${name} 열었습니다.`, `The library already had this file, so '${title}' is open.`)
+      : job?.resultKind === "updated" ? L(`${name} 새 파일로 바꿨습니다.`, `'${title}' was replaced with the new file.`)
+        : L(`${name} 올렸습니다.`, `Uploaded '${title}'.`);
+    setMessage(waits ? L(`${done} 내용을 확인한 뒤 '답변에 사용'을 누르면 AI 답변에 쓰입니다.`, `${done} Check it, then choose 'Use in answers' for the AI to use it.`) : done);
   }
 
-  // ---------------------------------------------------------------- the reading room
-  if (openEntry) {
-    const url = openEntry.url;
-    return (
-      <section className="fm-library is-reading" aria-label={L("자료실", "Reference library")}>
-        {message && <p className="fm-library-message" role="status">{message}</p>}
-        <BookReader
-          // A guide opened anew (another guide, page or sentence) starts its reader afresh.
-          key={`${openEntry.id}|${open?.start?.documentId ?? ""}|${open?.start?.quote ?? ""}`}
-          farmId={farmId}
-          entryId={openEntry.id}
-          title={openEntry.title}
-          kindLabel={kindName(openEntry.evidenceClass)}
-          meta={entryMeta(openEntry)}
-          parts={bookParts(openEntry.documentIds, docs)}
-          printed={printedGuide(openEntry)}
-          start={open?.start}
-          citations={citations}
-          sourceLink={url ? { href: url, file: isFileUrl(url) } : null}
-          onBack={closeBook}
-          onOpenAnswer={onOpenAnswer}
-          placeOf={placeOf}
-          info={(
-            <BookInfo
-              farmId={farmId}
-              entry={openEntry}
-              stats={statsOf(openEntry)}
-              citations={citations}
-              busy={busy === openEntry.id}
-              change={change && change.entry.id === openEntry.id ? change : null}
-              onAsk={ask}
-              onApply={(c) => void apply(c)}
-              onCancel={() => setChange(null)}
-              metricKeys={metricKeys}
-              metricLabel={metricLabel}
-              onOpenReading={onOpenReading}
-              onOpenAnswer={onOpenAnswer}
-              placeOf={placeOf}
-            />
-          )}
-        />
-      </section>
-    );
-  }
-
-  // ---------------------------------------------------------------- the list
-  const row = (e: LibraryEntry) => <GuideRow key={e.id} entry={e} stats={statsOf(e)} onOpen={() => read(e)} />;
-  const query = filter.query.trim();
-  const waiting = entries.filter((e) => e.state === "needs_review").sort(byUse);
-  const mostCited = entries.filter((e) => statsOf(e).cited > 0).sort((a, b) => statsOf(b).cited - statsOf(a).cited || byUse(a, b));
-  const groups = [...KINDS, "other"]
-    .map((key) => ({ key, guides: entries.filter((e) => kindOf(e) === key).sort(byUse) }))
-    .filter((g) => g.guides.length);
-  const reading = history.map((h) => ({ h, e: entries.find((x) => x.id === h.entryId) })).filter((r): r is { h: ReadingMark; e: LibraryEntry } => !!r.e);
-  const toggle = (key: string) => setExpanded((all) => (all.includes(key) ? all.filter((k) => k !== key) : [...all, key]));
-  /** One kind of guide: its most useful first; all of them on request, those that say little about growing set apart. */
-  const group = (key: string, title: string, guides: LibraryEntry[], note?: string) => {
-    const open = expanded.includes(key);
-    const useful = guides.filter((e) => !thinOnCultivation(statsOf(e)));
-    const thin = guides.filter((e) => thinOnCultivation(statsOf(e)));
-    const first = (useful.length ? useful : thin).slice(0, FIRST);
-    return (
-      <section key={key} className="fm-guide-group" aria-labelledby={`fm-group-${key}`}>
-        <header className="fm-guide-group-head">
-          <h3 id={`fm-group-${key}`}>{title}</h3>
-          <small>{L(`${number(guides.length)}개`, `${number(guides.length)}`)}</small>
-          {note && <small className="fm-guide-group-note">{note}</small>}
-        </header>
-        <ul className="fm-guide-list">{(open ? useful : first).map(row)}</ul>
-        {open && thin.length > 0 && useful.length > 0 && (
-          <details className="fm-guide-thin">
-            <summary>{L(`재배 이야기가 적은 자료 ${number(thin.length)}개`, `${number(thin.length)} that say little about growing`)}</summary>
-            <p className="fm-hint">{L("본문에 재배 관련 낱말이 거의 없는 자료입니다(성분, 약리, 관광 등). AI 상담은 이 자료도 찾을 수 있습니다.", "Their text carries almost no growing-practice words (chemistry, medicine, tourism). The AI advisor can still search them.")}</p>
-            <ul className="fm-guide-list">{thin.map(row)}</ul>
-          </details>
-        )}
-        {open && !useful.length && thin.length > FIRST && <ul className="fm-guide-list">{thin.slice(FIRST).map(row)}</ul>}
-        {guides.length > first.length && (
-          <button type="button" className="fm-guide-more" aria-expanded={open} onClick={() => toggle(key)}>
-            {open ? L("접기", "Show fewer") : L(`${number(guides.length)}개 모두 보기`, `Show all ${number(guides.length)}`)}<FarmIcon name={open ? "up" : "down"} />
-          </button>
-        )}
-      </section>
-    );
-  };
-
-  const front = (
-    <>
-      {reading.length > 0 && (
-        <section className="fm-guide-group is-reading" aria-labelledby="fm-group-reading">
-          <header className="fm-guide-group-head"><h3 id="fm-group-reading">{L("이어 읽기", "Carry on reading")}</h3></header>
-          <ul className="fm-guide-list">
-            {reading.map(({ h, e }) => (
-              <li key={e.id}>
-                <button type="button" className="fm-guide-row is-continue" onClick={() => read(e, { documentId: h.documentId })}>
-                  <span className="fm-guide-main">
-                    <strong lang={korean(e.title)}>{e.title}</strong>
-                    <small>{L(`${h.part}에서 멈춤, ${shortStamp(h.at)}`, `Stopped at ${h.part}, ${shortStamp(h.at)}`)}</small>
-                  </span>
-                  <span className="fm-guide-go">{L("이어 읽기", "Carry on")}<FarmIcon name="chevron" /></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {waiting.length > 0 && group("waiting", L("확인을 기다리는 자료", "Waiting for a check"), waiting, L("확인하기 전에는 답변에 쓰지 않습니다.", "Answers do not use them until checked."))}
-      {mostCited.length > 0 && group("cited", L("AI가 자주 인용한 자료", "Most cited by the AI"), mostCited)}
-      {groups.map((g) => group(g.key, kindName(g.key === "other" ? null : g.key), g.guides))}
-    </>
-  );
-
-  const titleHits = query ? sortLibrary(filterLibrary(entries, { state: "all", scope: "all", query, kind: "all" }), "suggested", statsOf) : [];
-  // Guides whose names carry the words first, then sentences in the guides' text; a search that finds nothing says so once.
-  const nothing = !titleHits.length && found.state === "ready" && !found.items.length;
-  const results = query && (
-    <>
-      {titleHits.length > 0 && (
-        <section className="fm-guide-group" aria-labelledby="fm-found-guides">
-          <header className="fm-guide-group-head">
-            <h3 id="fm-found-guides">{L("이름에서 찾은 자료", "Guides by name")}</h3>
-            <small>{L(`${number(titleHits.length)}개`, `${number(titleHits.length)}`)}</small>
-          </header>
-          <ul className="fm-guide-list">{titleHits.slice(0, 12).map(row)}</ul>
-        </section>
-      )}
-      {nothing && <p className="fm-hint" role="status">{L("이름과 본문 모두에서 찾지 못했습니다. 낱말을 줄이거나 바꿔 보세요.", "Nothing found in the names or the text. Try fewer or other words.")}</p>}
-      {found.state !== "idle" && !nothing && (
-        <section className="fm-lib-found" aria-label={L("본문에서 찾은 문장", "Sentences found in the text")}>
-          <h3>{found.state === "loading" ? L("본문에서 찾는 중…", "Searching the text…") : L(`본문에서 찾은 문장 ${found.items.length}개`, `${found.items.length} ${found.items.length === 1 ? "sentence" : "sentences"} in the text`)}</h3>
-          {found.state === "error" && <p className="fm-hint">{L("본문 찾기를 하지 못했습니다.", "Could not search the text.")}</p>}
-          <ul>
-            {found.items.slice(0, 10).map((p) => {
-              const e = entryOf(entries, p.document_id);
-              return (
-                <li key={`${p.chunk_id}:${p.sentence}`}>
-                  <button type="button" onClick={() => e && read(e, { documentId: p.document_id, quote: p.sentence })}>
-                    <q lang={korean(p.sentence)}>{highlight(p.sentence, found.query)}</q>
-                    <small lang={korean(p.title)}>{sourceName(p.title, p.location)}</small>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-    </>
-  );
-
-  // ---------------------------------------------------------------- managing
+  // ---------------------------------------------------------------- the catalogue
   const counts = libraryCounts(entries);
-  const kinds = [...entries.reduce((m, e) => m.set(e.evidenceClass ?? "", (m.get(e.evidenceClass ?? "") ?? 0) + 1), new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]);
-  const thinCount = entries.filter((e) => thinOnCultivation(statsOf(e))).length;
-  const shown = sortLibrary(filterLibrary(entries, filter).filter((e) => !hideThin || !thinOnCultivation(statsOf(e))), sort, statsOf);
-  const stateTabs: [LibraryFilter["state"], string, number][] = [
-    ["all", L("전체", "All"), counts.all],
-    ["active", L("답변에 사용", "Used"), counts.active],
+  const kinds = [...KINDS, "other"].map((key) => ({ key, n: entries.filter((e) => kindKey(e.evidenceClass) === key).length })).filter((k) => k.n);
+  const uses: [LibraryFilter["state"], string, number][] = [
+    ["all", L("답변 사용 전체", "Any use"), counts.all],
+    ["active", L("답변에 사용", "Used in answers"), counts.active],
     ["needs_review", L("검토 대기", "To check"), counts.needs_review],
-    ["paused", L("사용 중지", "Not used"), counts.paused],
+    ["paused", L("답변에 안 씀", "Not used"), counts.paused],
   ];
-  const setStateFilter = (next: LibraryFilter["state"]) => { setFilter((f) => ({ ...f, state: next })); setLimit(PAGE); };
-  const manageRow = (e: LibraryEntry) => {
-    const s = statsOf(e);
-    const meta = [e.issuer, e.year, e.pages ? readableLocator(e.pages) : e.parts > 1 ? L(`${e.parts}개 부분`, `${e.parts} parts`) : null, s.cited ? L(`인용 ${s.cited}회`, `cited ${s.cited}×`) : null, thinOnCultivation(s) ? L("재배 내용 적음", "little on growing") : null].filter(Boolean).join(", ");
-    return (
-      <li key={e.id}>
-        <button type="button" className={`fm-lib-row is-${e.state}`} onClick={() => read(e)}>
-          <span className="fm-lib-row-main">
-            <small className="fm-lib-kind">{kindName(e.evidenceClass)}</small>
-            <strong lang={korean(e.title)}>{e.title}</strong>
-            {e.summary && e.summary !== e.title && <span className="fm-lib-row-summary" lang={korean(e.summary)}>{e.summary}</span>}
-            <small className="fm-lib-row-meta" lang={korean(meta)}>{meta}</small>
-          </span>
-          <span className="fm-lib-row-badges">
-            {e.state === "needs_review" && <em className="fm-badge is-warn">{L("검토 대기", "To check")}</em>}
-            {e.state === "paused" && <em className="fm-badge is-off">{L("사용 중지", "Not used")}</em>}
-            {e.state === "active" && e.pausedParts > 0 && <em className="fm-badge is-off">{L(`${e.pausedParts}쪽 사용 중지`, `${e.pausedParts} pages not used`)}</em>}
-            {e.scope === "private" && <em className="fm-badge is-info">{L("농장 전용", "Farm only")}</em>}
-            {e.owned && <em className="fm-badge is-info">{L("우리 농장이 올림", "Added by this farm")}</em>}
-            {e.status === "working" && <em className="fm-badge is-info">{L("색인 중", "Indexing")}</em>}
-            {e.status === "failed" && <em className="fm-badge is-danger">{L("색인 실패", "Indexing failed")}</em>}
-          </span>
-        </button>
-      </li>
-    );
-  };
-  const manage = (
-    <div className="fm-lib-manage">
-      <div className="fm-lib-tools">
-        <div className="fm-segment fm-lib-states" role="group" aria-label={L("답변 사용 여부", "Use in answers")}>
-          {stateTabs.map(([key, label, n]) => (
-            <button type="button" key={key} aria-pressed={filter.state === key} onClick={() => setStateFilter(key)}>{label} <b>{n}</b></button>
-          ))}
-        </div>
-        <label className="fm-lib-sort">
-          <span className="fm-visually-hidden">{L("정렬", "Sort")}</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as LibrarySort)}>
-            <option value="suggested">{L("추천 순", "Suggested")}</option>
-            <option value="cited">{L("많이 인용된 순", "Most cited")}</option>
-            <option value="recent">{L("최근 추가 순", "Recently added")}</option>
-            <option value="name">{L("이름 순", "By name")}</option>
-          </select>
+  function sortBy(sort: GuideSort) {
+    if (at.sort !== sort) go({ sort, reversed: false });
+    else if (!at.reversed) go({ reversed: true });
+    else go({ sort: "suggested", reversed: false });
+  }
+  const reading = history.flatMap((h) => { const e = entries.find((x) => x.id === h.entryId); return e ? [{ h, e }] : []; });
+  const listWidth = two ? Math.min(960, Math.max(500, Math.round(width * 0.4))) : width;
+  const layout = listWidth < 480 ? "phone" : listWidth < 680 ? "plain" : "wide";
+  // A search, or a list where nothing speaks of growing, opens the second shelf by itself.
+  const thinOpen = at.thin || filtered;
+  // With no guide to list, the whole desk says so (the form that adds one keeps its place beside the list).
+  const bare = pane !== "add" && !entries.length && state !== "loading";
+  const inside = !bare && (pane !== "guide" || (!!open && !open.quiet));
+  const showList = two ? bare || !aside : !inside;
+  const showPane = !bare && (two || inside);
+  const catalogue = (
+    <div className="con-library-list" ref={list} hidden={!showList}>
+      {!bare && <div className="con-library-finder">
+        <label className="con-field con-library-search">
+          <FarmIcon name="search" />
+          <span className="con-sr">{L("자료 찾기", "Find a guide")}</span>
+          <input type="search" value={at.find} maxLength={LONGEST_SEARCH} onChange={(e) => look(e.target.value)} placeholder={L("제목이나 본문의 낱말", "Words in a title or the text")} />
         </label>
-      </div>
-      <div className="fm-lib-kinds" role="group" aria-label={L("자료 종류", "Kind of guide")}>
-        <button type="button" aria-pressed={!filter.kind || filter.kind === "all"} onClick={() => { setFilter((f) => ({ ...f, kind: "all" })); setLimit(PAGE); }}>{L("모든 종류", "All kinds")}</button>
-        {kinds.map(([kind, n]) => (
-          <button type="button" key={kind || "other"} aria-pressed={filter.kind === kind} onClick={() => { setFilter((f) => ({ ...f, kind })); setLimit(PAGE); }}>{kindName(kind)} <b>{n}</b></button>
-        ))}
-        {thinCount > 0 && (
-          <button type="button" className="fm-lib-thin" aria-pressed={hideThin} onClick={() => { setHideThin((v) => !v); setLimit(PAGE); }} title={L("본문에 재배 관련 낱말이 거의 없는 자료입니다. 본문 낱말로 자동 판단하며, 숨겨도 AI 상담은 계속 찾을 수 있습니다.", "Guides whose text carries almost no growing-practice words, judged from their words. Hiding them here does not stop the AI advisor from searching them.")}>
-            {hideThin ? L(`재배 내용 적은 자료 ${thinCount}개 숨김`, `${thinCount} with little on growing hidden`) : L(`재배 내용 적은 자료 ${thinCount}개 숨기기`, `Hide ${thinCount} with little on growing`)}
-          </button>
-        )}
-      </div>
-      {state === "ready" && !shown.length && <p className="fm-hint">{L("맞는 자료가 없습니다.", "No matching guides.")}</p>}
-      <ul className="fm-lib-list">{shown.slice(0, limit).map(manageRow)}</ul>
-      {shown.length > limit && (
-        <button type="button" className="fm-wide" onClick={() => setLimit((n) => n + PAGE)}>{L(`더 보기 (${shown.length - limit}건 남음)`, `Show more (${shown.length - limit} left)`)}</button>
+        <div className="con-library-filters">
+          <label>
+            <span className="con-sr">{L("종류", "Kind")}</span>
+            <select value={at.kind} onChange={(e) => go({ kind: e.target.value })}>
+              <option value="all">{entries.length ? L(`모든 종류 ${number(entries.length)}`, `All kinds ${number(entries.length)}`) : L("모든 종류", "All kinds")}</option>
+              {kinds.map((k) => <option key={k.key} value={k.key}>{`${kindWord(k.key)} ${number(k.n)}`}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="con-sr">{L("답변 사용", "Use in answers")}</span>
+            <select value={at.use} onChange={(e) => go({ use: e.target.value as LibraryFilter["state"] })}>
+              {uses.map(([key, label, n]) => <option key={key} value={key}>{key === "all" || !entries.length ? label : `${label} ${number(n)}`}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="con-sr">{L("정렬", "Sort")}</span>
+            <select value={at.sort} onChange={(e) => go({ sort: e.target.value as GuideSort, reversed: false })}>
+              {SORTS.map((key) => <option key={key} value={key}>{sortName(key, key === at.sort && at.reversed)}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>}
+      {filtered && !bare && (
+        <div className="con-library-matches">
+          <span role="status">{!listed.length ? (query ? L("제목, 낸 곳, 요약에는 없습니다.", "Not in any title, issuer or summary.") : L("맞는 자료가 없습니다.", "No matching guides."))
+            : query ? L(`제목, 낸 곳, 요약에서 찾은 자료 ${number(listed.length)}개`, `${number(listed.length)} by title, issuer or summary`) : L(`맞는 자료 ${number(listed.length)}개`, `${number(listed.length)} matching`)}</span>
+          <button type="button" className="con-link" onClick={() => { goOn.current = ".con-library-filters select"; look(""); go({ kind: "all", use: "all" }); }}>{L("거르기 지우기", "Clear filters")}</button>
+        </div>
       )}
+      {query.length >= ENOUGH && !bare && (
+        <button type="button" className="con-library-foundline" aria-current={two && pane === "found" ? "true" : undefined} onClick={() => show("found")}>
+          <span>{found.state === "loading" || found.query !== query ? L("본문에서 찾는 중", "Searching the text")
+            : found.total || found.scope === "all" ? L(`본문에서 찾은 문장 ${number(found.total)}개`, `${number(found.total)} ${found.total === 1 ? "sentence" : "sentences"} in the text`)
+              : L("본문에서 찾은 결과", "What the text search found")}</span>
+          <FarmIcon name="chevron" />
+        </button>
+      )}
+      {query && query.length < ENOUGH && !bare && <p className="con-library-short">{L("본문은 두 글자부터 찾습니다.", "Type two letters or more to search the text.")}</p>}
+      {!two && !filtered && reading[0] && (
+        <button type="button" className="con-library-carryon" onClick={() => read(reading[0].e, { documentId: reading[0].h.documentId })}>
+          <b>{L("이어 읽기", "Carry on")}</b>
+          <span lang={korean(reading[0].e.title)}>{`${plainTitle(reading[0].e.title)}, ${reading[0].h.part}`}</span>
+          <FarmIcon name="chevron" />
+        </button>
+      )}
+      <div className="con-library-listbody">
+        {state === "loading" || (state === "ready" && !settled) ? <p role="status" className="con-empty">{L("자료 목록을 불러오는 중", "Loading the guides")}</p>
+          : state === "error" ? (
+            <div className="con-empty" role="alert">
+              <strong>{L("자료 목록을 받지 못했습니다.", "Could not load the guides.")}</strong>
+              <button type="button" className="con-btn" onClick={() => { goOn.current = "#con-library-title"; setState("loading"); void load(); void refreshCounts(); }}>{L("다시 받기", "Try again")}</button>
+            </div>
+          ) : !entries.length ? <p className="con-empty"><strong>{L("자료가 없습니다.", "There are no guides yet.")}</strong></p>
+            : listed.length > 0 && (
+                <GuideTable
+                  shelves={onShelves}
+                  statsOf={statsOf}
+                  counted={!!stats}
+                  layout={layout}
+                  openId={two && pane === "guide" && open ? open.entryId : null}
+                  sort={at.sort}
+                  reversed={at.reversed}
+                  onSort={sortBy}
+                  thinOpen={thinOpen}
+                  onThin={(next) => go({ thin: next })}
+                  thinFixed={filtered}
+                  alike={alike}
+                  places={new Map(history.map((h) => [h.entryId, h]))}
+                  onOpen={(e) => { if (!(two && pane === "guide" && open?.entryId === e.id && !open.quiet)) { const kept = history.find((h) => h.entryId === e.id); read(e, kept ? { documentId: kept.documentId } : null); } }}
+                />
+              )}
+      </div>
     </div>
   );
 
-  return (
-    <section className="fm-library" aria-labelledby="fm-library-title">
-      <header className="fm-page-head">
-        <h2 id="fm-library-title">{L("자료실", "Reference library")}</h2>
-        {state === "ready" && (
-          <p className="fm-lib-summary">{L(`자료 ${number(entries.length)}개, 쪽/절 ${number(docs.length)}`, `${number(entries.length)} guides, ${number(docs.length)} pages or sections`)}</p>
-        )}
-        <div className="fm-lib-head-actions">
-          <button type="button" className="fm-lib-manage-toggle" aria-pressed={mode === "manage"} onClick={() => { setMode((m) => (m === "manage" ? "read" : "manage")); setLimit(PAGE); }}>
-            <FarmIcon name={mode === "manage" ? "book" : "list"} />{mode === "manage" ? L("읽기 목록", "Reading list") : L("자료 관리", "Manage")}
-          </button>
-          <button type="button" className="fm-primary" aria-expanded={adding} onClick={() => setAdding((v) => !v)}><FarmIcon name={adding ? "close" : "plus"} />{L("자료 추가", "Add a guide")}</button>
-        </div>
-      </header>
-      {adding && (
-        <LibraryUpload
+  // ---------------------------------------------------------------- the desk
+  const back: ReactNode = !two || aside ? (
+    <button type="button" className="con-btn con-library-back" onClick={toList}><FarmIcon name="back" />{L("자료 목록", "All guides")}</button>
+  ) : null;
+  const wider = two && !aside ? (
+    <button type="button" className="con-btn is-icon" aria-label={L("목록 접기", "Hide the list")} title={L("목록 접기", "Hide the list")} onClick={() => setAside(true)}><FarmIcon name="expand" /></button>
+  ) : null;
+  const desk = pane === "add" ? (
+    <UploadPane farmId={farmId} lead={back} onCancel={closeForm} onDone={added} />
+  ) : pane === "found" ? (
+    <FoundPane query={query} found={found.query === query ? found : { ...NOTHING, state: "loading" }} lead={back} onOpen={(line) => { lastFound.current = line.key; read(line.entry, { documentId: line.documentId, quote: line.quote, find: query }); }} />
+  ) : openEntry && open ? (
+    <BookReader
+      // A guide opened anew (another guide, page or sentence) starts its reader afresh.
+      key={open.turn}
+      farmId={farmId}
+      entryId={openEntry.id}
+      title={openEntry.title}
+      name={plainTitle(openEntry.title)}
+      kind={kindWord(openEntry.evidenceClass)}
+      meta={guideMeta(openEntry, statsOf(openEntry).chars)}
+      note={unreadyNote(openEntry) ?? describedBy(openEntry.summary)}
+      absent={openEntry.status === "ready" ? absentWords() : L("본문이 없습니다.", "There is no text.")}
+      parts={openParts}
+      printed={printedGuide(openEntry)}
+      start={open.start}
+      quiet={open.quiet}
+      takeFocus={!two && !open.linked}
+      phone={phone}
+      countsOf={(id) => { const s = stats?.documents[id]; return s ? { cited: s.cited, lastCitedAt: s.last_cited_at } : null; }}
+      citations={citations}
+      sourceLink={openEntry.url ? { href: openEntry.url, file: isFileUrl(openEntry.url) } : null}
+      lead={back}
+      use={<UseInAnswers entry={openEntry} busy={busy === openEntry.id} onAsk={ask} />}
+      tail={wider}
+      tab={at.tab}
+      // The address names the guide with its tab, also when the screen itself had laid it open: a question pressed there leads away and back to it.
+      onTab={(tab) => go({ guide: at.guide ?? open.start?.documentId ?? openParts[0]?.id ?? null, tab })}
+      onPage={(documentId) => go({ guide: documentId })}
+      onRead={() => { setHistory(readingHistory(farmId)); setOpen((o) => (o?.quiet ? { ...o, quiet: false } : o)); }}
+      answerKept={answerKept}
+      onOpenAnswer={onOpenAnswer}
+      placeOf={placeOf}
+      answers={<GuideAnswers citations={citations} failed={citationsLost} onRetry={askCitationsAgain} stats={statsOf(openEntry)} parts={openParts} printed={printedGuide(openEntry)} phone={phone} answerKept={answerKept} onOpenAnswer={onOpenAnswer} placeOf={placeOf} />}
+      about={(
+        <GuideAbout
           farmId={farmId}
-          onCancel={() => setAdding(false)}
-          onDone={async (title) => {
-            setAdding(false);
-            forgetLibraryDocuments();
-            await load();
-            refreshCounts();
-            setMode("manage");
-            setStateFilter("needs_review");
-            setMessage(L(`'${title}'${josa(title, "을", "를")} 올렸습니다. 내용을 확인한 뒤 '답변에 사용'을 누르면 AI 답변에 쓰입니다.`, `Uploaded '${title}'. Check it, then choose 'Use in answers' for the AI to use it.`));
-          }}
+          entry={openEntry}
+          stats={statsOf(openEntry)}
+          change={change && change.entry.id === openEntry.id ? change : null}
+          busy={busy === openEntry.id}
+          onAsk={ask}
+          onApply={(c) => void apply(c)}
+          onCancel={() => setChange(null)}
+          metricKeys={metricKeys}
+          metricLabel={metricLabel}
+          onOpenReading={onOpenReading}
         />
       )}
-      <label className="fm-lib-search">
-        <FarmIcon name="search" />
-        <span className="fm-visually-hidden">{mode === "manage" ? L("자료 거르기", "Filter guides") : L("자료 찾기", "Find a guide")}</span>
-        <input type="search" value={filter.query} onChange={(e) => { setFilter((f) => ({ ...f, query: e.target.value })); setLimit(PAGE); }} placeholder={mode === "manage" ? L("이름, 기관, 요약으로 거르기", "Filter by name, issuer or summary") : L("자료 제목이나 본문 낱말로 찾기", "Find by title or words in the text")} />
-      </label>
-      {message && <p className="fm-library-message" role="status">{message}</p>}
-      {state === "loading" && <p role="status" className="fm-hint">{L("자료를 불러오는 중…", "Loading guides…")}</p>}
-      {state === "error" && <p role="alert">{L("자료 목록을 불러오지 못했습니다.", "Could not load the guides.")} <button type="button" className="fm-link-button" onClick={() => void load()}>{L("다시 시도", "Try again")}</button></p>}
-      {state === "ready" && (mode === "manage" ? manage : query ? results : front)}
+    />
+  ) : null;
+
+  // The introduction and the server count what was registered; a book registered in parts is one line here.
+  const records = entries.reduce((n, e) => n + e.groupIds.length, 0);
+  return (
+    <section ref={root} className={`con-view con-library ${two ? "is-two" : "is-one"} ${two && aside ? "is-aside" : ""} ${bare ? "is-bare" : ""} ${phone ? "is-phone" : ""}`} aria-labelledby="con-library-title">
+      <header className={!two && inside ? "con-sr" : "con-head"}>
+        <h2 id="con-library-title" tabIndex={-1}>{L("자료실", "Library")}</h2>
+        {state === "ready" && entries.length > 0 && <span className="con-head-note">{L(`자료 ${number(entries.length)}개`, `${number(entries.length)} ${entries.length === 1 ? "guide" : "guides"}`)}{records > entries.length && L(`, 등록 ${number(records)}건을 책 단위로 묶음`, `, ${number(records)} records grouped by book`)}</span>}
+        {(two || !inside) && (
+          <div className="con-head-tools">
+            <button type="button" ref={addButton} className="fm-primary" aria-expanded={pane === "add"} onClick={() => show("add")}><FarmIcon name="plus" />{L("자료 추가", "Add a guide")}</button>
+          </div>
+        )}
+      </header>
+      <div className="con-library-desk" style={two && !aside && !bare ? { gridTemplateColumns: `${listWidth}px minmax(0, 1fr)` } : undefined}>
+        {message && (
+          <p className="con-library-message" role="status">
+            <span>{message}</span>
+            <button type="button" className="con-btn is-icon" aria-label={L("안내 닫기", "Close the notice")} onClick={() => setMessage("")}><FarmIcon name="close" /></button>
+          </p>
+        )}
+        {catalogue}
+        {showPane && <div className="con-library-pane" ref={deskPane}>{desk}</div>}
+      </div>
     </section>
   );
 }
 
-/** The searched words marked in a found sentence. */
-function highlight(sentence: string, query: string) {
-  const words = query.split(/\s+/).filter((w) => w.length > 0).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!words.length) return sentence;
-  const parts = sentence.split(new RegExp(`(${words.join("|")})`, "gi"));
-  return parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
-}
-
-/** A guide in the reading list: its title, who issued it, its length and how often answers cited it. */
-function GuideRow({ entry, stats, onOpen }: { entry: LibraryEntry; stats: EntryStats; onOpen: () => void }) {
-  const length = entry.pages ? readableLocator(entry.pages) : entry.parts > 1 ? L(`${entry.parts}개 부분`, `${entry.parts} parts`) : null;
-  const meta = [kindName(entry.evidenceClass), entry.issuer, entry.year, length].filter(Boolean).join(", ");
-  const badge = entry.state === "needs_review" ? [L("확인 필요", "To check"), "is-warn"]
-    : entry.state === "paused" ? [L("답변에 안 씀", "Not used"), "is-off"]
-      : entry.scope === "private" ? [L("농장 전용", "Farm only"), "is-info"] : null;
-  return (
-    <li>
-      <button type="button" className={`fm-guide-row is-${kindOf(entry)}`} onClick={onOpen}>
-        <span className="fm-guide-main">
-          <strong lang={korean(entry.title)}>{entry.title}</strong>
-          <small lang={korean(meta)}>{meta}</small>
-        </span>
-        <span className="fm-guide-side">
-          {badge && <em className={`fm-badge ${badge[1]}`}>{badge[0]}</em>}
-          {stats.cited > 0 && <span className="fm-guide-cited" title={L(`답변 인용 ${stats.cited}회`, `Cited ${stats.cited}×`)}><AiMark />{L(`${stats.cited}회`, `${stats.cited}×`)}</span>}
-          <FarmIcon name="chevron" />
-        </span>
-      </button>
-    </li>
-  );
-}
-
-/** Beside the text: whether answers use the guide, where it was used, how its text was extracted. */
-function BookInfo({ farmId, entry, stats, citations, busy, change, onAsk, onApply, onCancel, metricKeys, metricLabel, onOpenReading, onOpenAnswer, placeOf }: {
-  farmId: FarmId;
-  entry: LibraryEntry;
-  stats: EntryStats;
-  citations: PassageCitations | null;
-  busy: boolean;
-  change: Change | null;
-  onAsk: (change: Change) => void;
-  onApply: (change: Change) => void;
-  onCancel: () => void;
-  metricKeys: string[];
-  metricLabel: (key: string) => string;
-  onOpenReading: (metricKey: string) => void;
-  onOpenAnswer: (asked: AskedPlace) => void;
-  placeOf: (asked: AskedPlace) => string | null;
-}) {
-  const [uses, setUses] = useState<{ key: string; places: string[] }[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    setUses(null);
-    void referencesOf(farmId).then((sources) => {
-      if (!live) return;
-      setUses((sources?.metrics ?? [])
-        .filter((m) => metricKeys.includes(m.metric))
-        .flatMap((m) => {
-          const mine = m.passages.filter((p) => entry.documentIds.includes(p.document_id));
-          return mine.length ? [{ key: m.metric, places: [...new Set(mine.map((p) => p.location).filter((v): v is string => !!v))] }] : [];
-        }));
-    });
-    return () => { live = false; };
-  }, [farmId, entry.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const thin = thinOnCultivation(stats);
-  const scanned = scanSuspect(entry, stats);
-  const answers = citations?.answers.slice(0, 4) ?? [];
-  return (
-    <div className="fm-book-infobody">
-      <div className="fm-lib-use">
-        {entry.state === "needs_review" ? (
-          <>
-            <span><strong>{L("확인을 기다리는 자료", "Waiting for a check")}</strong><small>{L("글을 읽어 보고 답변에 쓰게 합니다.", "Read it, then let answers use it.")}</small></span>
-            <button type="button" className="fm-primary" disabled={busy || entry.status !== "ready"} onClick={() => onAsk({ kind: "use", entry })}>{L("답변에 사용", "Use in answers")}</button>
-          </>
-        ) : (
-          <>
-            <span>
-              <strong>{L("답변에 사용", "Used in answers")}</strong>
-              <small>{entry.state === "active" ? entry.pausedParts ? L(`${entry.pausedParts}쪽은 쓰지 않습니다.`, `${entry.pausedParts} pages are not used.`) : L("AI 상담이 이 자료를 찾아 인용합니다.", "The AI advisor searches and cites it.") : L("AI 상담이 이 자료를 찾지 않습니다.", "The AI advisor does not search it.")}</small>
-            </span>
-            <Switch on={entry.state === "active"} disabled={busy} label={L("답변에 사용", "Used in answers")} onChange={(on) => onAsk({ kind: on ? "use" : "stop", entry })} />
-          </>
-        )}
-      </div>
-      {change && (
-        <div className="fm-lib-confirm" role="alertdialog" aria-label={L("변경 확인", "Confirm the change")}>
-          <p>
-            {change.kind === "remove"
-              ? L(`'${entry.title}'${josa(entry.title, "을", "를")} 자료실에서 지웁니다. 되돌릴 수 없습니다.`, `'${entry.title}' will be removed from the library. This cannot be undone.`)
-              : change.kind === "use"
-                ? L(`'${entry.title}'${josa(entry.title, "을", "를")} 답변에 씁니다.`, `Answers will use '${entry.title}'.`)
-                : L(`'${entry.title}'${josa(entry.title, "을", "를")} 답변에서 뺍니다.`, `Answers will stop using '${entry.title}'.`)}
-          </p>
-          <div>
-            <button type="button" className={change.kind === "remove" ? "fm-danger" : "fm-primary"} onClick={() => onApply(change)}>{change.kind === "remove" ? L("지우기 확인", "Confirm remove") : L("계속", "Continue")}</button>
-            <button type="button" onClick={onCancel}>{L("취소", "Cancel")}</button>
-          </div>
-        </div>
-      )}
-      <section className="fm-lib-usage" aria-label={L("쓰임", "Where it is used")}>
-        <h4>{L("이 자료를 인용한 답변", "Answers that cited it")}</h4>
-        <p className="fm-lib-usage-count">
-          {citations === null ? L("답변 기록을 찾는 중…", "Looking through the answers…")
-            : citations.answer_count ? L(`답변 ${citations.answer_count}개${citations.answers[0]?.asked_at ? `, 최근 ${shortStamp(citations.answers[0].asked_at)}` : ""}`, `${citations.answer_count} ${citations.answer_count === 1 ? "answer" : "answers"}${citations.answers[0]?.asked_at ? `, last ${shortStamp(citations.answers[0].asked_at)}` : ""}`)
-              : L("아직 답변에 인용되지 않았습니다.", "Not cited by an answer yet.")}
-        </p>
-        {answers.map((a) => (
-          <button type="button" key={a.response_id ?? `${a.question}:${a.asked_at}`} className="fm-setting-row is-nav" onClick={() => onOpenAnswer(askedPlace(a))}>
-            <span>
-              <strong lang={korean(a.question)}>{a.question}</strong>
-              <small>{[a.asked_at ? shortStamp(a.asked_at) : null, placeOf(askedPlace(a)) ?? L("농장 전체", "Whole farm")].filter(Boolean).join(", ")}</small>
-            </span>
-            <FarmIcon name="chevron" />
-          </button>
-        ))}
-        <h5>{L("대시보드 관측 기준에 쓰임", "Quoted for a reading's range")}</h5>
-        {uses === null ? <p className="fm-hint" role="status">{L("관측 기준 문장을 확인하는 중…", "Checking the readings' reference sentences…")}</p>
-          : uses.length ? uses.map((u) => (
-            <button type="button" key={u.key} className="fm-setting-row is-nav" onClick={() => onOpenReading(u.key)}>
-              <span><strong>{L(`${metricLabel(u.key)} 기준 문장`, `${metricLabel(u.key)} range sentence`)}</strong><small>{u.places.map((p) => readableLocator(p)).join(", ")}</small></span>
-              <FarmIcon name="chevron" />
-            </button>
-          ))
-          : <p className="fm-hint">{L("관측 행의 재배 자료 기준으로 인용되지 않습니다.", "Not quoted in any reading's guide range.")}</p>}
-      </section>
-      <section className="fm-lib-quality" aria-label={L("추출한 글", "Extracted text")}>
-        <h4>{L("추출한 글", "Extracted text")}</h4>
-        <p>{L(`${entry.parts}개 쪽이나 절, 글자 ${number(stats.chars)}자, 검색 조각 ${number(stats.chunks)}개`, `${entry.parts} ${entry.parts === 1 ? "page or section" : "pages or sections"}, ${number(stats.chars)} characters, ${number(stats.chunks)} ${stats.chunks === 1 ? "passage" : "passages"}`)}</p>
-        {(stats.emptyParts > 0 || scanned || thin) && (
-          <ul className="fm-lib-flags">
-            {stats.emptyParts > 0 && <li>{L(`글이 추출되지 않은 쪽 ${stats.emptyParts}개`, `${stats.emptyParts} ${stats.emptyParts === 1 ? "page" : "pages"} with no extracted text`)}</li>}
-            {scanned && <li>{L("쪽당 글자가 매우 적습니다. 스캔한 PDF일 수 있고, 그림 속 글은 읽지 않았습니다.", "Very little text per page: it may be a scanned PDF, and text inside images was not read.")}</li>}
-            {thin && <li>{L("본문에 재배 관련 낱말이 거의 없습니다. 재배 질문의 근거로 맞는지 확인하세요.", "The text carries almost no growing-practice words. Check that it fits growing questions.")}</li>}
-          </ul>
-        )}
-      </section>
-      {entry.owned && (
-        <footer className="fm-lib-detail-foot">
-          <button type="button" className="fm-danger-outline" disabled={busy} onClick={() => onAsk({ kind: "remove", entry })}>{L("자료 지우기", "Remove the guide")}</button>
-        </footer>
-      )}
-    </div>
-  );
-}
-
-/** Adding the farm's own document: farm-only by default, so it never goes to an outside AI unless the farm allows it. */
-function LibraryUpload({ farmId, onCancel, onDone }: { farmId: FarmId; onCancel: () => void; onDone: (title: string) => void | Promise<void> }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
-  const [scope, setScope] = useState<"private" | "public">("private");
-  const [issuer, setIssuer] = useState("");
-  const [year, setYear] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <form
-      className="fm-library-add"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!file || !title.trim()) return;
-        setBusy(true); setError("");
-        uploadKnowledge(farmId, file, scope, { title: title.trim(), issuer, publishedYear: year })
-          .then(() => onDone(title.trim()))
-          .catch((err) => setError(err instanceof Error ? err.message : L("올리지 못했습니다.", "Could not upload it.")))
-          .finally(() => setBusy(false));
-      }}
-    >
-      <label>{L("파일 (PDF, Word DOCX, TXT, MD, CSV)", "File (PDF, Word DOCX, TXT, MD, CSV)")}<input type="file" accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, "")); }} /></label>
-      <label>{L("자료 이름", "Title")}<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={L("예: 우리 농장 관수 기준, GAP 인증 기준", "e.g. Our irrigation rules, GAP criteria")} /></label>
-      <fieldset className="fm-library-scope">
-        <legend>{L("공개 범위", "Scope")}</legend>
-        <label><input type="radio" name="fm-library-scope" checked={scope === "private"} onChange={() => setScope("private")} /><span><b>{L("농장 전용", "Farm only")}</b><small>{L("우리 농장 기준과 기록. 외부 AI로 보내지 않고 원문 발췌로만 답합니다(설정에서 허용한 경우 제외).", "Your own rules and records. Not sent to an outside AI; answers quote them (unless allowed in settings).")}</small></span></label>
-        <label><input type="radio" name="fm-library-scope" checked={scope === "public"} onChange={() => setScope("public")} /><span><b>{L("공개 자료", "Public")}</b><small>{L("누구나 볼 수 있는 기관 자료나 논문. 외부 AI가 읽고 답할 수 있습니다.", "Published guides or papers anyone can read. The outside AI may read them.")}</small></span></label>
-      </fieldset>
-      <div className="fm-library-meta">
-        <label>{L("발행 기관 (선택)", "Issuer (optional)")}<input value={issuer} maxLength={120} onChange={(e) => setIssuer(e.target.value)} /></label>
-        <label>{L("발행 연도 (선택)", "Year (optional)")}<input inputMode="numeric" value={year} maxLength={4} onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} /></label>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="fm-library-add-actions">
-        <button className="fm-primary" disabled={!file || !title.trim() || busy}>{busy ? L("올리는 중…", "Uploading…") : L("올리기", "Upload")}</button>
-        <button type="button" onClick={onCancel}>{L("취소", "Cancel")}</button>
-      </div>
-      <p className="fm-hint">{L("올린 자료는 '검토 대기'로 들어갑니다. 내용을 확인하고 '답변에 사용'을 눌러야 AI 답변에 쓰입니다. 올린 파일은 원본 그대로 보관해 원본 보기에서 인용한 곳을 표시합니다.", "Uploads start as 'Waiting for a check'. Answers use them after you choose 'Use in answers'. The file is kept as it is, and the original view marks where answers cited it.")}</p>
-      <RefNote kind="standards" compact />
-    </form>
-  );
+/** An order of the list as its picker and its column head say it, the other way round when it is reversed. */
+function sortName(sort: GuideSort, reversed: boolean): string {
+  switch (sort) {
+    case "cited": return reversed ? L("AI 인용 적은 순", "Least cited by AI") : L("AI 인용 많은 순", "Most cited by AI");
+    case "recent": return reversed ? L("오래전에 추가한 순", "Oldest first") : L("최근 추가 순", "Recently added");
+    case "name": return reversed ? L("제목 역순", "Title, Z to A") : L("제목 순", "Title");
+    case "kind": return reversed ? L("종류 역순", "Kind, reversed") : L("종류 순", "Kind");
+    case "issuer": return reversed ? L("낸 곳 역순", "Issuer, Z to A") : L("낸 곳 순", "Issuer");
+    case "year": return reversed ? L("낸 해 오래된 순", "Oldest year") : L("낸 해 최근 순", "Latest year");
+    case "length": return reversed ? L("분량 적은 순", "Shortest") : L("분량 많은 순", "Longest");
+    default: return L("추천 순", "Suggested");
+  }
 }

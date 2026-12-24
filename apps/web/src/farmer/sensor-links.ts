@@ -1,6 +1,5 @@
 import type { ControlTarget, DerivedIndicator, Metric, TelemetryPoint } from "../types";
 import { synchronizeTelemetryLatest } from "../dashboard-trends.ts";
-import { sensorStability } from "../operator-ui.ts";
 import type { SensorTrendSample } from "../sensor-trends";
 import { L } from "./i18n.ts";
 
@@ -19,6 +18,9 @@ const metricFields: Array<[string, TelemetryField]> = [
   ["ppfd_umol_m2_s", "ppfd"],
   ["supply_ph", "supplyPh"],
   ["drain_ec_ds_m", "drainEc"],
+  ["drain_ph", "drainPh"],
+  ["tank_level_pct", "tankLevel"],
+  ["pump_current_a", "pumpCurrent"],
 ];
 
 export function telemetryFieldForMetric(key: string): TelemetryField | null {
@@ -26,12 +28,13 @@ export function telemetryFieldForMetric(key: string): TelemetryField | null {
 }
 
 export function metricPrecision(key: string): number {
-  if (/ec|ph/.test(key)) return 2;
+  // Pressure and pump current sit near zero while the pump rests: one decimal would round them away.
+  if (/ec|ph|pressure|current/.test(key)) return 2;
   if (/ppfd|co2|solar|_pct$/.test(key)) return 0;
   return 1;
 }
 
-/** Recent values of one zone-scoped metric, ending with the value shown on the reading row. */
+/** Recent values of one zone-scoped metric: the record as it is, then the value shown on the reading row where that is newer. */
 export function sparklineSamples(
   telemetryByZone: Readonly<Record<string, readonly TelemetryPoint[]>>,
   zoneId: string | null | undefined,
@@ -100,7 +103,8 @@ const derivedMetricKeys = {
   rootHeat: ["root_zone_temperature_c"],
 };
 const statusRank = { normal: 0, warning: 1, critical: 2 } as const;
-const statusLabel = (status: Metric["status"]) => (status === "normal" ? L("정상", "Normal") : status === "warning" ? L("확인 필요", "Check needed") : L("위험", "Danger"));
+/** These values have no registered range of their own: only a reading behind them can be out of one. */
+const behindText = (status: Metric["status"]) => (status === "normal" ? "" : L("함께 쓴 측정값이 기준을 벗어남", "A reading behind it is out of range"));
 
 function derivedStatus(metrics: Pick<Metric, "key" | "status">[], keys: string[]) {
   return metrics
@@ -108,19 +112,29 @@ function derivedStatus(metrics: Pick<Metric, "key" | "status">[], keys: string[]
     .reduce<Metric["status"]>((status, metric) => (statusRank[metric.status] > statusRank[status] ? metric.status : status), "normal");
 }
 
-export type DerivedRow = { key: string; label: string; value: string; status: Metric["status"]; statusLabel: string };
+export type DerivedRow = {
+  key: string; label: string;
+  /** Empty while a sensor it is worked out from is in doubt: a number would only look trustworthy. */
+  value: string;
+  status: Metric["status"]; statusLabel: string; held: boolean;
+};
 
-/** The legacy "환경 균형" strip in farmer words; status follows the worst related reading. */
-export function derivedIndicatorRows(indicator: DerivedIndicator, zoneMetrics: Pick<Metric, "key" | "status">[]): DerivedRow[] {
+/** Values worked out from several sensors, in farmer words; each follows the worst related reading. */
+export function derivedIndicatorRows(indicator: DerivedIndicator, zoneMetrics: (Pick<Metric, "key" | "status"> & Partial<Pick<Metric, "quality">>)[]): DerivedRow[] {
+  // A number that did not come leaves its own row empty, not the panel.
+  const told = (value: number | null, digits: number, unit: string) => (Number.isFinite(value) ? `${value!.toFixed(digits)} ${unit}` : L("계산하지 못함", "Not worked out"));
   const rows: Array<[string, string, string, string[]]> = [
-    ["vpd", L("공기 건조 정도 (VPD)", "Air dryness (VPD)"), `${indicator.vpdKpa.toFixed(2)} kPa`, derivedMetricKeys.vpd],
-    ["ec", L("공급·배액 EC 차이", "Supply–drain EC gap"), `${indicator.ecDeltaDsM.toFixed(2)} dS/m`, derivedMetricKeys.ec],
-    ["light", L("오늘 광량", "Light today"), `${indicator.dliMolM2Day.toFixed(1)} mol/㎡`, derivedMetricKeys.light],
-    ["rootHeat", L("근권 고온 노출", "Root-zone heat exposure"), `${Math.round(indicator.rootHeatExposureDegreeMinutes)} °C·min`, derivedMetricKeys.rootHeat],
+    ["vpd", L("공기 건조 정도 (VPD)", "Air dryness (VPD)"), told(indicator.vpdKpa, 2, "kPa"), derivedMetricKeys.vpd],
+    ["ec", L("공급과 배액 EC 차이", "Supply and drain EC gap"), told(indicator.ecDeltaDsM, 2, "dS/m"), derivedMetricKeys.ec],
+    ["light", L("하루 광량 환산", "Light as a daily total"), told(indicator.dliMolM2Day, 1, "mol/m²"), derivedMetricKeys.light],
+    ["rootHeat", L("근권 고온 노출", "Root-zone heat exposure"), told(indicator.rootHeatExposureDegreeMinutes, 0, L("°C × 분", "°C × min")), derivedMetricKeys.rootHeat],
   ];
   return rows.map(([key, label, value, keys]) => {
+    const held = zoneMetrics.some((m) => keys.includes(m.key) && !!m.quality && m.quality !== "good");
     const status = derivedStatus(zoneMetrics, keys);
-    return { key, label, value, status, statusLabel: statusLabel(status) };
+    return held
+      ? { key, label, value: "", status: "warning" as const, statusLabel: L("센서 확인 전, 계산 보류", "On hold until the sensor is checked"), held }
+      : { key, label, value, status, statusLabel: behindText(status), held };
   });
 }
 
@@ -149,20 +163,6 @@ export function keyReadings<T extends Pick<Metric, "key" | "status" | "quality">
     .map(({ m }) => m);
 }
 
-/** Readings that need attention but are not among the key tiles, so the tiles can stay fixed without hiding a problem. */
-export function otherProblemReadings<T extends Pick<Metric, "key" | "status" | "quality">>(metrics: T[], shown: T[]): T[] {
-  return metrics.filter((m) => !shown.includes(m) && (m.status !== "normal" || (m.quality && m.quality !== "good")));
-}
-
-export function stabilityText(metrics: Parameters<typeof sensorStability>[0]): string {
-  const s = sensorStability(metrics);
-  if (!s.valid) return L("관측 안정도 계산 불가. 양질 관측이 없습니다", "Stability cannot be computed. No good-quality readings");
-  return L(
-    `관측 ${s.valid}개 중 ${s.normal}개 기준 범위${s.needsReview > 0 ? `, 품질 확인 ${s.needsReview}개` : ""}`,
-    `${s.normal} of ${s.valid} readings in range${s.needsReview > 0 ? `, ${s.needsReview} quality check` : ""}`,
-  );
-}
-
 export type ReadingCounts = { inRange: number; outside: number; noThreshold: number; qualityCheck: number };
 
 /**
@@ -184,20 +184,7 @@ export function readingCounts(metrics: Pick<Metric, "key" | "status" | "quality"
 export function readingCountsText(counts: ReadingCounts): string {
   const parts = [L(`기준 안 ${counts.inRange}개`, `${counts.inRange} in range`)];
   if (counts.outside) parts.push(L(`벗어남 ${counts.outside}개`, `${counts.outside} out of range`));
-  if (counts.qualityCheck) parts.push(L(`품질 확인 ${counts.qualityCheck}개`, `${counts.qualityCheck} quality check`));
-  if (counts.noThreshold) parts.push(L(`기준 없음 ${counts.noThreshold}개`, `${counts.noThreshold} no threshold`));
+  if (counts.qualityCheck) parts.push(L(`센서 확인 ${counts.qualityCheck}개`, `${counts.qualityCheck} to check`));
+  if (counts.noThreshold) parts.push(L(`기준 없음 ${counts.noThreshold}개`, `${counts.noThreshold} with no range`));
   return parts.join(", ");
-}
-
-/** "최근 32분" / "최근 2시간" — the span the sparkline actually covers; null when there is nothing to draw. */
-export function sampleSpanText(samples: readonly SensorTrendSample[]): string | null {
-  if (samples.length < 3) return null;
-  const first = Date.parse(samples[0].time), last = Date.parse(samples[samples.length - 1].time);
-  if (!Number.isFinite(first) || !Number.isFinite(last) || last <= first) return null;
-  const minutes = Math.round((last - first) / 60000);
-  if (minutes < 1) return L("최근 1분 미만", "Last minute");
-  if (minutes < 90) return L(`최근 ${minutes}분`, `Last ${minutes} ${minutes === 1 ? "minute" : "minutes"}`);
-  const hours = minutes / 60;
-  const h = hours >= 10 ? Math.round(hours) : Math.round(hours * 10) / 10;
-  return L(`최근 ${h}시간`, `Last ${h} ${h === 1 ? "hour" : "hours"}`);
 }

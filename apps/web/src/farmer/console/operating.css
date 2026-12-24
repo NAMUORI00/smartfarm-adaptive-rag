@@ -1,0 +1,11 @@
+/* The farm's operation is paused or stopped: one line on top of every screen, drawn as the line for a lost
+   connection is (kit.css, con-stale), with the button that starts it again at its right. */
+.con .con-op { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; min-height: 52px; padding: 5px 20px; }
+.con-op > p[role="status"] { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.con-op > p:focus { outline: none; }
+.con-op > p:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.con .con-op-said { grid-column: 1 / -1; padding: 6px 0; font-weight: 600; }
+@media (max-width: 899px) {
+  .con .con-op { padding-inline: 16px; }
+  .con .con-op .con-btn { min-height: var(--tap-2); }
+}

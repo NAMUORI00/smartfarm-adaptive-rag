@@ -12,12 +12,12 @@ export type ResearchVideoAnalysis = { id: string; decision: 'answer' | 'abstain'
 export const researchEvidencePath = (evidenceId: string, cameraId: string) => `/v1/video/research/evidence/${encodeURIComponent(evidenceId)}/${encodeURIComponent(cameraId)}`
 const base = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
 
-async function videoFetch(path: string, farm: FarmId, signal: AbortSignal, body?: object) {
+async function videoFetch(path: string, farm: FarmId, signal: AbortSignal, body?: object, keepalive = false) {
   // Only accept this service's paths; never forward credentials to external media hosts.
   const relative = path.startsWith(`${base}/v1/video/`) ? path.slice(base.length) : path
   if (!relative.startsWith('/v1/video/') || relative.includes('..') || relative.includes('\\')) throw new Error('허용되지 않은 영상 주소입니다.')
   const response = await fetch(`${base}${relative}`, {
-    signal, method: body ? 'POST' : 'GET',
+    signal, keepalive, method: body ? 'POST' : 'GET',
     headers: { 'X-Demo-Token': import.meta.env.VITE_DEMO_TOKEN ?? 'demo-admin', 'X-Farm-Context': farm, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })
@@ -36,7 +36,8 @@ export async function analyzeResearchVideo(farm: FarmId, sample: ResearchEvidenc
 export type PatrolEvent = { id: string; clip_id: string | null; camera_id: string; title: string; source: 'test_event' | 'camera_reading'; status: 'new' | 'reviewing' | 'resolved'; outcome: string | null; created_at: string; start_seconds: number; end_seconds: number; analysis: (VideoAnalysis & { answer_en?: string; video_url?: string; segment_id?: string; frame_times?: number[]; box?: number[] | null }) | null; history: { at: string; label: string }[]; progress?: { phase: string; updated_at: string; steps: { phase: string; at: string }[] }
   /** A camera reading's record (camera_feeds.py): the check that raised it and where. */
   check_id?: string; segment_id?: string; title_en?: string; synthetic?: boolean; zone_id?: string | null; bed_id?: string | null; ask?: string | null; last_seen_at?: string }
-export async function patrolRequest(farm: FarmId, suffix = '', body?: object, signal = AbortSignal.timeout(120000)): Promise<PatrolEvent> { return (await videoFetch(`/v1/video/events${suffix}`, farm, signal, body)).json() }
+/** `keepalive` lets a change that is sent while the page is going away still arrive. */
+export async function patrolRequest(farm: FarmId, suffix = '', body?: object, signal = AbortSignal.timeout(120000), keepalive = false): Promise<PatrolEvent> { return (await videoFetch(`/v1/video/events${suffix}`, farm, signal, body, keepalive)).json() }
 export async function listPatrolEvents(farm: FarmId, signal = AbortSignal.timeout(10000)): Promise<PatrolEvent[]> { return (await (await videoFetch('/v1/video/events', farm, signal)).json()).events }
 
 // Camera feeds (camera_feeds.py): short segments received from each camera and read by the AI when the scene changes.

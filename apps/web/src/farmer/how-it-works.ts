@@ -67,7 +67,7 @@ export function answerLines(content: string, max = 5): string[] {
 
 /** Sources that fed the answer, published guides and farm documents first, then live readings; ranked by fused score. */
 export function rankedSources(evidence: Evidence[]): { documents: Evidence[]; readings: Evidence[] } {
-  const documents = evidence.filter((e) => e.sourceKind === "public_knowledge" || e.sourceKind === "private_knowledge").sort((a, b) => b.score - a.score);
+  const documents = evidence.filter((e) => e.sourceKind === "public_knowledge" || e.sourceKind === "private_knowledge").sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   const readings = evidence.filter((e) => e.sourceKind === "private_simulation");
   return { documents, readings };
 }

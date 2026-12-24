@@ -1,0 +1,55 @@
+/* The alert desk: a plate hanging under the bar's alert button. On a phone it
+   comes up from the foot of the screen, over a dimmed page. */
+.con-alarms-box { position: fixed; top: 56px; right: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 460px; max-width: 100vw; max-height: min(760px, calc(100dvh - 72px)); border: 1px solid var(--line-strong); border-top: 0; outline: none; background: var(--paper); color: var(--ink); }
+.con-alarms-box > header { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 8px 4px 20px; border-bottom: 1px solid var(--line); }
+.con .con-alarms h2 { margin: 0; font-size: var(--fs-4); font-weight: 700; outline: none; }
+.con-alarms-box > header span { color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con .con-alarms-box > header .con-btn { margin-left: auto; border-color: transparent; }
+.con-alarms-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.con-alarms-list, .con-alarms-past ul { margin: 0; padding: 0; list-style: none; }
+.con-alarms-list > li { padding: 16px 20px; border-bottom: 1px solid var(--line-strong); }
+
+.con .con-alarms-what { display: flex; align-items: center; gap: 10px; }
+.con-alarms-what b { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.con-alarms-what .fm-icon { width: 18px; height: 18px; flex: none; }
+.con-alarms-what .is-danger { color: var(--danger); }
+.con-alarms-what .is-attention { color: var(--warn); }
+.con-alarms-what .is-info { color: var(--muted); }
+.con .con-alarms-list h3 { margin: 3px 0 0; font-size: var(--fs-3); font-weight: 700; line-height: 1.4; }
+.con .con-alarms-since { color: var(--muted); font-variant-numeric: tabular-nums; }
+.con-alarms dl { display: grid; margin: 12px 0 0; border-top: 1px solid var(--line); }
+.con-alarms dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.con-alarms dt { color: var(--muted); }
+.con-alarms dd { margin: 0; font-variant-numeric: tabular-nums; text-wrap: pretty; }
+/* Not seen yet: as in the records, in the colour of the alert's own grade. */
+.con-alarms dd.is-open { font-weight: 600; }
+.con-alarms dd.is-danger { color: var(--danger); }
+.con-alarms dd.is-attention { color: var(--warn); }
+.con-alarms-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.con .con-alarms-acts .con-btn { padding: 0 12px; }
+.con .con-alarms-said { padding-top: 10px; }
+.con .con-alarms-said:empty { display: none; }
+.con-alarms-said.is-failed { color: var(--danger); }
+
+.con-alarms-none { display: grid; gap: 2px; padding: 24px 20px; border-bottom: 1px solid var(--line); }
+.con-alarms-none strong { font-size: var(--fs-3); }
+.con .con-alarms-none p { color: var(--muted); }
+.con-alarms-past { padding: 12px 20px 8px; }
+.con .con-alarms-past h3 { margin: 0; padding-bottom: 6px; color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+.con .con-alarms-past button { display: grid; grid-template-columns: 84px 56px minmax(0, 1fr); gap: 0 12px; align-items: baseline; align-content: center; justify-content: stretch; width: 100%; min-height: 40px; padding: 8px 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-weight: 400; text-align: left; }
+.con .con-alarms-past button:hover { background: var(--paper-2); }
+.con .con-alarms-past time { display: inline; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-alarms-past b { font-weight: 600; text-wrap: pretty; }
+.con-alarms-box > footer { padding: 10px 20px; border-top: 1px solid var(--line); }
+.con .con-alarms-box > footer .con-btn { width: 100%; }
+
+.con-alarms.is-sheet { position: fixed; inset: 0; z-index: 60; display: grid; align-items: end; background: color-mix(in srgb, var(--bar) 60%, transparent); }
+.con-alarms.is-sheet .con-alarms-box { position: static; width: 100%; max-height: calc(100dvh - 64px); border: 0; border-top: 1px solid var(--line-strong); }
+.con-alarms.is-sheet footer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+@media (max-width: 899px) {
+  .con .con-alarms .con-btn, .con .con-alarms .fm-primary, .con .con-alarms-past button { min-height: var(--tap-2); }
+  .con .con-alarms-box > header .con-btn { width: var(--tap-2); }
+  .con-alarms-list > li { padding: 14px 16px; }
+  .con-alarms-box > header { padding-left: 16px; }
+  .con-alarms-past, .con-alarms-none, .con-alarms .con-stale, .con-alarms-box > footer { padding-inline: 16px; }
+}

@@ -1,0 +1,770 @@
+/* The introduction and the module map: the console's own plates, one-pixel
+   lines and square marks, laid out as a page. Every word is set at its real
+   size; only the greenhouse and the lines between boxes are drawn. A solid
+   two-pixel line carries data, teal where the AI made it; the double line is
+   the water pipe of the equipment screen. */
+.farmer-workspace.con-land { display: block; height: auto; min-height: 100dvh; padding: 0; overflow: visible; background: var(--paper); overflow-wrap: break-word; }
+.con-land-in { width: calc(100% - 40px); max-width: 1400px; margin-inline: auto; }
+/* No line of one word: long sentences keep company at their end, short ones fall into even lines. */
+.con-land p:not(.con-land-say), .con-land figcaption, .con-land-refs li { text-wrap: pretty; }
+.con .con-land-role, .con .con-land-note, .con-land-part > span, .con-land-study-role, .con-land-study-design > b, .con-land-store > span { text-wrap: balance; }
+
+/* ------------------------------------------------------------------ bar */
+.con-land-bar { position: sticky; top: 0; z-index: 40; height: 56px; background: var(--bar); color: var(--bar-ink); }
+.con-land-bar > .con-land-in { display: flex; align-items: stretch; height: 100%; }
+.con-land-bar strong { flex: 1 1 0; align-self: center; padding-right: 16px; font-size: var(--fs-3); font-weight: 700; line-height: 1.25; }
+/* Away while the page's own name or way in is on the screen. Its place is kept, and a button in use does not go from under the hand. */
+.con-land-bar .is-away:not(:focus) { visibility: hidden; }
+.con .con-land-bar button { height: 100%; min-height: 0; border-radius: 0; background: none; color: var(--bar-muted); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; }
+.con .con-land-bar button:hover { background: var(--bar-hover); color: var(--bar-ink); }
+.con .con-land-bar button:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: -4px; }
+.con .con-land-bar .fm-prefs { display: flex; flex: none; align-items: stretch; gap: 0; }
+.con .con-land-bar .fm-prefs-theme { width: 48px; padding: 0; justify-content: center; border: 0; border-left: 1px solid var(--bar-line); }
+.con .con-land-bar .fm-prefs-theme .fm-icon { color: inherit; }
+.con .con-land-bar .fm-prefs-lang { display: flex; align-items: stretch; border: 0; border-left: 1px solid var(--bar-line); border-radius: 0; background: none; }
+.con .con-land-bar .fm-prefs-lang button { padding: 0 12px; border: 0; }
+.con .con-land-bar .fm-prefs-lang button[aria-pressed="true"] { background: var(--bar-hover); color: var(--bar-ink); }
+.con .con-land-bar .fm-prefs-lang-toggle { display: none; }
+.con .con-land-bar .con-land-enter,
+.con .con-land-bar .con-land-enter:hover { flex: none; padding: 0 20px; background: var(--accent); color: var(--on-accent); font-size: var(--fs-2); font-weight: 700; }
+.con .con-land-bar .con-land-enter:hover { text-decoration: underline; text-underline-offset: 4px; }
+.con .con-land-bar .con-land-enter:focus-visible { outline-color: var(--on-accent); }
+
+/* -------------------------------------------------------------- opening */
+.con-land-top { padding: 18px 0 16px; background: var(--paper); }
+.con .con-land-top h1 { margin: 0; font-size: var(--fs-5); font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
+.con .con-land-top p { margin-top: 2px; color: var(--muted); font-size: var(--fs-3); }
+/* This farm now: small names over figures, divided by single lines, ended by the way in. */
+.con-land-now { display: flex; align-items: stretch; margin-top: 14px; border: 1px solid var(--line-strong); }
+.con-land-now > dl { display: grid; flex: 1 1 auto; grid-template-columns: 1.35fr 1.15fr 1.1fr 1.15fr 0.85fr; margin: 0; }
+.con-land-now > dl > div { padding: 7px 16px 8px; }
+.con-land-now > dl > div + div { border-left: 1px solid var(--line); }
+.con-land-now dt { color: var(--muted); font-size: var(--fs-1); line-height: 18px; white-space: nowrap; }
+.con-land-now dd, .con-land-now dd > [role="status"] { display: flex; align-items: center; gap: 6px; min-height: 24px; margin: 0; font-size: var(--fs-3); line-height: 24px; white-space: nowrap; }
+.con-land-now dd > [role="status"] { font-size: inherit; }
+.con-land-now dd b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.con-land-now dd small { display: inline; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-land-now dd .con-lamp { margin-right: 2px; }
+.con-land-now .is-none { color: var(--muted); font-size: var(--fs-2); }
+.con-land-now-wait { display: block; width: 84px; height: 14px; background: var(--paper-3); }
+/* Reception stopped: the last figures stay, and nothing pretends to be live. */
+.con-land-now.is-down > dl > div:not(.is-line, .is-farm) b { color: var(--muted); font-weight: 600; }
+.con-land-now.is-down > dl > div:not(.is-line) .con-lamp { opacity: 0.55; }
+.con .con-land-now > .con-btn { align-self: stretch; min-height: 0; margin: -1px -1px -1px 0; padding: 0 22px; border-radius: 0 var(--radius) var(--radius) 0; font-weight: 700; }
+
+/* ------------------------------------------------------------- Figure 1 */
+.con-land-ground { padding: 18px 0 20px; border-block: 1px solid var(--line); background: var(--stage); }
+.con-land-arch { --land-figure: wide; --land-name: 108px; --land-gap: 24px; --land-a: 40px; --land-b: 60%; margin: 0; }
+.con-land-layer, .con-land-wires, .con-land-refs { display: grid; grid-template-columns: [name] var(--land-name) [c1] minmax(0, 1fr) [c2] minmax(0, 1fr) [c3] minmax(0, 1fr); gap: 0 var(--land-gap); }
+/* Whole pixels, so a line above meets its own end in the drawing below. */
+@supports (width: round(down, 1px, 1px)) {
+  .con-land-layer, .con-land-wires, .con-land-refs {
+    --land-col: round(down, (100% - var(--land-name) - 3 * var(--land-gap)) / 3, 1px);
+    grid-template-columns: [name] minmax(var(--land-name), 1fr) [c1] var(--land-col) [c2] var(--land-col) [c3] var(--land-col);
+  }
+}
+.con-land-arch .is-1 { grid-column: c1; }
+.con-land-arch .is-2 { grid-column: c2; }
+.con-land-arch .is-3 { grid-column: c3; }
+.con .con-land-layer > h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-2); font-weight: 700; line-height: 1.3; }
+.con-land-layer > h3 { overflow-wrap: normal; }
+.con-land-layer > h3 > .fm-icon { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.con-land-layer > h3 > .fm-ai { flex: none; margin: 0; }
+
+/* What passes between two layers: a line at one of two places under each function, its name beside it. */
+.con-land-wires { margin: 0; padding: 0; list-style: none; }
+.con-land-wires > li { position: relative; display: flex; grid-row: 1; align-items: center; height: 36px; padding-left: 11px; color: var(--stage-muted); font-size: var(--fs-1); line-height: 1.2; }
+.con-land-wires > li.is-a { margin-left: var(--land-a); }
+.con-land-wires > li.is-b { margin-left: var(--land-b); margin-left: round(var(--land-b), 1px); }
+.con-land-wires > li.is-ai { color: var(--research); }
+.con-land-wires > li::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: currentColor; }
+.con-land-wires > li.is-up::before { top: 7px; }
+.con-land-wires > li.is-down::before { bottom: 7px; }
+.con-land-wires > li.is-both::before { top: 7px; bottom: 7px; }
+.con-land-wires > li::after, .con-land-wires > li > i { content: ""; position: absolute; left: -5px; width: 10px; height: 8px; background: currentColor; }
+.con-land-wires > li:is(.is-up, .is-both)::after { top: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.con-land-wires > li.is-down::after, .con-land-wires > li > i { bottom: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* A command ends at a machine inside the drawing, not at its edge. */
+.con-land-wires > li[data-line="command"]::before { bottom: 0; }
+.con-land-wires > li[data-line="command"]::after { display: none; }
+
+/* The farmer's screen: each opens that part of the dashboard. */
+.con-land-layer.is-screen > div:not(.con-land-pair) { display: grid; }
+.con-land-pair { display: flex; align-items: stretch; gap: 10px; }
+.con .con-land-entry { width: 100%; min-height: 48px; gap: 8px; padding: 0 10px 0 12px; border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); font-size: var(--fs-3); font-weight: 700; white-space: nowrap; }
+.con-land-entry > .fm-icon { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.con-land-entry > .fm-icon:last-child { width: 18px; height: 18px; margin-left: auto; color: var(--accent-ink); }
+.con-land-pair > .con-land-entry:first-child { flex: 0 0 calc(var(--land-b) + 18px); width: auto; }
+.con-land-pair > .con-land-entry:last-child { flex: 1 1 0; width: auto; }
+.con .con-land-entry:hover, .con .con-land-study:hover { border-color: var(--accent); background: var(--paper); }
+
+/* The AI: one function each, the detailed design it carries under a line. */
+.con .con-land-study { display: grid; grid-template-rows: auto 1fr; align-items: start; gap: 0; min-height: 0; padding: 11px 14px 10px; border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); font-weight: 400; text-align: left; }
+/* Side by side they share two rows, so that the line over each design is one line across, however long a name is. */
+@media (min-width: 800px) {
+  .con-land-layer.is-ai { grid-template-rows: auto 1fr; }
+  .con .con-land-layer.is-ai > :is(h3, .con-land-study) { grid-row: 1 / -1; }
+  .con .con-land-layer.is-ai > .con-land-study { grid-template-rows: subgrid; }
+}
+.con-land-study-name { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-3); line-height: 24px; }
+.con-land-study-name > b { flex: 1 1 0; font-weight: 700; }
+/* The second line of a long name runs on under the kind of model. */
+.con-land-study-name .con-tag { float: right; margin-left: 8px; }
+.con-land-study-role { display: block; padding: 3px 0 9px; color: var(--muted); font-size: var(--fs-2); }
+.con-land-study-design { display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: center; gap: 2px 12px; padding-top: 7px; border-top: 1px solid var(--line); }
+.con-land-study-design > b { grid-column: 1 / -1; font-size: var(--fs-2); font-weight: 600; line-height: 1.35; }
+.con-land-study-design > small { display: block; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-land-study-design > u { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-size: var(--fs-1); font-weight: 600; text-underline-offset: 3px; }
+.con-land-study-design > u > .fm-icon { width: 16px; height: 16px; }
+/* A number is square, as on a drawing's parts list. */
+.con-land-no { display: inline-grid; place-items: center; flex: none; min-width: 24px; height: 24px; border-radius: var(--radius); background: var(--stage-run); color: var(--stage-on-run); font-size: var(--fs-2); font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.con-land-no.is-ai { background: var(--research); color: var(--on-research); }
+
+/* The server: nothing to press, so its plates have the drawing's fainter line. */
+.con .con-land-store { display: grid; align-content: center; min-height: 56px; padding: 7px 14px 8px; border: 1px solid var(--stage-line); background: var(--stage-fill); }
+.con-land-store > b { font-size: var(--fs-2); font-weight: 700; }
+.con-land-store > span { color: var(--muted); font-size: var(--fs-1); }
+
+/* The site: a greenhouse cut across, and the shelf of growing guides beside it. */
+.con .con-land-layer.is-field > h3 { align-self: start; margin-top: 78px; }
+.con-land-shelf { position: relative; grid-column: c1; }
+.con-land-house { position: relative; grid-column: c2 / span 2; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 0 var(--land-gap); }
+.con-land-draw { grid-column: 1 / -1; min-width: 0; overflow: hidden; }
+.con-land-draw > svg { display: block; }
+.con .con-land-part { display: grid; align-content: start; padding-top: 8px; font-size: var(--fs-1); line-height: 18px; }
+.con .con-land-part.is-beside { position: absolute; padding: 0; }
+.con-land-part > b { display: flex; align-items: center; gap: 6px; font-size: var(--fs-2); font-weight: 700; line-height: 20px; }
+.con-land-part > b > .fm-icon { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.con-land-part.is-beside > b > .fm-icon { display: none; }
+.con-land-part > span { color: var(--muted); }
+
+.con-land-signal { fill: none; stroke: var(--stage-muted); stroke-width: 2; }
+.con-land-head { fill: var(--stage-muted); }
+.con-land-h-floor { fill: var(--stage-floor); }
+.con-land-h-soil { fill: var(--stage-line); }
+.con-land-h-ground { stroke: var(--stage-ink); stroke-width: 2; }
+.con-land-h-wall { fill: none; stroke: var(--stage-ink); stroke-width: 1; }
+.con-land-h-wall.is-outer { stroke-width: 2; stroke-linejoin: miter; }
+.con-land-h-rail { fill: none; stroke: var(--stage-muted); stroke-width: 1; }
+.con-land-h-hanger { fill: var(--stage-run); }
+.con-land-h-view { fill: var(--stage-fill-2); opacity: 0.7; }
+.con-land-h-frame { fill: none; stroke: var(--stage-muted); stroke-width: 1; }
+.con-land-h-deck { fill: none; stroke: var(--stage-muted); stroke-width: 2; }
+.con-land-h-bag { fill: var(--stage-fill-2); stroke: var(--stage-line); stroke-width: 1; }
+.con-land-h-stem { fill: none; stroke: var(--stage-ok); stroke-width: 0.8; }
+.con-land-h-leaf { fill: var(--stage-crop); stroke: var(--stage-ok); stroke-width: 1.2; paint-order: stroke; stroke-linejoin: round; }
+.con-land-h-pipe { fill: none; stroke: var(--stage-muted); stroke-width: 6; }
+.con-land-h-bore { fill: none; stroke: var(--stage-floor); stroke-width: 4; }
+.con-land-h-plate { fill: var(--stage-fill); stroke: var(--stage-muted); stroke-width: 1; }
+.con-land-h-icon { fill: none; stroke: var(--stage-muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.con-land-h-case { fill: var(--stage-floor); }
+.con-land-h-board { fill: var(--stage-muted); }
+.con-land-h-post { fill: none; stroke: var(--stage-muted); stroke-width: 3; }
+.con-land-h-book { fill: var(--stage-fill-2); stroke: var(--stage-muted); stroke-width: 1; }
+.con-land-h-book.is-1 { fill: var(--stage-line); }
+.con-land-h-book.is-2 { fill: var(--stage-fill); }
+
+.con-land-arch figcaption { margin: 14px 0 0; color: var(--muted); font-size: var(--fs-1); line-height: 1.5; text-align: left; }
+.con-land-arch figcaption b { color: var(--ink); }
+/* Each study is cited under the function that carries its design. */
+.con-land-refs { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--stage-line); }
+.con .con-land-refs > h3 { margin: 0; font-size: var(--fs-1); font-weight: 700; line-height: 1.5; }
+.con-land-refs > ol { display: grid; grid-column: c1 / -1; grid-template-columns: subgrid; margin: 0; padding: 0; list-style: none; }
+.con-land-refs li { display: flex; gap: 6px; color: var(--muted); font-size: var(--fs-1); line-height: 1.5; }
+.con-land-refs li > b { flex: none; color: var(--ink); font-variant-numeric: tabular-nums; }
+.con-land-refs cite { font-style: normal; }
+.con-land-refs i { font-style: normal; white-space: nowrap; }
+/* A finger's room above and below, taken without moving the lines. */
+.con-land-refs a { padding-block: 12px; overflow-wrap: anywhere; }
+
+/* -------------------------------------------------------------- studies */
+.con-land-sec, .con-land-sec-bar { scroll-margin-top: 56px; }
+.con-land-sec-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 24px; padding: 26px 0 14px; }
+.con .con-land-sec-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--fs-4); font-weight: 700; line-height: 1.3; }
+.con .con-land-sec-head > p { grid-column: 1; color: var(--muted); font-size: var(--fs-3); line-height: 1.5; }
+.con .con-land-sec-head > .con-land-design { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: var(--fs-2); }
+.con-land-design > b { color: var(--ink); font-weight: 600; }
+/* The same teal as the numbers of the steps it works in. */
+.con-land-key { align-self: center; flex: none; width: 10px; height: 10px; background: var(--research); }
+.con .con-land-sec-head > .con-btn { grid-area: 1 / 2 / span 3; align-self: center; }
+.con-land-sec-head > .con-btn i { font-style: normal; }
+.con-land-sec-bar { display: flex; align-items: stretch; justify-content: space-between; gap: 0 24px; min-height: 48px; border-top: 1px solid var(--line); }
+.con .con-land-sec-bar > h3 { align-self: center; margin: 0; font-size: var(--fs-2); font-weight: 700; }
+.con-land-sec-tools { display: flex; flex: none; align-items: center; gap: 8px; }
+.con-land-waiting { display: grid; place-items: center; color: var(--muted); font-size: var(--fs-1); }
+.con-land-waiting > .fm-icon { display: none; }
+.con-land-tabs { display: flex; gap: 0 22px; overflow-x: auto; scrollbar-width: none; }
+.con .con-land-tabs button { position: relative; flex: none; min-height: 48px; padding: 0; border-radius: 0; background: none; color: var(--muted); font-size: var(--fs-2); font-weight: 600; white-space: nowrap; }
+.con .con-land-tabs button:hover { background: none; color: var(--ink); }
+.con .con-land-tabs button:focus-visible { outline-offset: -3px; }
+.con .con-land-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; }
+.con .con-land-tabs button[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: var(--accent); }
+.con-land-turns { display: none; }
+
+/* ----------------------------------------------------- the process line */
+.con-land-line { --gap: 30px; --wire: var(--stage-muted); display: grid; grid-template-columns: var(--wide); grid-template-rows: max-content max-content; gap: 0 var(--gap); margin: 0; padding: 0; list-style: none; }
+/* While its records are on the way the boxes stand as tall as they will be. That height is an empty place beside the line, not the line's own: letting go of a height of its own would stop the browser from holding the reader's place. */
+.con-land-board.is-held { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.con-land-board.is-held::after { content: ""; grid-area: 1 / 1 / span 2; height: var(--hold-1); }
+.con-land-board.is-held > .con-land-said { grid-area: 1 / 1; }
+.con-land-board.is-held > .con-land-line { grid-area: 2 / 1; grid-template-rows: var(--rows-wide); }
+.con-land-step, .con-land-feed { position: relative; display: grid; grid-column: var(--wc); grid-row: var(--wr); }
+.con-land-step { grid-template-rows: 24px minmax(0, 1fr); }
+.con-land-step > .con-land-no { border-radius: var(--radius) var(--radius) 0 0; justify-self: start; }
+.con-land-box { display: flex; flex-direction: column; padding: 10px 14px 13px; border: 1px solid var(--line-strong); border-radius: 0 var(--radius) var(--radius) var(--radius); background: var(--paper); }
+.con-land-pass { display: none; }
+/* The line itself runs at the height of the numbers, from one to the next, and says what it carries. */
+.con-land-way { position: absolute; top: 0; right: calc(-1 * var(--gap)); left: 24px; height: 24px; }
+.con-land-way::before { content: ""; position: absolute; top: 11px; right: 6px; left: 0; height: 2px; background: var(--wire); }
+.con-land-way::after { content: ""; position: absolute; top: 7px; right: 1px; width: 8px; height: 10px; background: var(--wire); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.con-land-way > b, .con-land-pass, .con-land-bypass > b { padding: 0 7px; background: var(--stage); color: var(--stage-muted); font-size: var(--fs-1); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; white-space: nowrap; }
+.con-land-way > b { position: absolute; top: 3px; right: 16px; }
+/* The data on it: a square at the start of its own run, moved along by the run's length (which then reaches past the board, so the board is cut at its sides). */
+.con-land-ground { overflow-x: clip; }
+.con-land-way > u, .con-land-rise > u { display: none; position: absolute; pointer-events: none; }
+.con-land-way > u::before, .con-land-rise > u::before { content: ""; position: absolute; width: 8px; height: 8px; background: var(--ink); }
+/* What a step takes from elsewhere stands under it and rises into it. */
+.con-land-feed { padding-top: 34px; }
+.con-land-feed > .con-land-box { border-color: var(--stage-line); border-radius: var(--radius); background: var(--stage-fill); }
+.con-land-rise { position: absolute; top: 100%; left: 28px; width: 2px; height: 34px; }
+.con-land-rise::before { content: ""; position: absolute; top: 7px; bottom: 0; left: 0; width: 2px; background: var(--wire); }
+.con-land-rise::after { content: ""; position: absolute; top: 1px; left: -4px; width: 10px; height: 8px; background: var(--wire); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.con-land-rise > b { position: absolute; top: 8px; left: 12px; color: var(--stage-muted); font-size: var(--fs-1); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; white-space: nowrap; }
+/* Taken off the line at one step, it joins again further on. */
+.con-land-bypass { display: flex; align-items: flex-end; grid-row: 2; height: 34px; margin: 0 calc(-1 * var(--gap) - 29px) 0 28px; color: var(--stage-warn); }
+.con-land-bypass > i { position: relative; flex: 1; height: 26px; margin-bottom: 8px; border: 2px solid var(--stage-warn); border-top: 0; }
+.con-land-bypass > i:first-child { border-right: 0; }
+.con-land-bypass > i:last-child { height: 20px; border-left: 0; }
+.con-land-bypass > i:last-child::after { content: ""; position: absolute; top: -7px; right: -6px; width: 10px; height: 8px; background: var(--stage-warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.con .con-land-bypass > b { color: var(--stage-warn); }
+.con-land-bypass > b { padding-bottom: 0; }
+.con-land-turn { display: none; }
+/* At work: the box is drawn heavier and the data moves on the line into it. */
+.con-land-step.is-now > .con-land-box { outline: 2px solid var(--stage-run); outline-offset: -1px; }
+.con-land-step.is-sending > .con-land-way > u { display: block; top: 8px; right: 12px; left: 0; height: 8px; animation: con-land-along 1.3s linear both; }
+.con-land-rise.is-sending > u { display: block; top: 10px; bottom: 0; left: -3px; width: 8px; animation: con-land-up 1.3s linear both; }
+.con-land-rise > u::before { bottom: 0; }
+@keyframes con-land-along { to { transform: translateX(100%); } }
+@keyframes con-land-up { to { transform: translateY(-100%); } }
+
+/* In a box: what it is, and where that work is done. */
+.con .con-land-box h4 { margin: 0; font-size: var(--fs-3); font-weight: 700; line-height: 1.35; }
+.con .con-land-box-head > p { display: flex; align-items: center; gap: 5px; margin-top: 1px; color: var(--muted); font-size: var(--fs-1); line-height: 20px; }
+.con-land-box-head > p > .fm-icon { width: 16px; height: 16px; flex: none; }
+.con-land-box-head > p > .fm-ai { flex: none; height: 18px; margin: 0; }
+.con-land-box-head > p > em { padding-left: 7px; margin-left: 2px; border-left: 1px solid var(--line-strong); font-style: normal; line-height: 14px; }
+.con .con-land-role { margin-top: 6px; color: var(--research-ink); font-size: var(--fs-1); font-weight: 600; line-height: 1.45; }
+.con-land-body { display: grid; align-content: start; gap: 10px; margin-top: 10px; }
+.con-land-wait { display: block; width: 62%; height: 14px; margin-top: 14px; background: var(--paper-3); }
+.con .con-land-say { font-size: var(--fs-2); line-height: 1.55; }
+.con .con-land-note, .con .con-land-when, .con .con-land-sub { color: var(--muted); font-size: var(--fs-1); line-height: 1.45; }
+.con .con-land-when { font-variant-numeric: tabular-nums; }
+.con .con-land-verdict { font-size: var(--fs-2); font-weight: 700; line-height: 1.45; }
+.con .con-land-verdict.is-danger { color: var(--danger); }
+.con .con-land-verdict.is-attention { color: var(--warn); }
+.con-land-body > :is(p, .con-tag) { justify-self: start; }
+.con-land-body em { font-style: normal; }
+/* The last figures before the line was cut. */
+.con-land-board.is-old .con-land-body :is(b, dd):not(.con-land-plan b) { color: var(--muted); font-weight: 600; }
+
+/* Names and figures, a line each. */
+.con-land-rows, .con-land-bars, .con-land-ranks, .con-land-cites, .con-land-kinds { margin: 0; padding: 0; list-style: none; }
+.con-land-rows > li, .con-land-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: var(--fs-2); line-height: 1.4; }
+.con-land-rows > li:first-child, .con-land-facts > div:first-child { border-top: 0; padding-top: 0; }
+.con-land-rows > li:last-child, .con-land-facts > div:last-child { padding-bottom: 0; }
+.con-land-rows small { display: block; color: var(--muted); font-size: var(--fs-1); }
+.con-land-rows > li > span { min-width: min-content; }
+.con-land-rows :is(b, em) { flex: none; font-variant-numeric: tabular-nums; text-align: right; }
+.con-land-rows b { font-weight: 700; }
+.con-land-rows b > i, .con-land-range b > i { color: var(--muted); font-size: var(--fs-1); font-style: normal; font-weight: 400; }
+.con-land-rows b > small { display: inline; font-weight: 400; }
+.con-land-rows em { color: var(--muted); }
+.con-land-rows > li.is-doubt > b { color: var(--muted); font-weight: 600; }
+.con-land-rows > li.is-doubt small { color: var(--warn); font-weight: 600; }
+.con-land-facts { margin: 0; }
+.con-land-facts dt { color: var(--muted); font-size: var(--fs-1); }
+.con-land-facts > div > * { min-width: min-content; }
+.con-land-facts dd { margin: 0; text-wrap: balance; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.con-land-facts dd.is-attention { color: var(--warn); }
+
+.con-land-bars { display: grid; grid-template-columns: max-content minmax(24px, 1fr) max-content; align-items: center; gap: 9px 8px; font-size: var(--fs-2); }
+.con-land-bars > li { display: contents; }
+.con-land-bars > li > i, .con-land-ranks u { display: block; height: 8px; background: var(--paper-3); }
+.con-land-bars > li b, .con-land-ranks u > b { display: block; height: 100%; background: var(--stage-run); }
+.con-land-bars > li b.is-ai { background: var(--research); }
+.con-land-bars > li > em { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* A source keeps its number from the ranking to the answer. */
+.con-land-mark { display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-1); font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.con-land-ranks { display: grid; gap: 9px; }
+.con-land-ranks > li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 8px; font-size: var(--fs-2); line-height: 20px; }
+.con-land-ranks > li > u { grid-column: 2; height: 6px; }
+.con-land-ranks small, .con-land-cites small { display: inline; margin-left: 2px; color: var(--muted); font-size: var(--fs-1); white-space: nowrap; }
+.con-land-answer { display: grid; gap: 8px; }
+.con .con-land-answer > p { font-size: var(--fs-2); line-height: 1.6; }
+.con-land-answer .con-land-mark { margin-left: 1px; vertical-align: -3px; }
+.con-land-keep { white-space: nowrap; }
+.con-land-cites { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); }
+.con-land-cites > li { display: flex; gap: 8px; color: var(--muted); font-size: var(--fs-1); line-height: 20px; }
+
+/* The guide library, along the foot of the search. */
+.con-land-feed.of-store .con-land-body { gap: 14px; }
+.con-land-store-none { min-height: 105px; }
+.con-land-store-none > .con-land-wait { margin-top: 4px; }
+.con-land-store-parts { display: flex; margin: 0; }
+.con-land-store-parts > div { padding: 0 28px; border-left: 1px solid var(--stage-line); }
+.con-land-store-parts > div:first-child { padding-left: 0; border-left: 0; }
+.con-land-store-parts dt { color: var(--muted); font-size: var(--fs-1); line-height: 18px; }
+.con-land-store-parts dd { margin: 0; font-size: var(--fs-4); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.con-land-share { display: flex; gap: 2px; height: 14px; }
+.con-land-share > i, .con-land-kinds i { background: var(--stage-run); }
+.con-land-share > i.is-1, .con-land-kinds i.is-1 { background: var(--stage-muted); }
+.con-land-share > i.is-2, .con-land-kinds i.is-2 { background: var(--stage-line); }
+.con-land-share > i.is-3, .con-land-kinds i.is-3 { background: var(--stage-fill-2); outline: 1px solid var(--stage-muted); outline-offset: -1px; }
+.con-land-kinds { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: var(--fs-1); line-height: 18px; }
+.con-land-kinds > li { display: inline-flex; align-items: center; gap: 6px; }
+.con-land-kinds i { flex: none; width: 10px; height: 10px; }
+.con-land-kinds b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Camera pictures are what is judged here, so they are the largest thing in the line. */
+.con-land-frames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.con-land-frame > span { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--paper-3); }
+.con-land-frame.is-chosen > span { outline: 3px solid var(--research); }
+.con-land-frame :is(img, video, .fm-feed-empty) { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 0; object-fit: cover; }
+.con-land-frame figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; margin-top: 7px; font-size: var(--fs-1); font-weight: 600; line-height: 1.4; }
+.con-land-frame figcaption > b { flex: none; color: var(--research-ink); font-weight: 700; }
+.con-land-frame u { position: absolute; border: 2px solid var(--bar-ink); outline: 1px solid var(--bar); }
+.con-land-region { height: 190px; background: var(--bar); }
+.con-land-region :is(img, .fm-feed-empty) { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 0; object-fit: contain; }
+:is(.con-land-frame, .con-land-region) .fm-feed-empty { display: grid; font-size: var(--fs-1); }
+
+/* The confidence against the bar it has to reach. */
+.con-land-gate { position: relative; margin: 6px 0 0 44px; font-size: var(--fs-1); }
+.con-land-gate > .is-mark { position: absolute; left: -44px; width: 36px; color: var(--muted); font-style: normal; font-variant-numeric: tabular-nums; line-height: 18px; text-align: right; transform: translateY(-9px); }
+.con-land-gate > .is-rule { position: absolute; top: 0; left: 0; width: 12px; border: 1px solid var(--line-strong); background: var(--paper-2); }
+.con-land-gate > .is-open { position: absolute; top: 0; left: 0; width: 12px; background: var(--lamp-ok); }
+.con-land-gate > b { position: absolute; left: -4px; width: 20px; height: 3px; margin-top: -1.5px; background: var(--ink); }
+.con-land-gate > .is-needle.is-short { background: var(--lamp-warn); }
+.con-land-gate > b > span { position: absolute; left: 28px; font-weight: 400; line-height: 20px; white-space: nowrap; transform: translateY(-9px); }
+.con-land-gate > b em { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Readings on their way: passed or doubtful, one tick each, and the range of one of them. */
+.con-land-ticks { display: flex; gap: 2px; }
+.con-land-ticks > i { flex: 1; height: 12px; background: var(--stage-muted); }
+.con-land-ticks > i.is-doubt { background: var(--lamp-warn); }
+.con .con-land-split { display: flex; justify-self: stretch; justify-content: space-between; font-size: var(--fs-2); }
+.con-land-split b { font-variant-numeric: tabular-nums; }
+.con-land-split .is-attention { color: var(--warn); font-weight: 600; }
+.con-land-range > p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.con .con-land-range > p { font-size: var(--fs-2); }
+.con-land-range > p > b { font-variant-numeric: tabular-nums; }
+.con-land-range > span { position: relative; display: block; height: 9px; margin: 6px 0; }
+.con-land-range > span::before { content: ""; position: absolute; top: 4px; right: 0; left: 0; height: 1px; background: var(--line-strong); }
+.con-land-range > span > i { position: absolute; top: 3px; height: 3px; background: var(--lamp-ok); }
+.con-land-range > span > b { position: absolute; top: 0; width: 3px; height: 9px; margin-left: -1.5px; outline: 1px solid var(--paper); background: var(--ink); }
+.con-land-range.is-outside > span > b { background: var(--lamp-warn); }
+.con-land-range > small { display: block; color: var(--muted); font-size: var(--fs-1); }
+
+/* The console's plan at the size of a box. */
+.con-land-plan { padding: 5px; }
+.con-land-plan > div { position: relative; display: grid; grid-template-rows: repeat(var(--rows), 52px); grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); border: 1px solid var(--stage-ink); outline: 2px solid var(--stage-ink); outline-offset: 2px; background: var(--stage-floor); }
+.con-land-plan span { display: grid; grid-template-rows: repeat(4, 1fr); gap: 1px; align-self: end; height: 26px; margin: 0 3px 5px; padding: 1px; border: 1px solid var(--stage-muted); background: var(--stage-fill); }
+.con-land-plan span.is-empty { border-color: var(--stage-line); }
+.con-land-plan span > i.is-crop { background: var(--stage-ok); }
+.con-land-plan svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--stage-muted); stroke-width: 1; stroke-dasharray: 14 4 3 4; }
+.con .con-land-plan p { position: absolute; display: flex; margin: 2px 0 0 3px; padding-left: 5px; background: var(--stage-run); color: var(--stage-on-run); font-size: var(--fs-1); font-weight: 700; line-height: 18px; white-space: nowrap; }
+.con-land-plan p > b { margin-left: 5px; padding: 0 5px; }
+.con-land-plan p:not(:has(b)) { padding-right: 5px; }
+.con-land-plan .is-danger { background: var(--lamp-danger); color: var(--on-lamp-danger); }
+.con-land-plan .is-attention { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+.con-land-plan em { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; outline: 2px solid var(--stage-floor); background: var(--stage-run); color: var(--stage-on-run); font-size: var(--fs-2); font-style: normal; font-weight: 700; line-height: 1; }
+
+/* An answer in its parts, before and after. */
+.con .con-land-asked { font-size: var(--fs-2); line-height: 1.5; }
+.con-land-asked > span { display: block; color: var(--muted); font-size: var(--fs-1); }
+.con-land-units { margin: 0; }
+.con-land-units > div { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: var(--fs-2); line-height: 1.5; }
+.con-land-units:lang(en) > div { grid-template-columns: 62px minmax(0, 1fr); }
+.con-land-units dt { color: var(--muted); font-size: var(--fs-1); line-height: 21px; }
+.con-land-units dd { margin: 0; white-space: pre-line; }
+.con-land-units :is(del, ins) { display: block; text-decoration: none; }
+.con-land-units del { color: var(--muted); text-decoration: line-through; }
+.con-land-units ins { margin-top: 2px; font-weight: 600; }
+.con-land-units em { color: var(--muted); }
+/* Which parts change when the one zone's reading changes, and when the other's does. */
+.con .con-land-compare { width: 100%; margin: 0; border-collapse: collapse; font-size: var(--fs-2); }
+.con .con-land-compare :is(th, td) { padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font-size: var(--fs-2); font-weight: 400; line-height: 1.4; text-align: right; }
+.con .con-land-compare th:first-child { text-align: left; }
+.con .con-land-compare thead th { border-top: 0; font-size: var(--fs-1); }
+.con .con-land-compare tbody th { color: var(--ink); }
+.con .con-land-compare td.is-on { color: var(--ink); font-weight: 700; }
+.con-land-entry-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.con .con-land-entry-form > .con-btn { width: auto; }
+.con .con-land-entry-form > .con-land-note { flex: 1 0 100%; }
+.con .con-land-entry-form > label { flex: none; margin: 0; color: var(--muted); font-size: var(--fs-1); font-weight: 600; line-height: 1.3; }
+.con-land-entry-form > span { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2); }
+.con-land-entry-form > span > i { color: var(--muted); font-style: normal; }
+.con .con-land-entry-form input { width: 64px; min-height: var(--tap-2); margin: 0; padding: 0 10px; font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.con .con-land-entry-form input[aria-invalid="true"] { border-color: var(--danger); }
+.con .con-land-why { flex: 1 0 100%; color: var(--danger); font-size: var(--fs-1); font-weight: 600; }
+
+/* Said once over a board: it failed, it is a saved one, there is none yet. */
+.con .con-land-said { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 14px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); font-size: var(--fs-2); line-height: 1.5; }
+.con .con-land-said.is-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+
+/* -------------------------------------------------------------- closing */
+.con-land-foot { background: var(--paper); }
+.con-land-foot > .con-land-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 32px; padding: 22px 0 30px; }
+.con .con-land-foot p { color: var(--muted); font-size: var(--fs-2); line-height: 1.6; }
+
+/* The recording notice of the public demo, here and in the settings. */
+.con .con-land-replay { margin: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); color: var(--ink); font-size: var(--fs-2); line-height: 1.55; }
+.con .con-land-foot .con-land-replay { margin-bottom: 8px; color: var(--ink); }
+
+/* ------------------------------------------------------ the module map */
+.con .con-land-map-check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap-2); margin: 0; color: var(--ink); font-size: var(--fs-2); font-weight: 400; cursor: pointer; }
+.con .con-land-map-check input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.con-land-map-steps { margin: 0; padding: 0; list-style: none; }
+.con-land-map-steps > li { display: grid; grid-template-columns: 24px minmax(0, 300px) minmax(0, 1fr); gap: 0 14px; padding: 18px 20px; border-top: 1px solid var(--line-strong); }
+.con-land-map-steps > li:first-child { border-top: 0; }
+.con-land-map-step { display: grid; align-content: start; justify-items: start; gap: 4px; padding-right: 10px; }
+.con .con-land-map-step > h3 { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--fs-3); font-weight: 700; line-height: 24px; }
+.con-land-map-step > h3 > .fm-icon { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--muted); }
+.con .con-land-map-step > p { color: var(--muted); font-size: var(--fs-2); line-height: 1.5; }
+.con .con-land-map-step > .con-btn { margin-top: 8px; }
+.con .con-land-map-none { color: var(--muted); font-size: var(--fs-2); line-height: 24px; }
+.con .con-land-map-mods > article { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 6px 32px; padding: 0; }
+.con .con-land-map-mods > article + article { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.con .con-land-map-mods h4 { grid-column: 1 / -1; margin: 0; color: var(--research-ink); font-size: var(--fs-3); font-weight: 700; line-height: 24px; }
+.con-land-map-mods dl, .con-land-mod dl { margin: 0; font-size: var(--fs-2); line-height: 1.5; }
+.con-land-map-mods dl > div, .con-land-mod dl > div { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 0 12px; padding: 5px 0; }
+.con-land-map-mods dl:lang(en) > div, .con-land-mod dl:lang(en) > div { grid-template-columns: 96px minmax(0, 1fr); }
+.con-land-map-mods dt, .con-land-mod dt { color: var(--muted); font-size: var(--fs-1); line-height: 21px; }
+.con-land-map-mods dd, .con-land-mod dd { margin: 0; }
+.con-land-code { margin: 0; padding: 0; list-style: none; }
+.con-land-code > li { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.con-land-code > li + li { margin-top: 3px; }
+.con-land-code > li > span { color: var(--muted); font-size: var(--fs-1); line-height: 21px; }
+.con .con-land-code code { padding: 0; background: none; color: var(--ink); font-family: var(--code); font-size: var(--fs-1); overflow-wrap: anywhere; }
+
+/* How a module works: plates joined by short lines. */
+.con-land-dg { container: dg / inline-size; align-self: start; padding: 10px 14px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--stage); }
+.con .con-land-dg > figcaption { margin: 0 0 8px; color: var(--stage-muted); font-size: var(--fs-1); font-weight: 600; text-align: left; }
+.con-land-dg > div { display: flex; align-items: center; }
+.con-land-dg { overflow-wrap: break-word; }
+.con-land-dg-stack, .con-land-dg-slot, .con-land-dg-box, .con-land-dg-box > span { min-width: min-content; }
+.con-land-dg-box { display: flex; align-items: center; min-height: 30px; padding: 4px 9px; border: 1px solid var(--stage-muted); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-1); font-weight: 600; line-height: 1.35; }
+.con-land-dg-box > span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.con-land-dg-box.is-key { border-color: var(--research); background: var(--research); color: var(--on-research); }
+.con-land-dg-box.is-on { border-color: var(--stage-run); background: var(--stage-run); color: var(--stage-on-run); }
+.con-land-dg-box.is-off { border-color: var(--stage-line); background: none; color: var(--stage-muted); font-weight: 400; }
+.con-land-dg-box.is-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
+/* A line with its head, cut out of one piece. */
+.con-land-dg-way { flex: none; width: 28px; height: 10px; background: var(--stage-muted); clip-path: polygon(0 4px, calc(100% - 9px) 4px, calc(100% - 9px) 0, calc(100% - 1px) 50%, calc(100% - 9px) 100%, calc(100% - 9px) 6px, 0 6px); }
+/* A stack hangs on a rail: each of its boxes takes a branch of the line, and the rail runs from the middle of the first to the middle of the last. */
+.con-land-dg-stack { position: relative; display: grid; }
+.con-land-dg-stack.is-in { padding-left: 12px; }
+.con-land-dg-stack.is-in::before { content: ""; position: absolute; top: calc(50% - 1px); left: 0; width: 12px; height: 2px; background: var(--stage-muted); }
+.con-land-dg-slot { position: relative; display: grid; padding-block: 2px; }
+.con-land-dg-stack.is-in > .con-land-dg-slot { padding-left: 24px; }
+.con-land-dg-stack.is-out > .con-land-dg-slot { padding-right: 12px; }
+.con-land-dg-slot > .con-land-dg-box { position: relative; }
+.con-land-dg-stack.is-in > .con-land-dg-slot::before, .con-land-dg-stack.is-out > .con-land-dg-slot::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--stage-muted); }
+.con-land-dg-stack.is-in > .con-land-dg-slot::before { left: 0; }
+.con-land-dg-stack.is-out > .con-land-dg-slot::after { right: 0; }
+.con-land-dg-stack > .con-land-dg-slot:first-child::before, .con-land-dg-stack > .con-land-dg-slot:first-child::after { top: calc(50% - 1px); }
+.con-land-dg-stack > .con-land-dg-slot:last-child::before, .con-land-dg-stack > .con-land-dg-slot:last-child::after { bottom: calc(50% - 1px); }
+.con-land-dg-stack.is-in > .con-land-dg-slot > .con-land-dg-box::before { content: ""; position: absolute; top: calc(50% - 5px); right: 100%; width: 24px; height: 10px; background: var(--stage-muted); clip-path: polygon(0 4px, calc(100% - 9px) 4px, calc(100% - 9px) 0, calc(100% - 1px) 50%, calc(100% - 9px) 100%, calc(100% - 9px) 6px, 0 6px); }
+.con-land-dg-stack.is-out > .con-land-dg-slot > .con-land-dg-box::after { content: ""; position: absolute; top: calc(50% - 1px); left: 100%; width: 12px; height: 2px; background: var(--stage-muted); }
+/* In a narrow place it runs down: the boxes that share a place stand side by side. */
+@container dg (max-width: 439px) {
+  .con-land-dg > div { flex-direction: column; align-items: flex-start; }
+  .con-land-dg-stack { display: flex; flex-wrap: wrap; gap: 0 4px; }
+  .con-land-dg-stack.is-in, .con-land-dg-stack:is(.is-in, .is-out) > .con-land-dg-slot { padding-inline: 0; }
+  .con-land-dg-way, .con-land-dg-stack.is-in::before { position: static; width: 10px; height: 20px; margin: 1px 0 1px 14px; clip-path: polygon(4px 0, 6px 0, 6px calc(100% - 9px), 100% calc(100% - 9px), 50% calc(100% - 1px), 0 calc(100% - 9px), 4px calc(100% - 9px)); }
+  .con-land-dg-stack.is-in::before { flex: 0 0 10px; margin-right: calc(100% - 28px); }
+  .con-land-dg-stack > .con-land-dg-slot::before, .con-land-dg-stack > .con-land-dg-slot::after,
+  .con-land-dg-stack > .con-land-dg-slot > .con-land-dg-box::before, .con-land-dg-stack > .con-land-dg-slot > .con-land-dg-box::after { display: none; }
+}
+
+/* The mark on the spot where a module runs, only while the map's switch is on. */
+.con-land-mod { display: none; margin: 10px 0; }
+.show-modules .con-land-mod { display: block; }
+.con .con-land-mod > summary { display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap-2); padding: 0 12px 0 10px; border: 1px solid var(--research); border-radius: var(--radius); background: var(--paper); color: var(--research-ink); font-size: var(--fs-2); font-weight: 600; line-height: 1.35; cursor: pointer; }
+.con .con-land-mod > summary::after { width: 7px; height: 7px; margin: -4px 0 0 4px; border-color: var(--research-ink); transform: rotate(45deg); }
+.con .con-land-mod[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.con-land-mod > summary > .fm-icon { width: 18px; height: 18px; flex: none; }
+.con-land-mod > div { display: grid; gap: 8px; max-width: 760px; margin-top: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.con-land-mod .con-land-dg { border: 0; }
+/* Under a screen's own margins it keeps to them. */
+.con-camera .con-land-mod { margin: 0 20px; padding: 14px 0; }
+
+/* ---------------------------------------------------- narrower screens */
+/* Six steps in a row on a laptop: a little closer, so that no word is broken. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .con-land-line { --gap: 26px; }
+  .con-land-box { padding-inline: 12px; }
+}
+/* English names are too long to stand beside the machines there: they go under the drawing. */
+@media (min-width: 1280px) and (max-width: 1399px) {
+  .con-land-arch:lang(en) { --land-figure: narrow; }
+}
+@media (max-width: 1279px) {
+  .con-land-arch { --land-figure: narrow; --land-name: 100px; --land-gap: 16px; --land-a: 28px; --land-b: 54%; }
+  .con-land-now > dl { grid-template-columns: 1.3fr 1.25fr 1.1fr 1.1fr 0.95fr; }
+  .con-land-now:lang(en) > dl { grid-template-columns: 2.1fr 2.05fr 1.2fr 1.4fr 1fr; }
+  .con-land-now > dl > div { padding-inline: 12px; }
+  .con .con-land-now > .con-btn { padding: 0 14px; }
+  .con-land-now dd { font-size: var(--fs-2); }
+  .con-land-now dd small { font-size: var(--fs-1); }
+  .con .con-land-layer.is-field > h3 { margin-top: 56px; }
+}
+/* The library's box has no room for an arrow: all four do without, and their own marks take the colour of what can be pressed. */
+@media (min-width: 800px) and (max-width: 1439px) {
+  .con-land-entry > .fm-icon { color: var(--accent-ink); }
+  .con-land-entry > .fm-icon:last-child { display: none; }
+}
+@media (min-width: 800px) and (max-width: 1099px) {
+  .con .con-land-entry { gap: 6px; padding: 0 6px 0 10px; font-size: var(--fs-2); }
+  .con .con-land-entry:lang(en) { gap: 5px; padding: 0 4px 0 9px; }
+}
+@media (max-width: 1023px) {
+  .con-land-arch { --land-b: 52%; }
+  .con-land-pair > .con-land-entry:first-child { flex-basis: calc(var(--land-b) + 12px); }
+  /* Three by two, the way in at the end of the first row. */
+  .con-land-now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .con-land-now > dl { display: contents; }
+  .con-land-now > dl > div:nth-child(-n + 2) { border-bottom: 1px solid var(--line); }
+  .con-land-now > dl > div:nth-child(3) { border-left: 0; }
+  .con .con-land-now > .con-btn { grid-area: 1 / 3; margin: -1px -1px 0 0; border-radius: 0 var(--radius) 0 0; }
+  .con-land-now .is-farm b { line-height: 1.35; white-space: normal; }
+}
+@media (max-width: 899px) {
+  .con-land-in { width: calc(100% - 32px); }
+  .con-land-bar { height: 52px; }
+  .con-land-bar strong { padding-right: 10px; font-size: var(--fs-2); }
+  .con .con-land-bar .fm-prefs-lang { display: none; }
+  .con .con-land-bar .fm-prefs-lang-toggle { display: inline-flex; width: var(--tap-2); padding: 0; justify-content: center; border: 0; border-left: 1px solid var(--bar-line); }
+  .con .con-land-bar .fm-prefs-theme { width: var(--tap-2); }
+  /* The way in ends the bar at the edge of the glass. */
+  .con-land-bar > .con-land-in { width: auto; padding-left: 16px; }
+  .con .con-land-bar .con-land-enter { padding: 0 16px; }
+  /* The layer's name stands on end of its row: its mark, and the words under it. */
+  .con-land-arch { --land-name: 68px; --land-gap: 12px; --land-a: 24px; }
+  .con .con-land-layer > h3 { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; font-size: var(--fs-1); }
+  .con-land-pair { gap: 8px; }
+  .con .con-land-study { padding: 10px 12px; }
+  .con .con-land-store { align-content: start; padding: 7px 12px 8px; }
+}
+@media (max-width: 599px) {
+  .con-land-top { padding: 14px 0; }
+  .con .con-land-top h1 { letter-spacing: -0.03em; }
+  .con .con-land-top p { font-size: var(--fs-2); }
+  .con-land-now { grid-template-columns: 1fr 1fr; }
+  .con-land-now dd { flex-wrap: wrap; }
+  .con-land-now > dl > div:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
+  .con-land-now > dl > div:nth-child(even) { border-left: 0; }
+  .con-land-now > dl > div:nth-child(3) { border-left: 1px solid var(--line); }
+  .con-land-now > dl > div:first-child { grid-column: 1 / -1; }
+  .con .con-land-now > .con-btn { grid-area: 4 / 1 / auto / -1; min-height: 48px; margin: 0 -1px -1px; border-radius: 0 0 var(--radius) var(--radius); }
+  .con-land-ground { padding: 14px 0 16px; }
+}
+/* Three columns no longer hold their names: one layer on top of the next, its name over it. */
+@media (max-width: 799px) {
+  .con-land-arch { --land-figure: stack; }
+  .con-land-layer, .con-land-wires, .con-land-refs { --land-col: minmax(0, 1fr); grid-template-columns: [c1 c2 c3] minmax(0, 1fr); row-gap: 8px; }
+  .con .con-land-layer > h3 { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; min-height: 24px; font-size: var(--fs-2); }
+  .con-land-layer.is-screen { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .con-land-layer.is-screen > div { grid-column: auto; }
+  .con-land-pair { display: contents; }
+  .con .con-land-layer.is-screen .con-land-entry { width: 100%; }
+  /* A line for each of the server's parts and for each design. */
+  .con .con-land-layer .con-land-store { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 0; padding: 7px 12px; }
+  .con-land-store > b { flex: none; }
+  .con-land-store > span { text-align: right; }
+  .con-land-study-design { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; }
+  .con-land-study-design > b { grid-area: 1 / 2; }
+  .con-land-study-design > u > span { display: none; }
+  /* Between them, one line up and one line down, each with what it carries. */
+  .con-land-wires:not(.is-over-field) { display: flex; flex-wrap: wrap; gap: 0 5px; margin: 4px 0; }
+  .con-land-wires:not(.is-over-field) > li { height: 30px; margin: 0; padding: 0; }
+  .con-land-wires:not(.is-over-field) > li:is(.is-down, .is-both) { order: 1; }
+  .con-land-wires:not(.is-over-field) > li.is-lead { margin-left: 12px; padding-left: 11px; }
+  .con-land-wires:not(.is-over-field) > li:is(.is-down, .is-both).is-lead { margin-left: 26px; }
+  .con-land-wires:not(.is-over-field) > li:not(.is-lead)::before { content: ", "; position: static; width: auto; margin-left: -5px; margin-right: 4px; background: none; }
+  .con-land-wires:not(.is-over-field) > li:not(.is-lead)::after, .con-land-wires:not(.is-over-field) > li.is-twin { display: none; }
+  /* The lines from the site stand where they leave the drawing; the shelf's own line passes the greenhouse at its left. */
+  .con-land-wires.is-over-field { row-gap: 0; margin-top: 4px; }
+  .con-land-wires.is-over-field > li { grid-area: 1 / 1; height: 32px; }
+  .con-land-wires.is-over-field > li::before { top: 7px; }
+  .con-land-wires.is-over-field > li.is-down::before { top: 0; }
+  .con-land-wires.is-over-field > li.is-up::after { display: block; }
+  .con-land-wires > li[data-line="index"] { margin-left: 8px; }
+  .con-land-wires > li[data-line="frames"] { margin-left: 130px; }
+  .con-land-wires > li[data-line="readings"] { margin-left: 54%; }
+  .con-land-wires > li[data-line="command"] { margin-left: 74%; }
+  .con-land-layer.is-field { position: relative; }
+  .con .con-land-layer.is-field > h3 { position: absolute; z-index: 1; top: 2px; left: 18px; margin: 0; white-space: nowrap; }
+  .con-land-house { grid-column: 1; padding-left: 22px; gap: 0 12px; }
+  .con-land-house::before { content: ""; position: absolute; top: 0; bottom: -8px; left: 7px; width: 2px; background: var(--stage-muted); }
+  .con-land-shelf { display: grid; grid-column: 1; grid-template-columns: minmax(0, 132px) minmax(0, 1fr); align-items: center; gap: 12px; order: 1; }
+  .con-land-shelf .con-land-draw { grid-column: 1; }
+  .con-land-shelf .con-land-part { padding: 0; }
+  .con-land-refs > ol { grid-column: 1; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
+
+/* The process line folded once: it leaves the first row at the right and comes back under it. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .con-land-line { --gap: 26px; position: relative; grid-template-columns: var(--mid); grid-template-rows: max-content max-content 32px max-content max-content; padding-right: 14px; }
+  .con-land-board.is-held::after { height: var(--hold-2); }
+  .con-land-board.is-held > .con-land-line { grid-template-rows: var(--rows-mid); }
+  .con-land-step, .con-land-feed { grid-column: var(--mc); grid-row: var(--mr); }
+  .con-land-bypass { display: none; }
+  .con-land-turn { display: block; position: relative; grid-area: 1 / 1 / span 2 / -1; pointer-events: none; }
+  .con-land-turn > i { position: absolute; border: 2px solid var(--wire); }
+  .con-land-turn > i:first-child { top: 11px; right: -14px; bottom: -14px; width: 14px; border-left: 0; }
+  .con-land-turn > i:last-child { top: calc(100% + 12px); right: 0; left: 11px; height: 15px; border-right: 0; border-bottom: 0; }
+  .con-land-step.is-turning > .con-land-way { right: 0; }
+  .con-land-step.is-turning > .con-land-way::before { right: 0; }
+  .con-land-step.is-turning > .con-land-way::after { display: none; }
+  .con-land-step.is-broad > .con-land-box { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: max-content 1fr; gap: 0 20px; }
+  .con-land-step.is-broad :is(.con-land-body, .con-land-wait) { grid-area: 1 / 2 / span 2; margin-top: 2px; }
+  .con-land-step.is-turned::before { content: ""; position: absolute; top: -8px; left: 7px; width: 10px; height: 8px; background: var(--wire); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+}
+/* On a phone it runs down the page: the numbers stand on the line at the left, the boxes beside them. */
+@media (max-width: 899px) {
+  .con-land-sec, .con-land-sec-bar { scroll-margin-top: 52px; }
+  .con-land-sec-head { gap: 4px 12px; padding: 20px 0 12px; }
+  .con .con-land-sec-head > p { grid-column: 1 / -1; }
+  .con .con-land-sec-head > .con-btn { grid-area: 1 / 2; padding: 0 10px 0 14px; }
+  .con-land-sec-bar { gap: 0 12px; }
+  .con-land-sec-tools { gap: 6px; }
+  .con-land-line { display: block; }
+  .con-land-step, .con-land-feed { display: block; padding: 0 0 25px 34px; }
+  .con-land-board.is-held::after { height: var(--hold-3); }
+  .con-land-board.is-held > .con-land-line { display: flex; flex-direction: column; }
+  .con-land-board.is-held :is(.con-land-step, .con-land-feed) { display: grid; flex: var(--share) 0 auto; grid-template-rows: minmax(0, 1fr); }
+  .con-land-step.is-last { padding-bottom: 0; }
+  .con-land-step > .con-land-no { position: absolute; top: 0; left: 0; border-radius: var(--radius); }
+  .con-land-box { padding: 8px 12px 10px; border-radius: var(--radius); }
+  .con-land-box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+  .con .con-land-box-head > p { margin: 0; }
+  .con .con-land-role { margin-top: 2px; }
+  .con-land-body { gap: 8px; margin-top: 8px; }
+  .con-land-store-none:lang(en) { min-height: 127px; }
+  .con-land-way { top: 24px; right: auto; bottom: 0; left: 0; width: 24px; height: auto; }
+  .con-land-way::before { top: 0; right: auto; bottom: 6px; left: 11px; width: 2px; height: auto; }
+  .con-land-way::after { top: auto; right: auto; bottom: 1px; left: 7px; width: 10px; height: 8px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .con-land-way > b { display: none; }
+  .con-land-pass { display: block; position: absolute; top: -21px; left: 24px; padding: 0; background: none; }
+  .con-land-step:has(+ .con-land-feed) > .con-land-way::before { bottom: 0; }
+  .con-land-step:has(+ .con-land-feed) > .con-land-way::after { display: none; }
+  .con-land-feed::before { content: ""; position: absolute; top: 0; bottom: 6px; left: 11px; width: 2px; background: var(--wire); }
+  .con-land-feed::after { content: ""; position: absolute; bottom: 1px; left: 7px; width: 10px; height: 8px; background: var(--wire); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .con-land-rise { top: auto; bottom: 0; left: 52px; height: 25px; }
+  .con-land-rise > b { top: 4px; }
+  .con-land-bypass { display: none; }
+  .con-land-step.is-sending > .con-land-way > u { top: 0; right: auto; bottom: 12px; left: 8px; width: 8px; height: auto; animation-name: con-land-down; }
+  /* Short lists stand two abreast, figures side by side. */
+  .con-land-rows.is-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+  .con-land-rows.is-pairs > li:nth-child(2) { padding-top: 0; border-top: 0; }
+  .con-land-rows.is-pairs > li:nth-last-child(2):nth-child(odd) { padding-bottom: 0; }
+  .con-land-rows.is-inline small { display: inline; margin-left: 4px; }
+  .con-land-facts { display: flex; }
+  .con-land-facts > div { flex: 1; display: block; padding: 0 0 0 12px; border-top: 0; border-left: 1px solid var(--line); }
+  .con-land-facts > div:first-child { padding-left: 0; border-left: 0; }
+  .con-land-facts dd { text-align: left; }
+  .con-land-turns { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
+  .con-land-turns .is-back > .fm-icon { transform: rotate(180deg); }
+  .con-land-foot > .con-land-in { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px 0 24px; }
+  .con-land-foot .con-btn { justify-self: start; }
+}
+/* Wide enough for two: what the step is at the left, what it did at the right, as on a work sheet. */
+@media (min-width: 760px) and (max-width: 899px) {
+  .con-land-box { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: max-content 1fr; gap: 0 20px; padding: 10px 14px 12px; }
+  .con-land-box-head { display: block; }
+  .con .con-land-role { grid-column: 1; }
+  .con-land-body, .con-land-wait { grid-area: 1 / 2 / span 2; align-self: center; margin-top: 0; }
+}
+@keyframes con-land-down { to { transform: translateY(100%); } }
+@media (max-width: 759px) {
+  .con-land-board.is-held::after { height: var(--hold-4); }
+}
+@media (max-width: 599px) {
+  .con .con-land-sec-head h2 { letter-spacing: -0.02em; }
+  .con .con-land-sec-head > p { font-size: var(--fs-2); }
+  .con-land-board.is-held::after { height: var(--hold-5); }
+  .con-land-tabs { gap: 0 16px; }
+  /* English names of readings are too long for half a phone. */
+  .con-land-rows.is-pairs:lang(en) { grid-template-columns: minmax(0, 1fr); }
+  .con-land-rows.is-pairs:lang(en) > li:nth-child(2) { padding-top: 5px; border-top: 1px solid var(--line); }
+  .con-land-rows.is-pairs:lang(en) > li:nth-last-child(2):nth-child(odd) { padding-bottom: 5px; }
+  /* Play and pause are known by their marks; the word stays for a screen reader. Beside the tabs a clock keeps their place until then. */
+  .con .con-land-play { width: var(--tap-2); padding: 0; justify-content: center; }
+  .con-land-tabs + * > .con-land-waiting { width: var(--tap-2); height: var(--tap-2); }
+  .con-land-tabs + * > .con-land-waiting > .fm-icon { display: block; }
+  .con-land-play > span, .con-land-tabs + * > .con-land-waiting > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .con .con-land-sec-tools > .con-btn:not(.con-land-play) { padding: 0 12px; }
+  .con-land-sec-bar { flex-wrap: wrap; }
+  .con-land-sec-tools { margin-left: auto; }
+  .con-land-store-none { min-height: 122px; }
+  .con-land-store-none:lang(en) { min-height: 144px; }
+  .con-land-store-parts { justify-content: space-between; }
+  .con-land-store-parts > div { flex: 1 1 auto; padding: 0 0 0 10px; }
+  .con-land-store-parts dd { font-size: var(--fs-3); }
+  .con-land-frame figcaption { flex-wrap: wrap; gap: 0 8px; }
+  /* The layer's English name has just the room between two lines. */
+  .con .con-land-layer.is-field > h3:lang(en) { font-size: var(--fs-1); }
+  .con-land-layer.is-field > h3:lang(en) > .fm-icon { display: none; }
+}
+/* "Open" beside the name of the study; a screen reader still hears where. */
+@media (min-width: 360px) and (max-width: 599px) {
+  .con-land-sec-head > .con-btn i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 374px) {
+  .con-land-bar strong { line-height: 1.2; }
+  .con-land-tabs { gap: 0 12px; }
+  .con-land-sec-bar { gap: 0 8px; }
+  .con .con-land-sec-tools > .con-btn:not(.con-land-play) { padding: 0 9px; }
+  /* Four lines leave the drawing at even steps, with no room left for the layer's name: the names under it say what they are. */
+  .con-land-layer.is-field > h3:lang(en) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .con-land-wires:lang(en) > li[data-line="frames"] { margin-left: 26%; }
+  .con-land-wires:lang(en) > li[data-line="readings"] { margin-left: 48%; }
+}
+/* The narrowest glass there is, and a phone read at double size. */
+@media (max-width: 359px) {
+  .con .con-land-bar .con-land-enter { padding: 0 10px; }
+  /* What goes down stands on a line of its own. */
+  .con-land-wires:not(.is-over-field)::before { content: ""; flex-basis: 100%; order: 1; }
+  .con-land-wires:not(.is-over-field) > li:is(.is-down, .is-both) { order: 2; }
+  .con-land-wires:not(.is-over-field) > li:is(.is-down, .is-both).is-lead { margin-left: 30px; }
+  .con .con-land-entry { gap: 6px; padding: 0 6px 0 8px; font-size: var(--fs-2); }
+  .con .con-land-sec-head > .con-btn { grid-area: 4 / 1 / auto / -1; justify-self: start; margin-top: 6px; }
+  .con-land-store-parts { flex-wrap: wrap; gap: 8px 0; }
+  .con-land-store-parts > div { flex: 0 0 50%; }
+  .con-land-store-parts > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 339px) {
+  .con-land-layer.is-field > h3 > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .con-land-layer.is-field > h3 > .fm-icon { display: none; }
+  .con-land-wires > li[data-line="frames"] { margin-left: 26%; }
+  .con-land-wires > li[data-line="readings"] { margin-left: 48%; }
+}
+[data-still] :is(.con-land-way, .con-land-rise) > u { display: none !important; }
+
+/* The module map: what each module does goes under its step, and its drawing under that. */
+@media (max-width: 1279px) {
+  .con-land-map-steps > li { grid-template-columns: 24px minmax(0, 230px) minmax(0, 1fr); }
+  .con .con-land-map-mods > article { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 899px) {
+  .con-land-map-steps > li { grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; padding: 16px; }
+  .con-land-map-step { padding-right: 0; }
+  .con-land-map-mods { grid-column: 2; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .con-land-map-mods:has(> .con-land-map-none) { display: none; }
+  .con-camera .con-land-mod { margin-inline: 16px; }
+}
+@media (max-width: 599px) {
+  .con-land-map-mods { grid-column: 1 / -1; }
+  .con-land-map .con-head-tools { width: 100%; justify-content: space-between; margin-left: 0; }
+}

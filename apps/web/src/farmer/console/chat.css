@@ -1,0 +1,358 @@
+/* The advisor's column: a work sheet, not a messenger. The question is one bold
+   line, the answer is set as text, work on site is a list to tick, readings are
+   a table, and everything that can wait folds under one line. Teal marks only
+   what the AI did: its tag and the numbers of its sources. */
+.con-chat { --chat-pad: 20px; overflow: hidden; outline: none; }
+/* The page's bare rules for these tags stop at the edge of the column (no weight of its own, so every rule below wins). */
+.con .con-chat :where(p, h3, h4, ul, ol, dl, dd) { margin: 0; }
+.con .con-chat :where(ul, dl) { padding: 0; list-style: none; }
+.con .con-chat :where(small, time) { font-size: var(--fs-1); }
+.con .con-chat :where(label) { color: var(--ink); }
+.con .con-chat .con-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.con-chat .is-warn { color: var(--warn); }
+
+/* ------------------------------------------------------------- head */
+.con-chat-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; padding: 14px 20px 12px var(--chat-pad); border-bottom: 1px solid var(--line-strong); background: var(--paper); }
+.con .con-chat-head h2 { display: flex; align-items: center; margin: 0; font-size: var(--fs-4); font-weight: 700; line-height: 26px; }
+.con-chat-head > .con-btn { grid-row: 1 / 3; }
+.con .con-chat-head > p { grid-area: 2 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 3px; color: var(--muted); font-size: var(--fs-1); line-height: 20px; }
+.con-chat-head > p b { color: var(--ink); font-weight: 700; }
+.con-chat-head > p span { font-variant-numeric: tabular-nums; }
+.con-chat-head .con-btn b { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------- body */
+.con-chat-body { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 var(--chat-pad) 28px; outline: none; }
+.con-chat-pane { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.con .con-chat-pane .con-btn { padding: 0 12px 0 8px; }
+.con .con-chat-pane h3 { font-size: var(--fs-3); font-weight: 700; }
+.con-chat-pane small { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.con .con-chat-none { padding: 20px 0; color: var(--muted); }
+.con .con-chat-hint { display: block; color: var(--muted); font-size: var(--fs-1); line-height: 1.5; }
+
+/* ----------------------------------------------------------- answer */
+.con .con-chat-answer { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 18px 0 0; }
+.con .con-chat-answer + .con-chat-answer { margin-top: 28px; border-top: 1px solid var(--line-strong); }
+.con .con-chat-q { font-size: var(--fs-3); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.con .con-chat-by { display: flex; align-items: baseline; margin-top: 6px; color: var(--muted); font-size: var(--fs-2); }
+.con-chat-by .fm-ai { align-self: center; vertical-align: 0; }
+
+.con .con-chat :where(h4) { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--fs-2); font-weight: 700; line-height: 1.45; }
+.con .con-chat :where(h4 > small) { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.con .con-chat h4 > .is-warn { color: var(--warn); font-weight: 600; }
+.con .con-chat h4 > .is-ai { color: var(--research-ink); font-weight: 600; }
+.con-chat-part, .con-chat-todo, .con-chat-draft { padding-top: 18px; }
+.con .con-chat-part.is-lead h4 { color: var(--muted); font-weight: 600; }
+
+/* The answer's text: 14px for what is read once, 16px for what it comes to. */
+.con-chat-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: var(--fs-2); line-height: 1.65; overflow-wrap: anywhere; }
+.con .con-chat-text .assistant-report { display: grid; gap: 8px; margin: 0; color: var(--ink); }
+.con .con-chat-text :is(p, li) { margin: 0; padding: 0; font-size: inherit; line-height: inherit; letter-spacing: inherit; }
+.con .con-chat-text :is(ul, ol) { display: grid; gap: 6px; padding-left: 18px; color: var(--ink); list-style: disc; }
+.con .con-chat-text ol { list-style: decimal; }
+.con .con-chat-text li > :is(ul, ol) { margin-top: 6px; }
+.con .con-chat-text li > ul { list-style: circle; }
+.con .con-chat-text li::marker { color: var(--faint); font-family: inherit; font-weight: 600; }
+.con .con-chat-text :is(h3, h4) { display: block; margin: 6px 0 0; padding: 0; border: 0; color: var(--ink); font-size: var(--fs-2); font-weight: 700; }
+.con .con-chat-text strong { color: inherit; font-weight: 700; }
+.con .con-chat-text code, .con-chat-todo code { padding: 0; background: none; color: inherit; font-family: inherit; font-size: 1em; font-weight: 600; }
+.con-chat-part.is-lead .con-chat-text, .con .con-chat-now, .con .con-chat-plain { font-size: var(--fs-3); line-height: 1.6; }
+.con .con-chat-text .assistant-table-scroll { margin: 0; border: 0; border-radius: 0; background: none; overflow-x: auto; }
+.con .con-chat-text table { min-width: 100%; color: var(--ink); font-size: var(--fs-2); word-break: keep-all; overflow-wrap: normal; }
+.con .con-chat-text :is(th, td) { padding: 8px 12px 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font-size: var(--fs-2); line-height: 1.45; vertical-align: top; }
+.con .con-chat-text :is(th, td):last-child { padding-right: 0; }
+.con .con-chat-text th { border-bottom-color: var(--line-strong); color: var(--muted); font-size: var(--fs-1); font-weight: 600; white-space: normal; }
+
+.con-chat-text + .con-chat-text { margin-top: 8px; }
+
+.con-chat-cites { white-space: nowrap; }
+/* A source's number. The square is what is seen; the 40px around it is what is pressed. */
+.con-chat-n, .con-chat-cite > span { display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; padding: 0 4px; border-radius: var(--radius); background: var(--research); color: var(--on-research); font-size: var(--fs-1); font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.con .con-chat-cite { display: inline-grid; place-items: center; width: var(--tap-2); height: var(--tap-2); min-height: var(--tap-2); margin: -12px -9px; padding: 0; background: none; vertical-align: middle; }
+.con .con-chat-cite:hover:not(:disabled) { background: none; }
+.con-chat-cite > span { position: relative; z-index: 1; }
+.con-chat-cite:hover > span { background: var(--research-ink); }
+.con .con-chat-cite:focus-visible { outline: none; }
+.con-chat-cite:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Words that act: underlined, never a box inside a box. */
+.con .con-chat-textbtn { justify-self: start; min-height: var(--tap-2); padding: 0; border: 0; background: none; color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.con .con-chat-textbtn:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
+
+/* A recheck that changed something, or an answer that no longer holds. */
+.con-chat-revision { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 0 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); background: var(--paper-2); font-size: var(--fs-2); line-height: 1.5; }
+.con .con-chat-revision.is-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--ink); }
+.con-chat-revision > .fm-icon { width: 20px; height: 20px; color: var(--muted); }
+.con-chat-revision.is-warn > .fm-icon { color: var(--warn); }
+.con .con-chat-revision .con-chat-textbtn { grid-column: 2; margin-bottom: -6px; }
+.con .con-chat-before { margin-bottom: 8px; color: var(--muted); font-size: var(--fs-2); line-height: 1.55; }
+.con .con-chat-before small, .con .con-chat-now small { display: block; color: var(--muted); }
+.con-chat del { text-decoration-color: var(--faint); }
+
+/* Why the machines of a zone stand still, and what lets them go. */
+.con .con-chat-held { display: grid; gap: 2px; margin-top: 16px; padding: 10px 12px; border: 1px solid var(--warn-line); background: var(--warn-soft); color: var(--ink); font-size: var(--fs-2); line-height: 1.5; }
+.con-chat-held b { color: var(--warn); }
+.con .con-chat-held + .con-chat-held { margin-top: 8px; }
+
+/* Work on site, one line each, ticked as it is done. */
+.con-chat-todo ul { border-top: 1px solid var(--line-strong); }
+.con-chat-todo > .con-chat-text { padding-bottom: 8px; }
+.con-chat-todo ul + .con-chat-text { padding: 10px 0 0; }
+.con-chat-todo li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.con .con-chat-todo label { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 48px; margin: 0; padding: 11px 0; font-size: var(--fs-3); font-weight: 400; line-height: 1.5; cursor: pointer; }
+.con .con-chat :is(.con-chat-todo, .con-chat-pick, .con-chat-photo) input[type="checkbox"] { width: 20px; height: 20px; min-height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.con-chat-todo li:hover { background: var(--paper-2); }
+.con-chat-todo li.is-done label > span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.con-chat-todo > .con-chat-hint { padding-top: 6px; }
+
+.con-chat-draft > p:first-of-type { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-block: 1px solid var(--line); font-size: var(--fs-3); }
+.con-chat-draft > p + p { padding-top: 10px; line-height: 1.6; }
+.con .con-chat-draft .fm-primary { width: 100%; min-height: 48px; margin-top: 12px; font-size: var(--fs-3); }
+.con-chat-draft > .con-chat-hint { padding-top: 6px; }
+
+/* How the answer stands now, and what can be done with it. */
+.con-chat-state { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; margin: 20px calc(-1 * var(--chat-pad)) 0; padding: 8px var(--chat-pad); border-block: 1px solid var(--line); background: var(--paper-2); }
+.con-chat-state > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-chat-state > p b { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 700; }
+.con-chat-state > p :is(b, span).is-warn { color: var(--warn); }
+.con-chat-state > p span.is-warn { font-weight: 600; }
+.con-chat-state > div { display: flex; gap: 8px; }
+
+/* ------------------------------------------- readings, then and now */
+.con-chat-used, .con-chat-sources { padding-top: 18px; }
+.con-chat-used h4:focus { outline: none; }
+.con-chat table { width: 100%; border-collapse: collapse; }
+.con-chat-used :is(th, td) { padding: 7px 8px; border-bottom: 1px solid var(--line); font-size: var(--fs-2); line-height: 1.4; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.con-chat-used :is(th, td):first-child { padding-left: 0; text-align: left; }
+.con-chat-used thead th { padding-block: 5px; border-bottom-color: var(--line-strong); color: var(--muted); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; }
+.con-chat-used tbody th { font-weight: 600; }
+.con .con-chat-used tbody th small { display: inline; margin-left: 1px; color: var(--muted); font-weight: 400; }
+.con-chat-used td { width: 88px; font-size: var(--fs-3); font-weight: 600; }
+.con-chat-used .is-one td { width: 84px; }
+.con .con-chat-used td small { display: block; color: var(--muted); font-weight: 400; line-height: 1.35; white-space: nowrap; }
+.con .con-chat-used td small.is-warn { color: var(--warn); font-weight: 600; }
+.con .con-chat-used td.is-moved b small { display: inline; color: inherit; font-weight: 600; }
+.con-chat-used td.is-moved { background: var(--paper-3); }
+.con-chat-used td.is-doubt { background: var(--warn-soft); font-weight: 400; }
+.con-chat-used td.is-doubt em { color: var(--warn); font-size: var(--fs-2); font-style: normal; font-weight: 700; white-space: nowrap; }
+.con-chat-used :is(td.is-same, td.is-none) { color: var(--muted); font-size: var(--fs-2); font-weight: 400; }
+.con-chat-used td.is-word { font-size: var(--fs-2); font-weight: 500; }
+.con .con-chat-more { justify-content: space-between; width: 100%; min-height: max(44px, var(--tap-2)); padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; }
+.con .con-chat-more:hover { background: var(--paper-2); }
+.con-chat-more .fm-icon { width: 16px; height: 16px; transform: rotate(90deg); }
+.con-chat-more[aria-expanded="true"] .fm-icon { transform: rotate(-90deg); }
+.con .con-chat-line { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-2); line-height: 1.55; font-variant-numeric: tabular-nums; }
+.con .con-chat-line small { display: block; color: var(--muted); }
+
+/* ---------------------------------------------------------- sources */
+.con-chat-sources > ul { border-top: 1px solid var(--line-strong); }
+.con-chat li[data-source] { border-bottom: 1px solid var(--line); }
+.con-chat-src { display: flex; align-items: stretch; }
+.con .con-chat-src-open { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 52px; padding: 9px 0; border-radius: 0; background: none; color: var(--ink); font-size: var(--fs-2); font-weight: 400; line-height: 1.4; text-align: left; }
+.con-chat-src-open > .con-chat-n { margin-top: 0; }
+.con-chat-src-open b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.con button.con-chat-src-open:hover { background: var(--paper-2); }
+.con-chat button.con-chat-src-open b { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.con-chat button.con-chat-src-open:hover b { text-decoration-color: currentColor; }
+.con .con-chat-src-open small { display: block; margin-top: 1px; color: var(--muted); }
+.con .con-chat-peek { justify-content: flex-end; flex: none; width: var(--tap-2); min-height: 100%; padding: 0; border-radius: 0; background: none; color: var(--muted); }
+.con-chat-peek .fm-icon { width: 16px; height: 16px; transform: rotate(90deg); }
+.con-chat-peek[aria-expanded="true"] .fm-icon { transform: rotate(-90deg); }
+.con-chat-read { display: grid; gap: 8px; margin: 0 0 12px 32px; font-size: var(--fs-2); }
+.con-chat-read > ul { display: grid; gap: 12px; }
+.con-chat-read li { display: grid; }
+.con .con-chat-read li small { color: var(--muted); font-weight: 600; }
+.con .con-chat-read li p { line-height: 1.65; overflow-wrap: anywhere; }
+.con .con-chat-out { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: var(--tap-2); color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; text-underline-offset: 3px; }
+.con-chat-out .fm-icon { width: 16px; height: 16px; }
+.con-chat-spare li[data-source]:last-child { border-bottom: 0; }
+
+/* ------------------------------------------------------------ folds */
+.con .con-chat-fold { margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.con .con-chat-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; padding: 0; background: none; color: var(--ink); font-size: var(--fs-2); font-weight: 600; list-style: none; cursor: pointer; }
+.con .con-chat-fold > summary:hover { color: var(--accent-ink); }
+.con .con-chat-fold > summary::after { content: none; }
+.con .con-chat-fold > summary small { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.con-chat-fold > summary .fm-icon { width: 16px; height: 16px; margin-left: auto; color: var(--muted); transform: rotate(90deg); }
+.con-chat-fold[open] > summary .fm-icon { transform: rotate(-90deg); }
+.con-chat-fold > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 16px; font-size: var(--fs-2); line-height: 1.6; }
+.con-chat-fold > div > .con-chat-part { padding-top: 6px; }
+.con-chat-fold dl { display: grid; }
+.con-chat-fold dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.con-chat-fold dt { color: var(--muted); }
+.con .con-chat-fold dt small, .con-chat-fold dd del { display: block; }
+.con-chat-fold .fm-research-only { padding-top: 4px; }
+
+/* ---------------------------------------------------- earlier answers */
+.con-chat-earlier { margin-top: 28px; }
+.con .con-chat-earlier > h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line-strong); font-size: var(--fs-2); font-weight: 700; }
+.con-chat-find { padding: 12px 0; border-bottom: 1px solid var(--line-strong); }
+.con-chat-past li { border-bottom: 1px solid var(--line); }
+.con .con-chat-past button { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 2px 12px; width: 100%; min-height: 60px; padding: 9px 0; border-radius: 0; background: none; color: var(--ink); font-size: var(--fs-2); font-weight: 400; line-height: 1.4; text-align: left; }
+.con .con-chat-past button:hover { background: var(--paper-2); }
+.con-chat-past b { font-weight: 600; overflow-wrap: anywhere; }
+.con-chat-past span { grid-row: 2; display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: var(--fs-1); }
+.con .con-chat-past time { color: inherit; font-variant-numeric: tabular-nums; }
+.con-chat-past em { color: var(--warn); font-style: normal; font-weight: 600; }
+.con-chat-past .fm-icon { grid-column: 2; grid-row: 1 / 3; width: 16px; height: 16px; color: var(--muted); }
+
+/* ------------------------------------------- nothing asked, asking, failed */
+.con-chat-empty { padding-top: 4px; }
+.con .con-chat-empty > h3 { padding: 18px 0 6px; border-bottom: 1px solid var(--line-strong); font-size: var(--fs-2); font-weight: 700; }
+.con-chat-empty dl > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); line-height: 1.5; }
+.con-chat-empty dt { font-weight: 600; }
+.con-chat-empty dd { color: var(--muted); }
+.con-chat-working { display: grid; gap: 10px; margin-top: 14px; }
+.con-chat-working > p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.con-chat-working > p b { font-weight: 600; }
+.con-chat-working > p span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.con-chat-working > i { position: relative; height: 2px; overflow: hidden; background: var(--paper-3); }
+.con-chat-working > i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--research); }
+.con .con-chat-working ol { display: flex; flex-wrap: wrap; gap: 0 24px; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-1); }
+.con-chat-working li { position: relative; }
+.con-chat-working li + li::before { content: ""; position: absolute; top: 50%; left: -17px; width: 6px; height: 6px; border: solid var(--faint); border-width: 1px 1px 0 0; transform: translateY(-50%) rotate(45deg); }
+.con-chat-working > i::before { animation: con-chat-working 1.8s linear infinite; }
+@keyframes con-chat-working { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
+.con .con-chat-failed { display: grid; gap: 2px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--danger-line); background: var(--danger-soft); color: var(--ink); font-size: var(--fs-2); line-height: 1.5; }
+.con-chat-failed b { color: var(--danger); }
+.con .con-chat-failed span, .con p.con-chat-failed:not(:has(b)) { color: var(--ink); }
+.con .con-chat-failed.is-line { margin-top: 16px; }
+
+/* ------------------------------------------- choosing guides, a photo */
+.con-chat-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 12px; }
+.con .con-chat :is(.con-chat-pick, .con-chat-find) .con-field { display: flex; width: 100%; margin: 0; }
+.con .con-chat :is(.con-chat-pick, .con-chat-find) .con-field input { width: 100%; }
+.con-chat-pick > ul { border-top: 1px solid var(--line-strong); }
+.con-chat-pick li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+.con .con-chat-pick li label { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 52px; margin: 0; padding: 9px 0; font-size: var(--fs-2); font-weight: 400; line-height: 1.4; cursor: pointer; }
+.con-chat-pick li b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.con .con-chat-pick li small { display: block; color: var(--muted); }
+.con .con-chat-pick li .con-chat-textbtn { flex: none; min-width: var(--tap-2); }
+/* One photo: the choice of it, the agreement to send it, and what the AI saw in it. */
+.con-chat-photo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
+.con-chat-photo > p:first-child { line-height: 1.6; }
+.con-chat-photo > .con-btn { justify-self: start; }
+.con-chat-photo > div { display: grid; grid-template-columns: minmax(0, 1fr); outline: none; }
+.con-chat-photo > div:empty { display: none; }
+/* The file field lies over its own label: pressing or dropping a photo anywhere on it works. */
+.con .con-chat-photo label:has(> input[type="file"]) { position: relative; cursor: pointer; }
+.con .con-chat-photo input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.con-chat-photo label:has(> input[type="file"]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.con .con-chat-photo-pick { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 128px; margin: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper-2); color: var(--accent-ink); font-size: var(--fs-3); }
+.con .con-chat-photo-pick:hover { border-color: var(--accent); }
+.con-chat-photo-pick .fm-icon { width: 28px; height: 28px; }
+.con .con-chat-photo figure { margin: 0; }
+.con-chat-photo img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--paper-3); }
+.con-chat-photo figcaption { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--muted); font-size: var(--fs-1); }
+.con-chat-photo figcaption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.con .con-chat-photo figcaption > label { display: flex; align-items: center; flex: none; margin: 0; }
+.con .con-chat-photo-agree { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 12px; margin: 0; padding: 12px 0; border-block: 1px solid var(--line); font-size: var(--fs-2); font-weight: 400; line-height: 1.6; cursor: pointer; }
+.con .con-chat-photo .fm-primary { width: 100%; min-height: 48px; margin-top: 16px; font-size: var(--fs-3); }
+.con-chat-photo > div > .con-chat-part:first-child { padding-top: 0; }
+.con-chat-photo h4 .fm-ai { margin-right: 0; }
+.con-chat-photo-seen { border-top: 1px solid var(--line-strong); }
+.con-chat-photo-seen li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-3); line-height: 1.5; }
+.con .con-chat-photo-seen small { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.con-chat-photo dl { border-top: 1px solid var(--line-strong); }
+.con-chat-photo dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); line-height: 1.5; }
+.con-chat-photo dt { font-weight: 600; }
+.con-chat-photo dd { color: var(--muted); }
+
+/* ------------------------------------------------------------- foot */
+.con-chat-foot { flex: none; padding: 0 var(--chat-pad) 16px; border-top: 1px solid var(--line-strong); background: var(--paper); }
+.con-chat-asks { display: flex; flex-wrap: wrap; gap: 0 18px; padding: 4px 0; }
+.con .con-chat-asks button { min-height: var(--tap-2); padding: 0; border-radius: 0; background: none; color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.con .con-chat-asks button:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
+.con .con-chat-asks button:disabled { color: var(--muted); }
+.con-chat-asks.is-rows { display: grid; gap: 0; padding: 0 0 12px; }
+.con .con-chat-asks.is-rows button { justify-content: space-between; width: 100%; min-height: max(44px, var(--tap-2)); border-bottom: 1px solid var(--line); text-decoration: none; }
+.con .con-chat-asks.is-rows button:hover:not(:disabled) { background: var(--paper-2); }
+.con-chat-asks .fm-icon { width: 16px; height: 16px; }
+.con .con-chat-note { margin: 0; padding: 12px 0; color: var(--ink); font-size: var(--fs-2); line-height: 1.5; }
+.con-chat-chosen { border-bottom: 1px solid var(--line); }
+.con-chat-chosen li { display: grid; grid-template-columns: 18px minmax(0, 1fr) var(--tap-2); align-items: center; gap: 8px; min-height: var(--tap-2); font-size: var(--fs-2); }
+.con-chat-chosen li > .fm-icon { width: 18px; height: 18px; color: var(--muted); }
+.con-chat-chosen li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.con .con-chat-chosen li > button:not(.con-chat-textbtn) { justify-content: center; width: var(--tap-2); min-height: var(--tap-2); padding: 0; background: none; color: var(--muted); }
+.con .con-chat-chosen li > .con-chat-textbtn { grid-column: 2; }
+.con .con-chat-voice-error { padding: 6px 0; color: var(--warn); font-size: var(--fs-1); }
+.con-chat-box { display: grid; margin-top: 8px; border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--paper); }
+.con-chat-asks + .con-chat-box { margin-top: 0; }
+.con-chat-box:hover { border-color: var(--muted); }
+.con-chat-box:has(textarea:focus) { border-color: var(--accent); outline: 1px solid var(--accent); }
+.con .con-chat-box label { display: block; margin: 0; }
+.con .con-chat-box textarea { display: block; width: 100%; height: max(44px, var(--tap-2)); min-height: max(44px, var(--tap-2)); margin: 0; padding: 10px 12px; border: 0; outline: none; background: none; color: var(--ink); font-size: var(--fs-3); line-height: 24px; resize: none; }
+.con .con-chat-box textarea:focus-visible { outline: none; }
+.con-chat-box > div { display: flex; align-items: center; gap: 2px; padding: 0 5px 5px; }
+.con .con-chat-box .con-chat-tool { gap: 6px; min-height: var(--tap-2); padding: 0 8px; background: none; color: var(--muted); font-size: var(--fs-2); font-weight: 600; }
+.con .con-chat-box .con-chat-tool:hover { background: var(--paper-2); color: var(--ink); }
+.con .con-chat-box .con-chat-tool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.con-chat-tool .fm-icon { width: 18px; height: 18px; flex-basis: 18px; }
+.con .con-chat-voice .fm-voice { width: var(--tap-2); min-height: var(--tap-2); border: 0; background: none; color: var(--muted); }
+.con .con-chat-voice .fm-voice:hover { background: var(--paper-2); }
+.con .con-chat-voice .fm-voice.is-on { background: var(--danger-soft); color: var(--danger); }
+.con-chat-voice .fm-icon { width: 18px; height: 18px; }
+.con .con-chat-box .fm-primary { margin-left: auto; }
+
+/* -------------------------------------- the "for reference only" line */
+.con .con-chat-ref { margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con .con-chat-ref.is-compact { padding: 8px 0 0; border-top: 0; }
+.con-chat-ref b { margin-right: 2px; color: var(--ink); font-weight: 600; }
+
+/* ---------------------------- what the guides say of one value or a harvest */
+.con .con-chat-guide:not(.con-fold) { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.con .con-chat-guide:not(.con-fold) > summary { display: flex; align-items: center; gap: 0; min-height: var(--tap-2); margin: 0; padding: 0; background: none; color: var(--ink); font-size: var(--fs-2); font-weight: 600; list-style: none; cursor: pointer; }
+.con .con-chat-guide:not(.con-fold) > summary::after { content: none; }
+.con .con-chat-guide > summary:hover { color: var(--accent-ink); }
+.con-chat-guide > summary .fm-icon { width: 16px; height: 16px; margin-left: auto; color: var(--muted); transform: rotate(90deg); }
+.con-chat-guide[open] > summary .fm-icon { transform: rotate(-90deg); }
+.con-chat-guide > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 2px 0 12px; }
+.con-chat-guide.con-fold > div { padding-bottom: 0; }
+.con .con-chat-guide p, .con .con-chat-guide small { margin: 0; color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con .con-chat-guide ul { margin: 0; padding: 0; border-top: 1px solid var(--line); list-style: none; }
+.con .con-chat-guide li { display: grid; gap: 2px; padding: 10px 0 6px; border-bottom: 1px solid var(--line); }
+.con-chat-guide q { font-size: var(--fs-2); line-height: 1.6; quotes: none; }
+.con .con-chat-guide-open { justify-self: start; gap: 6px; min-height: var(--tap-2); padding: 0; background: none; color: var(--accent-ink); font-size: var(--fs-1); font-weight: 600; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.con .con-chat-guide-open:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
+.con-chat-guide-open .fm-icon { width: 16px; height: 16px; flex-basis: 16px; }
+.con-chat-guide-when { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: var(--fs-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ----------------------------------------- the farm's record of work, searched */
+.con-chat-log { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 0 16px; }
+.con-chat-log form { padding-top: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: end; gap: 8px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-strong); }
+.con .con-chat-log form label { display: grid; gap: 4px; margin: 0; color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+.con .con-chat-log form :is(select, input) { width: 100%; min-width: 0; min-height: var(--tap-2); margin: 0; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-2); font-weight: 400; }
+.con .con-chat-log ol { margin: 0; padding: 0; list-style: none; }
+.con-chat-log li { display: grid; grid-template-columns: 76px 64px minmax(0, 1fr); gap: 4px 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-2); line-height: 1.45; }
+.con .con-chat-log li time { color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-chat-log li b { font-weight: 600; }
+.con-chat-log li span { overflow-wrap: anywhere; }
+.con .con-chat-log > p { margin: 0; padding: 16px 0; color: var(--muted); }
+.con .con-chat-log > p[role="alert"] { color: var(--danger); }
+.con-chat-log > .con-btn { justify-self: start; margin-top: 12px; }
+
+/* A phone on its side: the head and the box would leave the answer one line, so the panel scrolls as a whole. */
+@media (max-height: 559px) {
+  .con .con-chat { overflow: auto; overscroll-behavior: contain; scroll-padding-top: 80px; }
+  .con-chat-head { position: sticky; top: 0; z-index: 2; }
+  .con-chat-body { flex: none; overflow: visible; }
+}
+
+/* ------------------------------------------------------ narrower screens */
+@media (max-width: 1279px) {
+  .con-chat { --chat-pad: 16px; }
+  .con-chat-head { padding-right: 16px; }
+}
+@media (max-width: 899px) {
+  /* The whole work area: what lies under the sheet is out of sight and out of reach. */
+  .farmer-workspace.con .fm-chat.con-chat { width: 100%; border-left: 0; }
+  .farmer-workspace.con.has-chat > :is(.fm-world, .con-panel) { visibility: hidden; }
+  .con .con-chat .con-btn, .con .con-chat .con-chat-textbtn, .con .con-chat-asks button, .con .con-chat-box :is(.con-chat-tool, .fm-primary), .con .con-chat-out { min-height: var(--tap-2); }
+  .con .con-chat .con-btn.is-icon, .con .con-chat-peek { width: var(--tap-2); }
+  .con .con-chat-cite { margin: -16px -13px; }
+  .con .con-chat-voice .fm-voice { width: var(--tap-2); min-height: var(--tap-2); }
+  .con-chat-chosen li { grid-template-columns: 18px minmax(0, 1fr) var(--tap-2); min-height: var(--tap-2); }
+  .con .con-chat-chosen li > button:not(.con-chat-textbtn) { width: var(--tap-2); min-height: var(--tap-2); }
+  .con-chat-text { font-size: var(--fs-3); }
+  .con-chat-foot { padding-bottom: 12px; }
+  .con .con-chat-guide > summary, .con .con-chat-guide-open { min-height: var(--tap-2); }
+}

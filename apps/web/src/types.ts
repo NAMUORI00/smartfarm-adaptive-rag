@@ -46,6 +46,9 @@ export type TelemetryPoint = {
   ppfd: number
   supplyPh: number
   drainEc: number
+  drainPh?: number
+  tankLevel?: number
+  pumpCurrent?: number
 }
 
 export type AdvisorDiagnostics = {
@@ -192,7 +195,8 @@ export type Evidence = {
   source: string
   category: string
   excerpt: string
-  score: number
+  /** Null for what was not searched for: a live reading, or the crop record a question was asked about. */
+  score: number | null
   locator: string
   path: 'Dense' | 'Sparse' | 'Graph'
   selected: boolean

@@ -40,12 +40,12 @@ const STATE_ORDER: Record<KnowledgeRetrievalState, number> = { needs_review: 0, 
 
 const KIND_NAMES: Record<string, [string, string]> = {
   peer_reviewed: ["학술 논문", "Research papers"],
-  official_agronomy: ["공식 재배 자료", "Official guides"],
-  public_reference: ["공개 참고 자료", "Public references"],
-  farm_sop: ["농장 운영 절차", "Farm procedures"],
+  official_agronomy: ["공식 자료", "Official guides"],
+  public_reference: ["공개 자료", "Public references"],
+  farm_sop: ["농장 절차", "Farm procedures"],
   simulated: ["운영 정책", "Operating policy"],
 };
-/** The kind of a guide, named the same way on the first page and in the library. */
+/** The kinds of guide as the first page counts them, by the names the library's list gives each (kindWord). */
 export const kindName = (kind: string | null | undefined) => L(...(KIND_NAMES[kind ?? ""] ?? ["기타 자료", "Other"]));
 
 /**
@@ -66,7 +66,7 @@ export function libraryEntries(documents: KnowledgeDocument[], farmId: FarmId): 
         issuer: rep.issuer,
         year: rep.publishedYear,
         type: rep.documentType,
-        pages: g.pageLabel,
+        pages: g.pageLabel?.replace("–", "~") ?? null,
         parts: g.documents.length,
         url: g.sourceUrl && /^https?:/.test(g.sourceUrl) ? g.sourceUrl : null,
         scope: rep.scope,
@@ -90,7 +90,7 @@ const pageRange = (pages: number[]) => {
   if (!pages.length) return null;
   const sorted = [...new Set(pages)].sort((a, b) => a - b);
   const first = sorted[0], last = sorted[sorted.length - 1];
-  return first === last ? `${first}쪽` : `${first}–${last}쪽`;
+  return first === last ? `${first}쪽` : `${first}~${last}쪽`;
 };
 
 /** The name most of a guide's pages carry (a page's name can come from its running head instead). */
@@ -157,13 +157,12 @@ export function filterLibrary(entries: LibraryEntry[], filter: LibraryFilter): L
 }
 
 /** What the server counted for a document, summed over an entry's pages. */
-export type DocumentStats = { chars: number; chunks: number; cultivation_terms: number; cited: number; last_cited_at: string | null };
-export type EntryStats = { chars: number; chunks: number; cultivationTerms: number; cited: number; lastCitedAt: string | null; emptyParts: number };
+export type DocumentStats = { chars: number; cultivation_terms: number; cited: number; last_cited_at: string | null };
+export type EntryStats = { chars: number; cultivationTerms: number; cited: number; lastCitedAt: string | null; emptyParts: number };
 export function entryStats(entry: Pick<LibraryEntry, "documentIds">, stats: Record<string, DocumentStats> | null | undefined): EntryStats {
   const rows = entry.documentIds.map((id) => stats?.[id]).filter((r): r is DocumentStats => !!r);
   return {
     chars: rows.reduce((n, r) => n + r.chars, 0),
-    chunks: rows.reduce((n, r) => n + r.chunks, 0),
     cultivationTerms: rows.reduce((n, r) => Math.max(n, r.cultivation_terms), 0),
     cited: rows.reduce((n, r) => n + r.cited, 0),
     lastCitedAt: rows.map((r) => r.last_cited_at).filter((v): v is string => !!v).sort().pop() ?? null,
@@ -176,17 +175,6 @@ export const thinOnCultivation = (s: EntryStats) => s.chars >= 200 && s.cultivat
 
 /** A PDF whose pages gave almost no text: probably scanned, and not read as text. */
 export const scanSuspect = (entry: Pick<LibraryEntry, "type" | "parts">, s: EntryStats) => /pdf/i.test(entry.type ?? "") && s.chars / Math.max(1, entry.parts) < 120;
-
-export type LibrarySort = "suggested" | "cited" | "recent" | "name";
-/** Suggested: waiting for a check, the farm's own, the most cited; or by citations, by date added, by name. */
-export function sortLibrary(entries: LibraryEntry[], sort: LibrarySort, statsOf: (e: LibraryEntry) => EntryStats): LibraryEntry[] {
-  const byName = (a: LibraryEntry, b: LibraryEntry) => a.title.localeCompare(b.title, "ko");
-  const list = [...entries];
-  if (sort === "name") return list.sort(byName);
-  if (sort === "recent") return list.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || byName(a, b));
-  if (sort === "cited") return list.sort((a, b) => statsOf(b).cited - statsOf(a).cited || (statsOf(b).lastCitedAt ?? "").localeCompare(statsOf(a).lastCitedAt ?? "") || byName(a, b));
-  return list.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || Number(b.owned) - Number(a.owned) || statsOf(b).cited - statsOf(a).cited || byName(a, b));
-}
 
 /** The entry a document belongs to. */
 export const entryOf = (entries: LibraryEntry[], documentId: string | null | undefined) => (documentId ? entries.find((e) => e.documentIds.includes(documentId)) ?? null : null);

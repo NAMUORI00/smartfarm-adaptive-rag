@@ -8,7 +8,7 @@ const upTo = { label: "밭재배", months_min: null, months_max: 14, from: null,
 const after = { label: null, months_min: 3, months_max: null, from: "2026-06-15", to: null };
 
 test("a period reads with its cultivation and its dates, either end open", () => {
-  assert.equal(periodText(range), "물재배: 정식 후 18~24개월 → 2026.09.15 ~ 2027.03.15");
+  assert.equal(periodText(range), "물재배: 정식 후 18~24개월 → 2026.09.15~2027.03.15");
   assert.equal(periodText(upTo), "밭재배: 정식 후 14개월 이내 → 2026.05.15까지");
   assert.equal(periodText(after), "정식 후 3개월 이후 → 2026.06.15부터");
   // No "null" ever reaches the screen.
@@ -18,7 +18,7 @@ test("a period reads with its cultivation and its dates, either end open", () =>
 test("a period reads in English, and an untranslated cultivation name is left out", () => {
   setLang("en");
   try {
-    assert.equal(periodText(range), "Water culture: 18–24 months after planting → 2026.09.15 to 2027.03.15");
+    assert.equal(periodText(range), "Water culture: 18 to 24 months after planting → 2026.09.15 to 2027.03.15");
     assert.equal(periodText(upTo), "Field culture: Up to 14 months after planting → by 2026.05.15");
     assert.equal(periodText({ ...after, label: "장기재배" }), "3 months or more after planting → from 2026.06.15");
   } finally {

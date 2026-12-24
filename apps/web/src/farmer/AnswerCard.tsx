@@ -1,403 +1,354 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import type { AdvisorTurn, ControlDraft, Evidence } from "../types";
-import { AdvisorMarkdown } from "../AdvisorMarkdown";
 import type { CiteRenderer } from "../AdvisorMarkdown";
 import { groupAnswerEvidence } from "../evidence-library";
-import type { EvidenceSourceGroup } from "../evidence-library";
-import { shortStamp, stamp as formatSensorUpdateTime } from "./time-format";
-import { FarmIcon } from "./FarmIcon";
-import { Steps } from "./Steps";
-import { ModuleTag } from "./ModuleTag";
-import { routeText } from "./research-modules";
-import { answerRevision, retrievalSummary, revisionSummary, revisionTally, unitChangeLabel, unitLabel } from "./answer-diff";
-import { backendText, getLang, L, prose, term } from "./i18n";
-import { evidenceTitle, isTelemetryPassage, parseReadings, parseTelemetryPassages, readableExcerpt, readableLocator, readingNeedsLook, statusWord } from "./readable-excerpt";
-import type { ParsedReading } from "./readable-excerpt";
-import { passagePlaces } from "./doc-reader";
-import type { ReaderTarget } from "./DocReader";
 import { AiMark } from "./AiBrief";
 import { farmWords } from "./ai-brief";
+import { answerRevision, retrievalSummary, revisionSummary, revisionTally, unitChangeLabel, unitLabel } from "./answer-diff";
+import { toClipboard } from "./clipboard";
+import { answerState, citedNumbers, copyText, frameLine, inReadingOrder, languageRuns, listText, onlyUnits, pairMarks, plainMarks, planAnswer, sectionTitle, splitCites, standing, troubleText, zonesIn } from "./console/chat-answer";
+import type { AnswerPlan, AnswerSection } from "./console/chat-answer";
+import { CiteMark, Fold, InlineText, SheetText } from "./console/chat-marks";
+import { askedAt, firstWritten, readTicks, toggleTick, writeTicks } from "./console/chat-past";
+import { answerBasis, handOf, howWritten, madeFrom } from "./console/chat-basis";
+import { basisAt, heldZones, isDocument, plainTimes, toldByTable, turnZones, usedReadings } from "./console/chat-readings";
+import type { FarmNow } from "./console/chat-readings";
+import { isLive, sourceLabel, SourceRow, sourceTarget } from "./console/chat-sources";
+import type { NumberedSource } from "./console/chat-sources";
+import { ReadingsUsed } from "./console/chat-used";
+import { stateWord as machineState } from "./console/log-words";
+import { foreign } from "./console/tongue";
+import type { ReaderTarget } from "./DocReader";
+import { FarmIcon } from "./FarmIcon";
+import { backendText, getLang, josa, L, prose } from "./i18n";
+import { ModuleTag } from "./ModuleTag";
+import { RefNote } from "./RefNote";
+import { methodLabel, routeText } from "./research-modules";
+import { deviceShortLabel } from "./stage-cues";
+import { Steps } from "./Steps";
+import { shortStamp, stamp } from "./time-format";
+import "./console/chat.css";
 
-// The last step says what the research does — recheck only what depends on a
-// changed value — without claiming a rewrite that may not have happened.
-const answerSteps = () => [L("자료 찾기", "Find sources"), L("관측 읽기", "Read sensors"), L("답 쓰기", "Write answer"), L("필요한 부분만 다시 확인", "Recheck only affected parts")];
+// The last step says what the research does, recheck only what depends on a
+// changed value, without claiming a rewrite that may not have happened.
+const answerSteps = () => [L("자료 찾기", "Find sources"), L("측정값 읽기", "Read sensors"), L("답 쓰기", "Write answer"), L("필요한 부분만 다시 확인", "Recheck only affected parts")];
 // Pill ids stay Korean because the route methods are matched against them.
 const ROUTE_METHODS = ["의미 검색", "낱말 검색", "관계 근거"] as const;
-const methodName = (m: string) => ({ "의미 검색": L("의미 검색", "Semantic search"), "낱말 검색": L("낱말 검색", "Keyword search"), "관계 근거": L("관계 근거", "Relation evidence") } as Record<string, string>)[m] ?? m;
 
-export const withReadableTimes = (text: string) =>
-  text.replace(/\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})/g, (at) => formatSensorUpdateTime(at));
+const store = () => { try { return window.localStorage; } catch { return null; } };
 
 /**
- * Who wrote the answer, shown after the AI tag: the agent (its model is not
- * named on screen), so the line reads "AI 에이전트", or the local summary quoting the sources.
+ * One answer as a work sheet: the question, what it comes to, what to do on
+ * site as a list that can be ticked, how the answer stands against the farm
+ * now, the readings it used then and now, and its numbered sources. Everything
+ * else the answer says folds under the heading it was given. A recheck that
+ * rewrote parts of it says so on top, with the previous wording one press away.
  */
-export function authorOf(turn: AdvisorTurn) {
-  if (turn.execution.provider === "llmgateway") return { text: L("에이전트", "agent"), note: L("센서 값과 검색한 재배 자료를 AI가 읽고 쓴 답입니다.", "Written by the AI from your readings and the growing guides it found.") };
-  return {
-    text: L("원문 발췌", "Quoted, in Korean"),
-    note: turn.execution.privacy === "local_only"
-      ? L("농장 전용 자료나 관측이 있어 외부 AI로 보내지 않고, 찾은 원문의 문장을 그대로 옮겼습니다.", "Farm-only records were involved, so nothing was sent to an outside AI; sentences are quoted from the sources found.")
-      : L("찾은 원문의 문장을 그대로 옮겼습니다.", "Sentences are quoted from the sources found."),
-  };
-}
-
-// The live-readings group is named by the screen, not a document: it follows the language.
-const groupTitle = evidenceTitle;
-
-/**
- * The live readings the answer used, as a table by zone: the readings to check
- * first, the ones in range folded below. Replaces one long line of "A; B; C…".
- */
-function ReadingsTable({ parsed, zoneLabel, observedAt }: { parsed: { zones: string[]; rows: ParsedReading[] }; zoneLabel: (id: string) => string; observedAt?: string | null }) {
-  const look = parsed.rows.filter(readingNeedsLook);
-  const rest = parsed.rows.filter((r) => !readingNeedsLook(r));
-  const head = (
-    <thead><tr><th scope="col">{L("항목", "Reading")}</th>{parsed.zones.map((z) => <th scope="col" key={z}>{z ? zoneLabel(z) : L("값", "Value")}</th>)}</tr></thead>
-  );
-  const body = (rows: ParsedReading[]) => (
-    <tbody>
-      {rows.map((r) => (
-        <tr key={r.label}>
-          <th scope="row">{term(r.label)}</th>
-          {parsed.zones.map((z) => {
-            const cell = r.cells[z];
-            return (
-              <td key={z} className={cell ? `is-${cell.status}` : ""}>
-                {cell ? cell.value : "-"}
-                {cell && (cell.note || cell.status !== "normal") && <small>{cell.note ?? statusWord(cell.status)}</small>}
-              </td>
-            );
-          })}
-        </tr>
-      ))}
-    </tbody>
-  );
-  return (
-    <div className="fm-readings">
-      {observedAt && <small className="fm-readings-at">{L(`${formatSensorUpdateTime(observedAt)} 관측`, `Read ${formatSensorUpdateTime(observedAt)}`)}</small>}
-      {look.length > 0 && (
-        <table className="fm-readings-table">
-          <caption>{L(`확인이 필요한 값 ${look.length}개`, `${look.length} ${look.length === 1 ? "reading" : "readings"} to check`)}</caption>
-          {head}{body(look)}
-        </table>
-      )}
-      {rest.length > 0 && (
-        <details>
-          <summary>{L(`정상 범위 ${rest.length}개`, `${rest.length} in range`)}</summary>
-          <table className="fm-readings-table">{head}{body(rest)}</table>
-        </details>
-      )}
-    </div>
-  );
-}
-
-/** Where the passages of one source sit ("34, 36쪽"), for its chip. */
-const groupPlaces = (g: EvidenceSourceGroup) => (isDocumentGroup(g) ? passagePlaces(g.passages.map((p) => p.sourceLocator ?? p.locator)) : null);
-/** A group of passages from a guide (not the live readings or a device report): it opens in the reader. */
-const isDocumentGroup = (g: EvidenceSourceGroup) => g.passages.some((p) => p.documentId && p.sourceKind !== "private_simulation");
-
-/** The reader's view of one cited source: every passage of it the answer used, opening at `at`. */
-function sourceTarget(turn: AdvisorTurn, g: EvidenceSourceGroup, at?: Evidence): ReaderTarget {
-  const passages = g.passages.filter((p) => p.documentId);
-  return {
-    passages: passages.map((p) => ({ documentId: p.documentId!, chunkId: p.id, text: p.excerpt, kind: "read" as const })),
-    start: at ? Math.max(0, passages.indexOf(at)) : 0,
-    responseId: turn.responseId ?? null,
-  };
-}
-
-/**
- * Source numbers in the answer text: the n-th passage the AI was given, shown
- * as its source's number. Numbers written together ("[7][8]") that come from
- * one source show that source once; a tap opens its first cited passage.
- */
-function citeRenderer(turn: AdvisorTurn, groups: EvidenceSourceGroup[], open: (index: number, item: Evidence) => void, plainReadings = false): CiteRenderer {
-  return (numbers, key) => {
-    const marks: { index: number; item: Evidence }[] = [];
-    for (const n of numbers) {
-      const item = turn.evidence[n - 1];
-      const index = item ? groups.findIndex((g) => g.passages.includes(item)) : -1;
-      if (index >= 0 && !marks.some((m) => m.index === index)) marks.push({ index, item });
-    }
-    if (!marks.length) return null;
-    return marks.map(({ index, item }) => {
-      const title = [groupTitle(groups[index].title), groupPlaces(groups[index])].filter(Boolean).join(", ");
-      if (plainReadings && !isDocumentGroup(groups[index])) return <sup key={`${key}-${index}`} className="fm-cite-mark is-plain" title={title}>{index + 1}</sup>;
-      return (
-        <button key={`${key}-${index}`} type="button" className="fm-cite-mark" onClick={() => open(index, item)} aria-label={L(`근거 ${index + 1}: ${title}`, `Source ${index + 1}: ${title}`)} title={title}>
-          {index + 1}
-        </button>
-      );
-    });
-  };
-}
-
-/** Whether an earlier answer used any guide (not only the live readings). */
-export const usedGuides = (turn: AdvisorTurn) => groupAnswerEvidence(turn.evidence).some(isDocumentGroup);
-
-/** The numbered sources of an earlier answer in the thread: a guide opens in the reader where the answer used it; the readings of that moment are listed, not opened. */
-export function HistorySources({ turn, onOpenSource }: { turn: AdvisorTurn; onOpenSource?: (target: ReaderTarget) => void }) {
-  const groups = groupAnswerEvidence(turn.evidence);
-  if (!groups.length || !onOpenSource) return null;
-  return <CiteRow groups={groups} canOpen={isDocumentGroup} onOpen={(i) => { const g = groups[i]; if (g && isDocumentGroup(g)) onOpenSource(sourceTarget(turn, g)); }} />;
-}
-
-/** Source numbers in an earlier answer of the thread: a guide opens in the reader, the live readings stay a plain number. */
-export function historyCite(turn: AdvisorTurn, onOpenSource?: (target: ReaderTarget) => void): CiteRenderer | undefined {
-  if (!onOpenSource) return undefined;
-  const groups = groupAnswerEvidence(turn.evidence);
-  return citeRenderer(turn, groups, (index, item) => onOpenSource(sourceTarget(turn, groups[index], item)), true);
-}
-
-/** Numbered sources under the answer, as the deployed console showed them; a tap opens that source where it was cited. */
-function CiteRow({ groups, onOpen, canOpen }: { groups: EvidenceSourceGroup[]; onOpen: (index: number) => void; canOpen?: (g: EvidenceSourceGroup) => boolean }) {
-  if (!groups.length) return <p className="fm-sources-line">{L("참고 자료 없음 (관측값만 사용)", "No sources (sensor readings only)")}</p>;
-  return (
-    <div className="fm-cite-row" aria-label={L("답변 근거", "Answer sources")}>
-      {groups.map((g, i) => {
-        const places = groupPlaces(g);
-        return (
-          <button type="button" key={g.id} disabled={canOpen ? !canOpen(g) : false} onClick={() => onOpen(i)} title={[groupTitle(g.title), places].filter(Boolean).join(", ")}>
-            <span>{i + 1}</span><span className="fm-cite-text"><small className="fm-cite-kind">{isDocumentGroup(g) ? L("자료", "Guide") : L("관측", "Readings")}</small><i className="fm-cite-title">{groupTitle(g.title)}</i>{places && <small className="fm-cite-place">{places}</small>}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
- * The advisor's reply inside a chat bubble: the answer, its numbered sources
- * and, only when asked for, the readings and passages behind it. A recheck that
- * rewrote parts of the answer says so above the text, with the previous
- * wording one toggle away. How the answer was made (the research modules) sits
- * behind "자세히" and only when the module display is on.
- */
-export function AnswerCard({ turn, turns, busy, onReview, onRecheck, zoneLabel = (id) => id, onOpenLibrary, onOpenSource }: {
-  zoneLabel?: (id: string) => string;
-  /** Where the growing guides are managed. */
-  onOpenLibrary?: () => void;
-  /** Opens cited passages in the evidence reader, inside their documents. */
-  onOpenSource?: (target: ReaderTarget) => void;
+export function AnswerCard({ turn, turns, busy, onReview, onRecheck, onAsk, zoneLabel = (id) => id, onOpenLibrary, onOpenSource, now = null, question, place, past = false, checkedAt = null }: {
   turn: AdvisorTurn;
   turns: AdvisorTurn[];
   busy: boolean;
   onReview: (draft: ControlDraft) => void;
   onRecheck: (responseId: string) => void;
+  /** Asks the same question again, against the readings of now. */
+  onAsk?: (question: string) => void;
+  zoneLabel?: (id: string) => string;
+  /** Where the growing guides are managed. */
+  onOpenLibrary?: () => void;
+  /** Opens cited passages in the evidence reader, inside their documents. */
+  onOpenSource?: (target: ReaderTarget) => void;
+  /** The farm as it reads now; null before the first reply. */
+  now?: FarmNow | null;
+  /** The question as the screen words it. */
+  question?: string;
+  /** Where it was asked. */
+  place?: string;
+  /** An earlier answer, read back: nothing is run from it. */
+  past?: boolean;
+  /** When this answer was last checked against the farm at a person's request. */
+  checkedAt?: string | null;
 }) {
   const [showBefore, setShowBefore] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
-  // Opened details come into view; the thread does not jump when they close.
-  useEffect(() => { if (moreOpen) requestAnimationFrame(() => moreRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }, [moreOpen]);
-  function openEvidence(id: string) {
-    setMoreOpen(true);
-    requestAnimationFrame(() => document.getElementById(`fm-ev-${turn.id}-${id}`)?.scrollIntoView({ block: "nearest" }));
-  }
-  const review = turn.stateReview ?? null;
-  const revision = answerRevision(turn, turns);
-  const blocked = !!review && ["stale", "needs_confirmation"].includes(review.status);
-  const groups = groupAnswerEvidence(turn.evidence);
-  /** A source group opens in the reader at the given passage; the live readings open below the answer. */
-  function openGroup(index: number, at?: Evidence) {
-    const g = groups[index];
-    if (!g) return;
-    if (!onOpenSource || !isDocumentGroup(g)) { openEvidence(g.id); return; }
-    onOpenSource(sourceTarget(turn, g, at));
-  }
-  // "[n]" in the answer is the n-th passage the AI was given; it shows as that passage's source number.
-  const cite = citeRenderer(turn, groups, openGroup);
+  const [ticks, setTicks] = useState(() => readTicks(store()));
+  const [opened, setOpened] = useState<Record<number, boolean>>({});
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const asked = turn.userMessage?.content ?? "";
+  const heading = question ?? asked;
+  const titleId = `chat-q-${turn.id}`;
   const content = turn.assistantMessage?.content ?? "";
-  // The server's own fixed lines read in the screen's language; anything else (the model's text) stays as written.
-  const shown = content.split("\n").map((line) => prose(line)).join("\n");
-  // The previous wording stays reachable even when a fresh question is required,
-  // so the farmer can see what moved before asking again. No toggle when no
-  // wording moved: showing the same sentence twice explains nothing.
-  const canCompare = !!revision && revision.units.some((u) => u.textChanged && u.before !== null);
-  const evidenceUnit = revision?.units.find((u) => u.id === "evidence");
-  const route = routeText(turn.retrieval.route, turn.assistantMessage?.searchPath ?? []);
-  const author = authorOf(turn);
-  const time = <time dateTime={turn.recordedAt} title={formatSensorUpdateTime(turn.recordedAt ?? null)}>{shortStamp(turn.recordedAt ?? null)}</time>;
+  // The server's own fixed lines read in the screen's language, times in farm time; the AI's text stays as written.
+  const inFarmWords = (text: string) => plainMarks(plainTimes(text, turn).split("\n").map((line) => farmWords(line, zonesIn(line, zoneLabel))).join("\n"));
+  const say = (text: string) => inFarmWords(text.split("\n").map((line) => prose(pairMarks(frameLine(line)))).join("\n"));
+  const sayUnit = (text: string) => inFarmWords(backendText(text));
+
+  const review = turn.stateReview ?? null;
+  const groups = groupAnswerEvidence(turn.evidence);
+  const again = onAsk && asked ? <button type="button" className="con-btn" disabled={busy} onClick={() => onAsk(asked)}>{L("다시 묻기", "Ask again")}</button> : null;
+  const title = <h3 id={titleId} className="con-chat-q" lang={foreign(heading)} title={heading !== asked ? asked : undefined}>{heading}</h3>;
+
   // A reply that searched nothing (small talk, or the answer service being
-  // unreachable) is a plain message: no sources, steps or pills it never used.
-  const plain = turn.status === "error" || (turn.retrieval.route?.mode === "conversation" && !groups.length && !review);
-  if (plain) {
+  // unreachable) is a plain message: no sources, readings or state it never used.
+  if (turn.status === "error" || (turn.retrieval.route?.mode === "conversation" && !groups.length && !review)) {
+    const failed = turn.status === "error";
+    const told = (turn.error && troubleText(turn.error)) || say(content) || L("답을 받지 못했습니다. 잠시 후 다시 물어보세요.", "No answer received. Ask again in a moment.");
     return (
-      <article className="fm-answer is-plain">
-        <p role={turn.status === "error" ? "alert" : undefined}>{turn.error || shown || L("답변을 받지 못했습니다. 잠시 후 다시 질문하세요.", "No answer received. Ask again in a moment.")}</p>
-        <footer className="fm-answer-foot">
-          <span className="fm-answer-ai" title={L("자료 검색 없이 작성된 답변", "Answered without searching sources")}><AiMark />{L("자료 검색 없음", "No sources searched")}</span>
-          {time}
-        </footer>
+      <article className="con-chat-answer" aria-labelledby={titleId} data-response={turn.responseId ?? undefined}>
+        {title}
+        {!failed && <p className="con-chat-by"><AiMark />{L("자료 검색 없이 씀", "Written without searching sources")}</p>}
+        <p className={failed ? "con-chat-failed" : "con-chat-plain"} role={failed ? "alert" : undefined} lang={foreign(told)}>{told}</p>
+        <div className="con-chat-state"><p><span>{L(`${shortStamp(turn.recordedAt ?? null)} 기록`, `Recorded ${shortStamp(turn.recordedAt ?? null)}`)}</span></p><div>{again}</div></div>
       </article>
     );
   }
 
-  return (
-    <article className="fm-answer">
-      {revision && review && review.status !== "current" && (
-        <div className={`fm-revision ${blocked ? "warn" : ""}`} role={blocked ? "alert" : "status"}>
-          <FarmIcon name={blocked ? "warning" : "compare"} />
-          <span>{revisionSummary(revision)}</span>
-          {canCompare && (
-            <button type="button" aria-pressed={showBefore} onClick={() => setShowBefore((v) => !v)}>
-              {showBefore ? L("수정 전 닫기", "Hide previous") : L("수정 전 보기", "Show previous")}
-            </button>
-          )}
-        </div>
-      )}
-      {!revision && blocked && <p className="fm-revision warn" role="alert">{L("상태가 변경되었습니다. 새로 질문하세요.", "Conditions have changed. Ask a new question.")}</p>}
-      {review?.mode === "selective" ? (
-        review.units.filter((u) => u.id !== "evidence").map((u) => {
-          const unit = revision?.units.find((x) => x.id === u.id);
+  const state = answerState(turn);
+  const blocked = state === "ask";
+  const revision = answerRevision(turn, turns);
+  // Numbered as one meets them reading down the answer; what the answer never points at comes after.
+  const sources: NumberedSource[] = inReadingOrder(groups, turn.evidence, [content, ...(review?.units.map((u) => u.text) ?? [])].join("\n")).map((group, i) => ({ n: i + 1, group, document: isDocument(group) }));
+  const live = sources.find((s) => isLive(s.group)) ?? null;
+  const listed = sources.filter((s) => s !== live);
+  const guides = listed.filter((s) => s.document).length;
+  const used = usedReadings(turn, now);
+  const restsOn = answerBasis(turn);
+  const stands = standing(state, { moved: used?.moved ?? 0, blind: !!now && !now.connected, checked: !!checkedAt });
+  const usedId = `chat-used-${turn.id}`;
+
+  // The answer in the order a person needs it. Parts the server rewrites on a
+  // recheck stand in its place once they were rewritten, or when they are all it wrote.
+  const first = firstWritten(turn, turns);
+  const inParts = review?.mode === "selective" && (!!revision || onlyUnits(turn));
+  const parts = review?.units.filter((u) => u.id !== "evidence") ?? [];
+  const evidenceUnit = review?.units.find((u) => u.id === "evidence") ?? null;
+  const planOf = (text: string): AnswerPlan => {
+    const plan = planAnswer(text, (s) => toldByTable(s.body, used));
+    const show = (s: AnswerSection): AnswerSection => ({ ...s, title: sectionTitle(s), body: say(s.body) });
+    return {
+      lead: plan.lead && show(plan.lead),
+      todo: plan.todo && { title: sectionTitle({ title: plan.todo.title, kind: "do" }), before: say(plan.todo.before), items: plan.todo.items.map(say), after: say(plan.todo.after) },
+      open: plan.open.map(show),
+      more: plan.more.map(show),
+    };
+  };
+  const unitText = (id: string, text: string): AnswerSection => ({ title: unitLabel(id), kind: "other", body: sayUnit(text) });
+  const plan: AnswerPlan = inParts ? { lead: null, todo: null, open: parts.map((u) => unitText(u.id, u.text)), more: [] } : planOf(content);
+  const original = inParts && !onlyUnits(first) ? planOf(first.assistantMessage?.content ?? "") : null;
+  const canCompare = !!revision && revision.units.some((u) => u.textChanged && u.before !== null);
+
+  /** A guide opens in the reader, which shows what the AI read even where the guide itself is not kept; the readings are the table below. */
+  function openSource(s: NumberedSource, at?: Evidence) {
+    if (s === live) {
+      const target = document.getElementById(usedId);
+      target?.scrollIntoView({ block: "start", behavior: "auto" });
+      target?.focus({ preventScroll: true });
+      return;
+    }
+    if (s.document && onOpenSource) { onOpenSource(sourceTarget(turn, s.group, at)); return; }
+    setOpened((now) => ({ ...now, [s.n]: true }));
+    requestAnimationFrame(() => document.querySelector(`#farm-chat [data-source="${s.n}"]`)?.scrollIntoView({ block: "nearest" }));
+  }
+  // "[n]" in the answer is the n-th passage the AI was given; it shows as that passage's source number.
+  const cite: CiteRenderer = (numbers, key) => {
+    const marks = new Map<number, { s: NumberedSource; item: Evidence }>();
+    for (const n of numbers) {
+      const item = turn.evidence[n - 1];
+      const s = item && sources.find((x) => x.group.passages.includes(item));
+      if (s && !marks.has(s.n)) marks.set(s.n, { s, item });
+    }
+    if (!marks.size) return null;
+    return (
+      <span key={key} className="con-chat-cites">
+        {" "}{[...marks.values()].map(({ s, item }) => <CiteMark key={s.n} n={s.n} name={L(`근거 ${s.n}: ${s === live ? "답할 때 읽은 값" : sourceLabel(s.group)}`, `Source ${s.n}: ${s === live ? "readings used" : sourceLabel(s.group)}`)} onPress={() => openSource(s, item)} />)}
+      </span>
+    );
+  };
+  const text = (body: string) => languageRuns(body).map((run, i) => <div key={i} className="con-chat-text" lang={foreign(run)}><SheetText body={run} cite={cite} /></div>);
+  const section = (s: AnswerSection, key: string): ReactNode => <section key={key} className="con-chat-part">{s.title && <h4>{s.title}</h4>}{text(s.body)}</section>;
+
+  const answerId = turn.responseId ?? turn.id;
+  const done = ticks[answerId] ?? [];
+  function tick(line: number) {
+    const next = toggleTick(readTicks(store()), answerId, line);
+    writeTicks(store(), next);
+    setTicks(next);
+  }
+  const todoOf = (todo: NonNullable<AnswerPlan["todo"]>) => (
+    <section className="con-chat-todo" aria-labelledby={`chat-do-${turn.id}`}>
+      <h4 id={`chat-do-${turn.id}`}><span>{todo.title ?? L("할 일", "To do")}</span><small>{done.length}/{todo.items.length}</small></h4>
+      {todo.before && text(todo.before)}
+      <ul>
+        {todo.items.map((item, i) => {
+          const line = splitCites(item);
           return (
-            <div key={u.id} className={`fm-unit ${unit?.textChanged ? "is-changed" : unit?.rechecked ? "is-rechecked" : ""}`}>
-              <small className="fm-unit-label">
-                {unitLabel(u.id)}{unit ? `: ${unitChangeLabel(unit)}` : ""}
-              </small>
-              {showBefore && unit && unit.before !== null && unit.textChanged && (
-                <p className="fm-unit-before"><small>{L("수정 전", "Before")}</small>{farmWords(backendText(withReadableTimes(unit.before)), zoneLabel)}</p>
-              )}
-              <p>{showBefore && unit?.textChanged && <small className="fm-unit-after">{L("수정 후", "After")}</small>}{farmWords(backendText(withReadableTimes(u.text)), zoneLabel)}</p>
-            </div>
+            <li key={i} className={done.includes(i) ? "is-done" : undefined}>
+              <label lang={foreign(line.text)}><input type="checkbox" checked={done.includes(i)} onChange={() => tick(i)} /><span><InlineText text={line.text} /></span></label>
+              {line.cites.length > 0 && cite(line.cites, `do${i}`)}
+            </li>
           );
-        })
-      ) : (
-        <div className="fm-answer-body"><AdvisorMarkdown content={farmWords(withReadableTimes(shown), zoneLabel)} cite={cite} /></div>
-      )}
-      {(() => {
-        // The readings the answer stands on, read in place: the values to check first, the rest folded.
-        const live = groups.find((g) => !isDocumentGroup(g));
-        const parsed = live ? parseTelemetryPassages(live.passages.map((p) => ({ source: p.source, excerpt: p.excerpt }))) ?? parseReadings(live.representative.excerpt) : null;
-        return parsed && parsed.rows.length ? (
-          <section className="fm-answer-read">
-            <h4 className="fm-answer-sub">{L("AI가 읽은 관측값", "Readings the AI used")}</h4>
-            <ReadingsTable parsed={parsed} zoneLabel={zoneLabel} observedAt={"observedAt" in parsed ? (parsed.observedAt as string | null) : null} />
-          </section>
-        ) : null;
-      })()}
-      <h4 className="fm-answer-sub">{L(`근거 ${groups.length}건`, `Sources (${groups.length})`)}</h4>
-      <CiteRow groups={groups} onOpen={(index) => openGroup(index)} />
-      {route.methods.length > 0 && (
-        <p className="fm-answer-how"><AiMark />{L(`근거를 찾은 방법: ${route.methods.join(", ")}`, `Found with ${route.methods.map(methodName).join(", ")}`)}</p>
-      )}
-      {turn.controlDrafts.map((d) => (
-        <button key={d.id} className="fm-wide" disabled={busy || blocked} onClick={() => onReview(d)}>
-          {L("변경 내용 확인", "Review change")}
-        </button>
-      ))}
-      <footer className="fm-answer-foot">
-        <span className="fm-answer-ai" title={author.note}><AiMark title={author.note} />{author.text}</span>
-        {time}
-        <span className="fm-answer-foot-tools">
-          {turn.responseId && review && !blocked && (
-            <button type="button" disabled={busy} onClick={() => onRecheck(turn.responseId!)} title={L("최신 센서 값으로 이 답을 다시 확인합니다", "Recheck this answer against the latest sensor values")}>
-              {L("재확인", "Recheck")}
-            </button>
-          )}
-          <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
-            {L("자세히", "Details")}
-          </button>
-        </span>
-      </footer>
-      {moreOpen && (
-        <div className="fm-answer-more" ref={moreRef}>
-          {revision && <p className="fm-hint">{revisionTally(revision)}</p>}
-          {review?.mode === "selective" && (
-            <section>
-              <h4>{L("참고 관측", "Readings used")}{evidenceUnit ? `: ${unitChangeLabel(evidenceUnit)}` : ""}</h4>
-              {review.units.filter((u) => u.id === "evidence").map((u) => (
-                <p key={u.id}>{backendText(withReadableTimes(u.text))}</p>
-              ))}
-              {showBefore && evidenceUnit?.before && evidenceUnit.textChanged && <p className="fm-unit-before"><small>{L("수정 전", "Before")}</small>{withReadableTimes(evidenceUnit.before)}</p>}
-            </section>
-          )}
-          <section>
-            <h4>
-              {L("참고 자료", "Sources")} ({groups.length})
-              {onOpenLibrary && <button type="button" className="fm-link-button" onClick={onOpenLibrary}>{L("자료실에서 관리", "Manage in the library")}</button>}
-            </h4>
-            {groups.map((g, i) => {
-              const document = isDocumentGroup(g);
-              const telemetry = document ? null : parseTelemetryPassages(g.passages.map((p) => ({ source: p.source, excerpt: p.excerpt })));
-              const inventory = document || telemetry ? null : parseReadings(g.representative.excerpt);
-              // Alerts, device states and trends that came with the readings, each as one line.
-              const others = document ? [] : g.passages.filter((p) => !isTelemetryPassage(p.excerpt) && !(inventory && p === g.representative));
-              const places = groupPlaces(g);
-              return (
-                <article key={g.id} id={`fm-ev-${turn.id}-${g.id}`} className="fm-evidence">
-                  <span className="fm-cite-index">{i + 1}</span>
-                  <strong>{groupTitle(g.title)}</strong>
-                  {document && (g.representative.issuer || g.representative.publishedYear || places) && (
-                    <small>{[g.representative.issuer, g.representative.publishedYear, places].filter(Boolean).join(", ")}</small>
-                  )}
-                  {telemetry ? <ReadingsTable parsed={telemetry} zoneLabel={zoneLabel} observedAt={telemetry.observedAt} />
-                    : inventory ? <ReadingsTable parsed={inventory} zoneLabel={zoneLabel} />
-                    : document ? <p className="fm-evidence-excerpt" lang={getLang() !== "ko" && /[가-힣]/.test(g.representative.excerpt) ? "ko" : undefined}>{readableExcerpt(g.representative.excerpt, zoneLabel)}</p>
-                    : null}
-                  {others.map((p) => (
-                    <p key={p.id} className="fm-evidence-line" lang={getLang() !== "ko" && /[가-힣]/.test(p.excerpt) ? "ko" : undefined}>
-                      <small>{readableLocator(p.locator)}</small>{readableExcerpt(withReadableTimes(p.excerpt), zoneLabel)}
-                    </p>
-                  ))}
-                  {document && onOpenSource ? (
-                    <button type="button" className="fm-evidence-open" onClick={() => openGroup(i)}>
-                      <FarmIcon name="file" />{g.passages.length > 1 ? L(`원문에서 보기, 인용 ${g.passages.length}곳`, `Read in the source, ${g.passages.length} passages`) : L("원문에서 보기", "Read in the source")}
-                    </button>
-                  ) : document && g.representative.sourceUrl && /^https?:/.test(g.representative.sourceUrl) ? (
-                    <a href={g.representative.sourceUrl} target="_blank" rel="noreferrer">{L("원문 보기", "View original")}</a>
-                  ) : null}
-                </article>
-              );
-            })}
-            {!groups.length && <p className="fm-hint">{L("연결된 자료 없음", "No linked sources")}</p>}
-          </section>
-          {review?.mode === "selective" && (
-            <details>
-              <summary>{L("원문 답변", "Original answer")}</summary>
-              <AdvisorMarkdown content={content} />
-            </details>
-          )}
-          {/* How the answer was made: the research modules, only with the module display on. */}
-          <section className="fm-research-only">
-            <h4>{L("답변이 만들어진 과정", "How this answer was made")}</h4>
-            <Steps
-              label={L("답변이 만들어진 순서", "How this answer was made")}
-              items={answerSteps()}
-              completed={revision ? 4 : 3}
-              active={revision ? 3 : null}
-              now={revision ? undefined : L("3/4 답변 작성 완료. 값이 바뀌면 해당 항목만 재확인", "3/4 Answer written. If values change, only affected parts are rechecked")}
-            />
-            <p className="fm-hint">{retrievalSummary(turn)}</p>
-            <div className="fm-route" aria-label={L("이 질문을 찾은 방법", "How sources were found for this question")}>
-              <span className="fm-route-label">{L("검색 방법", "Search method")}</span>
-              {ROUTE_METHODS.map((m) => (
-                <span key={m} className={`fm-route-pill ${route.methods.includes(m) ? "is-on" : ""}`}>{methodName(m)}</span>
-              ))}
-              {route.note && <small className="fm-route-note">{route.note}</small>}
-            </div>
-            {revision && (
-              <div className="fm-unit-strip" role="img" aria-label={L(`답변 ${revision.total}부분 중 다시 확인 ${revision.changed.length}, 문구 고침 ${revision.textChanged.length}`, `Of ${revision.total} answer parts, ${revision.changed.length} rechecked, ${revision.textChanged.length} reworded`)}>
-                {revision.units.map((u) => (
-                  <span key={u.id} className={u.textChanged ? "is-changed" : u.rechecked ? "is-rechecked" : "is-same"} title={`${u.label}: ${unitChangeLabel(u)}`}>
-                    <small>{u.label}</small>
-                  </span>
-                ))}
-              </div>
-            )}
-            <ModuleTag id="qact" diagram={{ methods: route.methods }} live={L(`${route.methods.join(" + ") || "의미 검색"}으로 자료 ${groups.length}개를 찾았습니다.${route.note ? ` ${route.note}` : ""}`, `Found ${groups.length} ${groups.length === 1 ? "source" : "sources"} with ${route.methods.map(methodName).join(" + ") || methodName("의미 검색")}.${route.note ? ` ${route.note}` : ""}`)} />
-            {review?.mode === "selective" && (
-              <ModuleTag
-                id="sr"
-                diagram={revision ? { changedUnits: revision.changed } : undefined}
-                live={revision ? `${revisionTally(revision)}. ${revisionSummary(revision)}` : L("이 답은 세 부분으로 나뉘어 있습니다. 센서 값이 바뀌면 그 값에 기대는 부분만 다시 씁니다.", "This answer has three parts. When a sensor value changes, only the parts that depend on it are rewritten.")}
-              />
-            )}
-            <ModuleTag id="rag" live={groups.length ? L(`재배 자료 ${groups.length}개를 번호로 붙였습니다. 번호를 누르면 원문 위치가 열립니다.`, `Numbered ${groups.length} cultivation ${groups.length === 1 ? "source" : "sources"}. Tap a number to open the original passage.`) : L("관련 자료가 없어 관측만으로 답했습니다.", "No related sources, so the answer uses sensor readings only.")} />
-          </section>
+        })}
+      </ul>
+      {todo.after && text(todo.after)}
+      <small className="con-chat-hint">{L("표시는 이 기기에만 남습니다.", "Ticks stay on this device.")}</small>
+    </section>
+  );
+
+  const held = !past && now ? heldZones(now.alerts, turnZones(turn, [...new Set(now.metrics.map((m) => m.zoneId).filter((z): z is string => !!z))])) : [];
+  const basis = basisAt(turn);
+  const how = howWritten(turn, restsOn);
+  const route = routeText(turn.retrieval.route, turn.assistantMessage?.searchPath ?? []);
+  const searched = route.methods.join(" + ") || "의미 검색";
+  const cited = citedNumbers([content, ...(original ? [first.assistantMessage?.content ?? ""] : [])].join("\n"));
+  const isCited = (s: NumberedSource) => s.group.passages.some((p) => cited.has(turn.evidence.indexOf(p) + 1));
+  // Sources the answer names come first; those it only had at hand fold under them.
+  const named = listed.some(isCited) ? listed.filter(isCited) : listed;
+  const spare = listed.filter((s) => !named.includes(s));
+  const row = (s: NumberedSource) => (
+    <SourceRow
+      key={s.group.id} s={s} turn={turn} zoneLabel={zoneLabel} opened={!!opened[s.n]}
+      onOpen={s.document && onOpenSource ? () => openSource(s) : undefined}
+      onPeek={() => setOpened((now) => ({ ...now, [s.n]: !now[s.n] }))}
+    />
+  );
+
+  async function copy() {
+    const readings = (used?.rows ?? []).flatMap((r) => used!.zones.filter((z) => r.cells[z]).map((z) => {
+      const c = r.cells[z];
+      const value = c.doubt ? L(`센서 확인 (수신 ${c.then}${r.unit ? ` ${r.unit}` : ""})`, `check sensor (reads ${c.then}${r.unit ? ` ${r.unit}` : ""})`) : `${c.then}${r.unit ? ` ${r.unit}` : ""}`;
+      return `${z ? `${zoneLabel(z)} ` : ""}${r.name} ${value}${c.moved ? L(`, 지금 ${c.now!.text}`, `, now ${c.now!.text}`) : ""}`;
+    }));
+    const ok = await toClipboard(copyText({ question: heading, place: place ?? askedAt(turn, zoneLabel), at: stamp(basis), plan, readings, done, sources: named.map((s) => sourceLabel(s.group)) }));
+    setCopied(ok);
+    window.setTimeout(() => setCopied(null), 2000);
+  }
+
+  return (
+    <article className="con-chat-answer" aria-labelledby={titleId} data-response={turn.responseId ?? undefined}>
+      {title}
+      <p className="con-chat-by" title={how}>{handOf(turn, guides) === "ai" && <AiMark title={how} />}{madeFrom(turn, restsOn)}</p>
+
+      {(revision && review && review.status !== "current") || blocked ? (
+        <div className={`con-chat-revision ${blocked ? "is-warn" : ""}`} role={blocked ? "alert" : "status"}>
+          <FarmIcon name={blocked ? "warning" : "compare"} />
+          <span>{revision ? revisionSummary(revision) : L("상태가 변경되었습니다. 새로 질문하세요.", "Conditions have changed. Ask a new question.")}</span>
+          {canCompare && <button type="button" className="con-chat-textbtn" aria-pressed={showBefore} onClick={() => setShowBefore((v) => !v)}>{showBefore ? L("수정 전 닫기", "Hide previous") : L("수정 전 보기", "Show previous")}</button>}
         </div>
+      ) : null}
+
+      {inParts ? parts.map((u) => {
+        const unit = revision?.units.find((x) => x.id === u.id);
+        const body = sayUnit(u.text);
+        const before = showBefore && unit?.textChanged && unit.before !== null ? sayUnit(unit.before) : null;
+        return (
+          <section key={u.id} className={`con-chat-part ${unit?.textChanged ? "is-changed" : ""}`}>
+            <h4><span>{unitLabel(u.id)}</span>{unit && <small className={unit.textChanged ? "is-ai" : undefined}>{unitChangeLabel(unit)}</small>}</h4>
+            {before !== null && <p className="con-chat-before"><small>{L("수정 전", "Before")}</small><del lang={foreign(before)}>{before}</del></p>}
+            <p className="con-chat-now" lang={foreign(body)}>{before !== null && <small>{L("수정 후", "After")}</small>}{body}</p>
+          </section>
+        );
+      }) : plan.lead ? <section className="con-chat-part is-lead">{plan.lead.title && <h4>{plan.lead.title}</h4>}{text(plan.lead.body)}</section> : null}
+
+      {held.map((z) => (
+        <p key={z} className="con-chat-held" role="note"><b>{L(`${zoneLabel(z)} 조작 보류`, `${zoneLabel(z)} on hold`)}</b>{L("재배실 온도 센서 경보가 풀릴 때까지 이 구역 설비 조작을 보류합니다. 센서 재보정은 할 수 있습니다.", "Equipment in this zone is on hold until the room temperature sensor alert clears. The sensor itself can be recalibrated.")}</p>
+      ))}
+
+      {plan.todo && todoOf(plan.todo)}
+
+      {!past && turn.controlDrafts.map((d) => (
+        <section key={d.id} className="con-chat-draft">
+          <h4>{L("설비 조정안", "Proposed change")}</h4>
+          <p><b>{[d.zoneId ? zoneLabel(d.zoneId) : null, deviceShortLabel(d.target, d.target)].filter(Boolean).join(" ")}</b><strong>{machineState(d.target, d.value)}</strong></p>
+          {d.rationale && <p lang={foreign(sayUnit(d.rationale))}>{sayUnit(d.rationale)}</p>}
+          <button type="button" className="fm-primary" disabled={busy || blocked} onClick={() => onReview(d)}>{L("변경 내용 확인", "Review change")}</button>
+          <small className="con-chat-hint">{blocked ? L("상태가 바뀌어 이 조정안은 쓸 수 없습니다. 새로 질문하세요.", "Conditions changed, so this proposal can no longer be used. Ask again.") : L("다음 화면에서 허용하기 전에는 실행되지 않습니다.", "Nothing runs until you allow it on the next screen.")}</small>
+        </section>
+      ))}
+
+      {!inParts && plan.open.map((s, i) => section(s, `open${i}`))}
+
+      <div className="con-chat-state">
+        <p>
+          {stands && <b className={stands.lamp === "warn" ? "is-warn" : undefined}><i className={`con-lamp is-${stands.lamp}`} aria-hidden="true" />{stands.word}</b>}
+          <span>{stands?.since ? L(`${shortStamp(basis)} 이후`, `since ${shortStamp(basis)}`) : L(`${shortStamp(basis)} 기준`, `as of ${shortStamp(basis)}`)}</span>
+          {checkedAt && <span>{L(`${shortStamp(checkedAt)} 다시 확인`, `rechecked ${shortStamp(checkedAt)}`)}</span>}
+        </p>
+        <div>
+          {!past && turn.responseId && review && !blocked
+            ? <button type="button" className="con-btn" aria-disabled={busy} title={L("최신 센서 값으로 이 답을 다시 확인합니다", "Recheck this answer against the latest sensor values")} onClick={() => { if (!busy) onRecheck(turn.responseId!); }}>{busy ? L("확인하는 중", "Checking") : L("다시 확인", "Recheck")}</button>
+            : again}
+          <button type="button" className="con-btn" onClick={() => void copy()}>{copied === null ? L("복사", "Copy") : copied ? L("복사함", "Copied") : L("복사 안 됨", "Not copied")}</button>
+        </div>
+      </div>
+
+      <ReadingsUsed id={usedId} turn={turn} used={used} connected={now?.connected ?? false} zoneLabel={zoneLabel} mark={live && isCited(live) ? live.n : null} />
+
+      {named.length > 0 && (
+        <section className="con-chat-sources" aria-labelledby={`chat-src-${turn.id}`}>
+          <h4 id={`chat-src-${turn.id}`}>{L(`근거 ${named.length}건`, `Sources (${named.length})`)}</h4>
+          <ul>{named.map(row)}</ul>
+        </section>
       )}
+      {spare.length > 0 && <Fold title={L("함께 찾은 자료", "Also found")} note={L(`${spare.length}건`, String(spare.length))}><ul className="con-chat-spare">{spare.map(row)}</ul></Fold>}
+
+      {plan.more.map((s, i) => <Fold key={`more${i}`} title={s.title ?? L("이어지는 내용", "More")}>{text(s.body)}</Fold>)}
+      {original && (
+        <Fold title={L("처음 쓴 답", "The first answer")} note={shortStamp(first.recordedAt ?? null)}>
+          {[original.lead, ...original.open, ...original.more].filter((s): s is AnswerSection => !!s).map((s, i) => section(s, `was${i}`))}
+          {original.todo && section({ title: original.todo.title, kind: "do", body: listText(original.todo) }, "wasdo")}
+        </Fold>
+      )}
+      <Fold title={L("이 답을 만든 방법", "How this answer was made")}>
+        <p>{how}</p>
+        {heading !== asked && <p>{L("보낸 질문", "Question sent")}: <span lang={foreign(asked)}>{asked}</span></p>}
+        {guides > 0 && route.methods.length > 0 && <p>{L(`근거를 찾은 방법: ${route.methods.join(", ")}.`, `Found with ${route.methods.map(methodLabel).join(", ").toLowerCase()}.`)} {route.note}</p>}
+        {review?.mode === "selective" && (
+          <>
+            <p>{revision ? `${revisionTally(revision).replaceAll(" / ", ", ")}.` : L("센서 값이 바뀌면 그 값에 기대는 부분만 다시 씁니다.", "When a sensor value changes, only the parts that depend on it are written again.")}</p>
+            <dl>
+              {!inParts && parts.map((u) => <div key={u.id}><dt>{unitLabel(u.id)}</dt><dd lang={foreign(sayUnit(u.text))}>{sayUnit(u.text)}</dd></div>)}
+              {evidenceUnit && (() => {
+                const unit = revision?.units.find((x) => x.id === "evidence");
+                return (
+                  <div>
+                    <dt>{L("읽은 측정값", "Readings used")}{unit && <small>{unitChangeLabel(unit)}</small>}</dt>
+                    <dd>{showBefore && unit?.before && unit.textChanged && <del>{sayUnit(unit.before)}</del>}{sayUnit(evidenceUnit.text)}</dd>
+                  </div>
+                );
+              })()}
+            </dl>
+          </>
+        )}
+        {onOpenLibrary && <button type="button" className="con-chat-textbtn" onClick={onOpenLibrary}>{L("자료실에서 자료 관리", "Manage guides in the library")}</button>}
+        {/* How the answer was made, step by step: only with the module display on. */}
+        <section className="fm-research-only">
+          <Steps
+            label={L("답변이 만들어진 순서", "How this answer was made")}
+            items={answerSteps()}
+            completed={revision ? 4 : 3}
+            active={revision ? 3 : null}
+            now={revision ? undefined : L("3/4 답변 작성 완료. 값이 바뀌면 해당 항목만 재확인", "3/4 Answer written. If values change, only affected parts are rechecked")}
+          />
+          <p>{retrievalSummary(turn)}</p>
+          {/* A search that brought back no guide explains nothing about this answer. */}
+          {guides > 0 && (
+            <>
+              <p>{L("검색 방법", "Search method")}: {ROUTE_METHODS.map((m) => `${methodLabel(m)} ${route.methods.includes(m) ? L("사용", "used") : L("안 씀", "not used")}`).join(", ")}</p>
+              <ModuleTag id="qact" diagram={{ methods: route.methods }} live={L(`${searched}${josa(searched, "으로", "로")} 자료 ${guides}건을 찾았습니다.${route.note ? ` ${route.note}` : ""}`, `Found ${guides} ${guides === 1 ? "guide" : "guides"} with ${route.methods.map(methodLabel).join(" + ") || methodLabel("의미 검색")}.${route.note ? ` ${route.note}` : ""}`)} />
+            </>
+          )}
+          {review?.mode === "selective" && (
+            <ModuleTag
+              id="sr"
+              diagram={revision ? { changedUnits: revision.changed } : undefined}
+              live={revision ? `${revisionTally(revision)}. ${revisionSummary(revision)}` : L("이 답은 세 부분으로 나뉘어 있습니다. 센서 값이 바뀌면 그 값에 기대는 부분만 다시 씁니다.", "This answer has three parts. When a sensor value changes, only the parts that depend on it are rewritten.")}
+            />
+          )}
+          <ModuleTag id="rag" live={guides ? L(`재배 자료 ${guides}건을 번호로 붙였습니다. 번호를 누르면 원문 위치가 열립니다.`, `Numbered ${guides} cultivation ${guides === 1 ? "guide" : "guides"}. Tap a number to open the original passage.`) : L("관련 자료가 없어 측정값만으로 답했습니다.", "No related guides, so the answer uses sensor readings only.")} />
+        </section>
+      </Fold>
+
+      {/인증|출하|규격|GAP|certif|shipping|grading|export standard/i.test(asked) && <RefNote kind="standards" compact />}
+      {getLang() === "en" && <RefNote kind="translation" compact />}
     </article>
   );
 }

@@ -1,0 +1,120 @@
+/* The console's shared parts: view heads, segmented switches, tags, lamps,
+   tables, fields, states. Screens are built from these and add only layout. */
+.con { font-size: var(--fs-2); line-height: 1.45; }
+.con h1, .con h2, .con h3, .con h4 { letter-spacing: -0.01em; }
+.con p { margin: 0; }
+/* Said to a screen reader only: a chart's reading, a table's caption. */
+.con-sr { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Outside the screens it would stand below them, and make the page a line longer than the glass. */
+body > .con-sr { position: fixed; inset: 0 auto auto 0; }
+.con-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* A view: a head row, then its body. The head holds the name, one plain fact, and the view's own controls. */
+.con-view { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; background: var(--paper); }
+.con-head { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; min-height: 56px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.con .con-head h2 { margin: 0; font-size: var(--fs-4); font-weight: 700; line-height: 1.3; }
+.con .con-head-note { color: var(--muted); font-size: var(--fs-1); }
+.con-head-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+/* What a saved file was made without (book-save.tsx): under its button, over the page, until put away. */
+.con-save { position: relative; display: inline-flex; }
+.con-save-note { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 8px 8px 8px 14px; border: 1px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); color: var(--ink); font-size: var(--fs-1); line-height: 1.55; text-align: left; }
+.con-save-note > button { flex: none; }
+/* What is hidden for the eye stays inside the scrolled body, or the page around it grows. */
+.con-body { position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.con .con-sub { display: flex; align-items: baseline; gap: 12px; margin: 0; padding: 16px 20px 8px; font-size: var(--fs-3); font-weight: 700; }
+.con-sub small { display: inline; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+
+/* Segmented switch: one choice of a few. The chosen one is filled, not underlined, so it is not mistaken for a tab. */
+.con-seg { display: inline-flex; border-radius: var(--radius); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.con .con-seg button { justify-content: center; min-width: max(44px, var(--tap-2)); min-height: var(--tap-2); padding: 0 14px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: var(--fs-2); font-weight: 600; text-align: center; white-space: nowrap; }
+.con .con-seg button + button { border-left: 1px solid var(--line-strong); }
+.con .con-seg button[aria-pressed="true"],
+.con .con-seg button[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+/* Buttons beside the filled primary: outlined. */
+.con .con-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap-2); padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-2); font-weight: 600; white-space: nowrap; }
+.con .con-btn:hover:not(:disabled) { border-color: var(--muted); background: var(--paper-2); }
+.con .con-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.con .con-btn.is-main { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.con .con-btn.is-main:hover:not(:disabled) { border-color: var(--accent-ink); background: var(--accent-ink); color: var(--paper); }
+.con .con-btn:disabled { border-color: var(--line); background: var(--paper); color: var(--faint); cursor: not-allowed; }
+/* Off for now, but still reached by the keyboard. */
+.con .con-btn[aria-disabled="true"], .con .con-btn[aria-disabled="true"]:hover { border-color: var(--line); background: var(--paper-2); color: var(--muted); cursor: default; }
+.con .con-btn.is-icon { width: var(--tap-2); padding: 0; }
+.con .con-btn .fm-icon { width: 18px; height: 18px; flex-basis: 18px; }
+.con .con-link { min-height: var(--tap-2); padding: 0; border: 0; background: none; color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.con .con-link:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
+
+/* Lamp: a square indicator, as on a cabinet door. Always beside a word. */
+.con-lamp { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 1px; background: var(--lamp-off); }
+.con-lamp.is-ok, .con-lamp.is-on { background: var(--lamp-ok); }
+.con-lamp.is-attention, .con-lamp.is-warn { background: var(--lamp-warn); }
+.con-lamp.is-danger { background: var(--lamp-danger); }
+.con-lamp.is-run { background: var(--stage-run); }
+
+/* Tag: a word for a state, square, tinted. */
+.con-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 7px; border-radius: var(--radius); background: var(--paper-3); color: var(--muted); font-size: var(--fs-1); font-style: normal; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.con-tag.is-ok, .con-tag.is-on { background: var(--ok-soft); color: var(--ok-ink); }
+.con-tag.is-attention, .con-tag.is-warn { background: var(--warn-soft); color: var(--warn); }
+.con-tag.is-danger { background: var(--danger-soft); color: var(--danger); }
+.con-tag.is-ai { background: var(--research-soft); color: var(--research-ink); }
+.con-tag.is-info { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* Tables: one line between rows and a firmer one under the head; numbers right, words left. */
+/* Separate borders: a head that stays while the rows scroll keeps its line. */
+.con-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-2); }
+.con-table th, .con-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.con-table thead th { position: sticky; top: 0; z-index: 1; padding-block: 8px; border-bottom-color: var(--line-strong); background: var(--paper); color: var(--muted); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; }
+.con-table th:first-child, .con-table td:first-child { padding-left: 20px; }
+.con-table th:last-child, .con-table td:last-child { padding-right: 20px; }
+.con-table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.con-table tbody th { font-weight: 600; }
+.con-table tbody tr.is-link { cursor: pointer; }
+.con-table tbody tr.is-link:hover { background: var(--paper-2); }
+.con-table tbody tr.is-selected, .con-table tbody tr.is-selected:hover { background: var(--accent-soft); }
+.con-table .con-table-group th { position: static; padding-block: 8px; background: var(--paper-2); color: var(--ink); font-size: var(--fs-2); font-weight: 700; }
+
+/* Search and filter fields. */
+.con-field { position: relative; display: inline-flex; align-items: center; }
+.con-field > .fm-icon { position: absolute; left: 10px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.con .con-field input { width: 240px; min-height: var(--tap-2); margin: 0; padding: 0 12px 0 36px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); font-size: var(--fs-2); }
+.con .con-field input:hover { border-color: var(--muted); }
+
+/* Nothing here, still loading, or failed: one sentence and the way out. */
+.con-empty { display: grid; justify-items: start; gap: 8px; padding: 32px 20px; color: var(--muted); font-size: var(--fs-2); }
+.con-empty strong { color: var(--ink); font-size: var(--fs-3); }
+
+/* A line that stays while readings are stopped. */
+.con-stale { display: flex; align-items: center; gap: 10px; min-height: max(44px, var(--tap-2)); padding: 6px 20px; border-bottom: 1px solid var(--warn-line); background: var(--warn-soft); color: var(--ink); font-size: var(--fs-2); }
+.con-stale b { flex: none; color: var(--warn); }
+.con-stale button { margin-left: auto; }
+
+@media (max-width: 899px) {
+  .con-head { position: relative; padding: 8px 16px; }
+  /* Wherever its button stands in a narrow head, the note is as wide as the screen lets it be. */
+  .con-save { position: static; }
+  .con-save-note { right: 16px; left: 16px; justify-content: space-between; width: auto; max-width: 420px; margin-left: auto; }
+  .con-table th:first-child, .con-table td:first-child { padding-left: 16px; }
+  .con-table th:last-child, .con-table td:last-child { padding-right: 16px; }
+  .con .con-field { width: 100%; }
+  .con .con-field input { width: 100%; font-size: var(--fs-3); }
+}
+
+/* The system's own palette: tints are gone, so what is chosen is filled the way the system fills it, and what can be pressed keeps an edge. */
+@media (forced-colors: active) {
+  .con :is(button, a, [role="tab"], [role="option"], [role="row"]):is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"]), .con-tabbar [aria-expanded="true"], .con-chat-btn[aria-expanded="true"]) {
+    forced-color-adjust: none; border-color: Highlight; background: Highlight !important; color: HighlightText !important;
+    --ink: HighlightText; --muted: HighlightText; --faint: HighlightText; --bar-ink: HighlightText; --bar-muted: HighlightText; --accent: HighlightText; --accent-ink: HighlightText; --on-accent: Highlight;
+    --warn: HighlightText; --danger: HighlightText; --ok-ink: HighlightText; --research: HighlightText; --research-ink: HighlightText;
+    --paper: Highlight; --paper-2: Highlight; --paper-3: Highlight; --accent-soft: Highlight; --warn-soft: Highlight; --danger-soft: Highlight;
+  }
+  .con :is(button, a, [role="tab"], [role="option"], [role="row"]):is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"]), .con-tabbar [aria-expanded="true"], .con-chat-btn[aria-expanded="true"]):focus-visible { outline: 3px solid HighlightText; outline-offset: -5px; }
+  /* An icon with a colour of its own keeps it unless told otherwise; one inside a drawing has the drawing's. */
+  .con .fm-icon { forced-color-adjust: auto; }
+  .con svg .fm-icon { forced-color-adjust: none; }
+  .con :is(button, a, [role="tab"], [role="option"], [role="row"]):is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"]), .con-tabbar [aria-expanded="true"], .con-chat-btn[aria-expanded="true"]) .fm-icon { forced-color-adjust: none; color: HighlightText; }
+  .con :is(button, a)[aria-pressed="true"] svg:not(.fm-icon) { background: Canvas; }
+  .con :is(button, a)[aria-pressed="true"] .con-linekey { outline: 2px solid Canvas; }
+  .con .fm-primary { border: 1px solid ButtonText; }
+  .con-seg, .con-tag { outline: 1px solid; outline-offset: -1px; }
+}

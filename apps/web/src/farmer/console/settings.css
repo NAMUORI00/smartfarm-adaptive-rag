@@ -1,0 +1,109 @@
+/* Settings: a sheet of rows, what a setting is on the left and its control on
+   the right. Groups are parted by a firmer line, rows by a light one. */
+.con-settings { container: settings / inline-size; }
+/* What the screen says back stays under the title, in sight from anywhere in the sheet. */
+.con-settings-desk { grid-row: 2; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+.con-settings-desk > .con-body { grid-row: 2; display: flex; flex-direction: column; }
+/* The groups' names, each leading to its group: only where the sheet is one column and runs past the screen. */
+.con-settings .con-head-note { margin-right: auto; }
+.con-settings-jump { display: flex; flex-wrap: wrap; margin: 0 -12px; }
+.con .con-settings-jump button { min-height: var(--tap-2); padding: 0 12px; background: none; color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; white-space: nowrap; }
+.con .con-settings-jump button:hover { background: var(--paper-2); }
+.con .con-settings .con-settings-replay { margin: 0; padding: 10px 20px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--paper-2); color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+
+.con-settings-sheet { flex: 1 0 auto; }
+.con-settings-sheet > div { min-width: 0; padding: 0 20px; }
+.con-settings-sheet > div:last-child { padding-bottom: 40px; }
+@container settings (min-width: 1200px) {
+  /* Two columns: what this device keeps, and what the farm shares. */
+  .con-settings-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 960px)); }
+  .con-settings-sheet > div { padding-bottom: 40px; }
+  .con-settings-sheet > div + div { border-left: 1px solid var(--line-strong); }
+  .con-settings-jump { display: none; }
+}
+
+.con-settings-group { padding-top: 24px; }
+.con .con-settings-group > h3 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line-strong); font-size: var(--fs-3); font-weight: 700; scroll-margin-top: 16px; }
+.con-settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 32px; min-height: 64px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.con .con-settings-name strong { display: block; font-size: var(--fs-2); font-weight: 600; }
+.con .con-settings-name p { max-width: 620px; margin-top: 2px; color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con-settings-control { display: flex; justify-content: flex-end; gap: 8px; }
+.con-settings-more { grid-column: 1 / -1; }
+.con-settings-more:empty { display: none; }
+.con .con-settings-more > p { max-width: 720px; padding: 8px 0 0; color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con .con-settings-more > .con-settings-missed { color: var(--warn); font-weight: 600; }
+.con .con-settings-more > .con-settings-missed:empty { padding: 0; }
+/* A field gateway has no operation to stop: its row is left out with it. */
+.con-settings-row.is-wide:has(> .con-settings-control:empty) { display: none; }
+.con .con-settings .con-seg button[aria-disabled="true"] { color: var(--muted); cursor: default; }
+
+/* The switch: the word, then a square track with its knob on the side it is set to. */
+.con .con-settings-switch { display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap-2); padding: 0; background: none; color: var(--muted); font-size: var(--fs-2); font-weight: 600; }
+.con .con-settings-switch:hover:not([aria-disabled="true"]) { background: none; color: var(--ink); }
+.con-settings-track { position: relative; flex: none; width: 44px; height: 24px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper-3); }
+.con-settings-track > span { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 1px; background: var(--muted); }
+.con .con-settings-switch[aria-checked="true"] { color: var(--accent-ink); font-weight: 700; }
+.con-settings-switch[aria-checked="true"] .con-settings-track { border-color: var(--accent); background: var(--accent); }
+.con-settings-switch[aria-checked="true"] .con-settings-track > span { left: 22px; background: var(--on-accent); }
+.con .con-settings-switch[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.con-settings-switch[aria-disabled="true"] .con-settings-track { border-color: var(--line-strong); background: var(--paper-2); }
+.con-settings-switch[aria-disabled="true"] .con-settings-track > span { background: var(--line-strong); }
+.con .con-settings-word { min-width: 24px; text-align: right; }
+.con-settings-track > span { transition: left 0.12s; }
+
+/* The farm's operation (OperatingPanel.tsx): how it stands, then what can be done about it. */
+.con-op-manage { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px; }
+.con .con-op-state { color: var(--muted); font-size: var(--fs-2); }
+.con-op-state:focus { outline: none; }
+.con-op-state:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.con-op-state strong { margin-left: 4px; color: var(--ink); font-weight: 700; }
+.con-op-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.con .con-op-manage .is-stop, .con .con-op-manage .is-stop:hover:not(:disabled) { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
+.con .con-op-manage .con-btn[aria-disabled="true"], .con .con-op-manage .con-btn[aria-disabled="true"]:hover { border-color: var(--line); background: var(--paper-2); color: var(--muted); cursor: default; }
+/* As wide as the controls above it, never wider. */
+.con .con-op-note { width: 0; min-width: 100%; color: var(--ink); font-size: var(--fs-1); line-height: 1.55; text-align: right; }
+
+/* The form for the farm's place, in the row that names it. */
+.con-settings-place { padding: 12px 0 4px; }
+.con-settings-where { display: grid; gap: 12px; }
+.con-settings-places { display: flex; flex-wrap: wrap; gap: 8px; }
+.con-settings-fields { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 12px; }
+.con .con-settings-fields label { color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+.con .con-settings-fields input { display: block; width: 100%; min-height: var(--tap-2); margin: 4px 0 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-2); font-weight: 400; }
+.con .con-settings-where > .con-btn { justify-self: start; width: auto; margin: 0; }
+
+/* The review tools, folded at the end: one line each. */
+.con-settings-tools { margin-top: 32px; border-top: 1px solid var(--line-strong); }
+.con .con-settings-dev { margin: 0; padding: 0; border: 0; background: none; }
+.con .con-settings-dev > summary { min-height: 48px; padding: 0; color: var(--muted); font-size: var(--fs-2); font-weight: 600; }
+.con .con-settings-dev > summary::after { width: 7px; height: 7px; margin: -4px 6px 0 auto; border-width: 0 1.75px 1.75px 0; border-color: currentColor; transform: rotate(45deg); }
+.con .con-settings-dev[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.con .con-settings-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: max(44px, var(--tap-2)); margin: 0; padding: 6px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--ink); font-size: var(--fs-2); font-weight: 600; text-align: left; text-decoration: none; }
+.con .con-settings-line:is(button, a):hover { background: var(--paper-2); }
+.con .con-settings-line .fm-icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.con .con-settings-line.is-check { justify-content: flex-start; }
+.con .con-settings-line.is-check input { width: 20px; height: 20px; min-height: 0; margin: 0; }
+.con .con-settings-line.is-fact { justify-content: flex-start; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+
+@media (max-width: 899px) {
+  .con-settings-sheet > div { padding-inline: 16px; }
+  .con .con-settings .con-settings-replay { padding-inline: 16px; }
+  .con .con-settings :is(.con-seg button, .con-btn, .con-settings-switch, .con-settings-jump button, .con-settings-fields input) { min-height: var(--tap-2); }
+  .con .con-settings .con-settings-fields input { font-size: var(--fs-3); }
+}
+@media (max-width: 599px) {
+  .con-settings-jump { flex: 1 0 100%; justify-content: space-between; margin: 0 -8px; }
+  .con .con-settings-jump button { min-width: var(--tap-2); padding: 0 8px; }
+  .con-settings-row { gap: 8px 16px; }
+  /* No keys to press on a phone. */
+  .con-settings-row.is-keys { display: none; }
+  /* A control wider than a switch goes under its name. */
+  .con-settings-row:is(.is-wide, :has(.con-seg)) { grid-template-columns: minmax(0, 1fr); }
+  .con-settings-row:is(.is-wide, :has(.con-seg)) .con-settings-control { justify-content: flex-start; }
+  .con-op-manage { justify-content: flex-start; }
+  .con .con-op-note { text-align: left; }
+  .con-settings .con-seg { width: 100%; }
+  .con .con-settings .con-seg button { flex: 1; justify-content: center; padding: 0 8px; }
+  .con-settings .con-settings-fields { grid-template-columns: 1fr 1fr; }
+  .con-settings .con-settings-fields label:first-child { grid-column: 1 / -1; }
+}

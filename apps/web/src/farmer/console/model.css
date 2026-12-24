@@ -1,0 +1,66 @@
+/* A 3D view: the drawing with the names that stand over it, and a strip under it that says what it rests on and turns it. */
+.con-model { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) max-content; background: var(--stage); }
+.con-model-view { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+/* The drawing and the names over it come together, once it stands. */
+.con-model:not([data-ready="true"]) .con-model-view > :not(.con-model-opening) { visibility: hidden; }
+.con-model-view:focus { outline: none; }
+.con-model-view:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.con-model-view > canvas { position: absolute; inset: 0; display: block; outline: none; touch-action: none; }
+.con-model-no { position: absolute; top: 0; left: 0; z-index: 1; color: var(--stage-ink); font-size: var(--fs-1); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; paint-order: stroke; -webkit-text-stroke: 4px var(--stage); pointer-events: none; }
+.con .con-model-zone, .con .con-model-ask { position: absolute; top: 0; left: 0; z-index: 2; display: inline-flex; gap: 0; min-height: 26px; padding: 0; border: 0; border-radius: 0; background: var(--stage-run); color: var(--stage-on-run); font-size: var(--fs-1); font-weight: 700; line-height: 26px; white-space: nowrap; }
+/* The plates are small so they cover little; the area that can be pressed is not. */
+.con-model-zone::after, .con-model-ask::after { content: ""; position: absolute; inset: -8px -6px; }
+.con-model-zone b, .con-model-zone em { padding: 0 9px; font-style: normal; font-weight: 700; }
+.con-model-zone.is-danger em { background: var(--lamp-danger); color: var(--on-danger); }
+.con-model-zone.is-attention em { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+.con .con-model-zone[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.con .con-model-zone:hover, .con .con-model-ask:hover { text-decoration: underline; text-underline-offset: 3px; }
+.con .con-model-ask { padding: 0 9px; border: 1px solid var(--lamp-warn); background: var(--stage-warn-fill); color: var(--stage-warn); line-height: 24px; }
+.con .con-model-ask.is-silent { border-color: var(--stage-line); background: var(--stage); color: var(--stage-muted); }
+/* Over the whole view: a house without its beds is not shown as if that were the farm. */
+.con .con-model-wait { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; background: var(--stage); color: var(--stage-ink); text-align: center; font-variant-numeric: tabular-nums; }
+.con-model-wait > span { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/* No close-up of a tier while there is no drawing of it. */
+.con-stage:has(.con-model-wait[role="alert"]) .con-place-tools > [aria-pressed] { display: none; }
+.con-model-foot { position: relative; display: flex; align-items: center; gap: 4px 12px; min-height: 49px; padding: 4px 12px 4px 20px; border-top: 1px solid var(--line); background: var(--paper); color: var(--muted); font-size: var(--fs-1); }
+.con-model-foot > div:first-child { flex: 1 1 auto; min-width: 0; }
+.con-model-foot > span, .con-model-foot .con-btn { flex: none; }
+.con-model-tools { display: flex; flex: none; gap: 12px; }
+/* In a low window the strip stays at its foot, so the buttons can be reached without scrolling away from what they turn. */
+@media (min-width: 600px) { .con .con-model-foot { position: sticky; bottom: 0; z-index: 3; } }
+.con-model-steer { display: flex; }
+.con .con-model-steer .con-btn + .con-btn { margin-left: -1px; }
+@media (max-width: 899px) {
+  .con-model-foot { padding: 4px 12px 4px 16px; }
+  .con-model-foot .con-stage-notes { padding: 0; }
+  .con .con-model-steer .con-btn { width: var(--tap-2); min-height: var(--tap-2); }
+}
+@media (max-width: 599px) {
+  .con-model-foot > span { display: none; }
+  /* The words need the strip's width: the buttons stand on the drawing, in the corner a thumb reaches. */
+  .con-model-tools { position: absolute; right: 8px; bottom: calc(100% + 8px); z-index: 3; gap: 8px; }
+  /* Nothing to say: the drawing takes the strip's place. */
+  .con-model-foot:has(> div:first-child:empty) { min-height: 0; padding: 0; border: 0; }
+}
+
+/* What the zone reports, beside the bed, on a line to the part it is about. */
+.con .con-cue { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--stage-line); border-radius: 0; background: var(--stage); color: var(--stage-ink); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; transform: translateY(-50%); }
+.con .con-cue[data-side="left"] { transform: translate(-100%, -50%); }
+.con .con-cue[data-side="corner"] { transform: none; }
+.con-cue[data-side="corner"]::after { display: none; }
+.con-cue::after { content: ""; position: absolute; top: 50%; width: var(--lead, 20px); border-top: 1px solid currentColor; pointer-events: none; }
+.con-cue[data-side="right"]::after { right: 100%; }
+.con-cue[data-side="left"]::after { left: 100%; }
+/* The plate stays small so it covers little; the area that can be pressed is not. */
+.con-cue::before { content: ""; position: absolute; inset: -6px 0; }
+@media (max-width: 899px) {
+  .con-cue::before { inset: -8px 0; }
+  .con-model-zone::after, .con-model-ask::after { inset: -10px -6px; }
+}
+.con-cue .fm-icon { width: 16px; height: 16px; flex-basis: 16px; }
+.con .con-cue.is-attention { border-color: var(--lamp-warn); background: var(--stage-warn-fill); color: var(--stage-warn); }
+.con .con-cue.is-danger { border-color: var(--lamp-danger); color: var(--stage-danger); }
+.con .con-cue.is-said { margin: 0; pointer-events: none; }
+.con .con-cue[data-side="corner"].is-said { left: 12px; top: 12px; }
+.con .con-cue:hover { text-decoration: underline; text-underline-offset: 3px; }
+.con .con-tier-tag { position: absolute; z-index: 3; margin: 0; padding: 0 9px; background: var(--stage-run); color: var(--stage-on-run); font-size: var(--fs-1); line-height: 26px; white-space: nowrap; transform: translateY(-50%); pointer-events: none; }

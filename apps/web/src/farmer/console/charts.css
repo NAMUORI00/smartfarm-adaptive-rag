@@ -1,0 +1,41 @@
+/* Charts: hairlines one step off the surface, two-pixel data, words in ink. */
+.con-chart { position: relative; min-width: 0; }
+.con-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.con-chart svg { display: block; touch-action: pan-y; }
+.con-chart text { fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.con-chart-grid { stroke: var(--grid); stroke-width: 1; }
+.con-chart-grid.is-hour { opacity: 0.75; }
+.con-chart-band { fill: var(--band); }
+.con-chart-bandline { stroke: var(--band-line); stroke-width: 1; }
+.con-chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.con-chart-line.is-under { stroke-width: 4.5; }
+.con-chart-line.is-spark { stroke: var(--ink); stroke-width: 1.5; }
+/* A zone's colour, and from the third on its stroke too: dashes, then dots, so no two are told apart by hue alone. */
+.con-chart-line:is(.is-z1, .is-z4) { stroke: var(--zone-1); }
+.con-chart-line:is(.is-z2, .is-z5) { stroke: var(--zone-2); }
+.con-chart-line:is(.is-z3, .is-z6) { stroke: var(--zone-3); }
+.con-chart-line.is-z3 { stroke-dasharray: 7 5; }
+.con-chart-line:is(.is-z4, .is-z5, .is-z6) { stroke-dasharray: 0.1 5; }
+.con-chart-dot { stroke: var(--paper); stroke-width: 2; }
+.con-chart-dot.is-spark { fill: var(--ink); stroke-width: 0; }
+.con-chart-dot:is(.is-z1, .is-z4) { fill: var(--zone-1); }
+.con-chart-dot:is(.is-z2, .is-z5) { fill: var(--zone-2); }
+.con-chart-dot:is(.is-z3, .is-z6) { fill: var(--zone-3); }
+.con-chart-mark { stroke: var(--line-strong); stroke-width: 1; }
+.con-chart-cursor { stroke: var(--ink); stroke-width: 1; }
+.con-chart text.con-chart-end { fill: var(--ink); }
+.con-chart .con-chart-end-name { fill: var(--muted); }
+.con-chart .con-chart-end-value { font-size: 14px; font-weight: 700; }
+.con-linekey { display: inline-block; flex: none; width: 16px; height: 0; border-top: 3px solid var(--zone-1); }
+.con-linekey:is(.is-z2, .is-z5) { border-top-color: var(--zone-2); }
+.con-linekey:is(.is-z3, .is-z6) { border-top-color: var(--zone-3); }
+.con-linekey.is-z3 { border-top-style: dashed; }
+.con-linekey:is(.is-z4, .is-z5, .is-z6) { border-top-style: dotted; }
+.con-chart-tip { position: absolute; top: 6px; z-index: 6; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--ink); background: var(--paper); color: var(--muted); font-size: var(--fs-1); white-space: nowrap; pointer-events: none; }
+.con-chart-tip time { display: block; margin-bottom: 2px; color: var(--muted); font-size: var(--fs-1); }
+.con-chart-tip span { display: flex; align-items: center; gap: 7px; }
+.con-chart-tip b { color: var(--ink); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con .con-chart-none { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 20px; color: var(--muted); font-size: var(--fs-2); text-align: center; }
+.con-spark { display: inline-block; vertical-align: middle; }
+
+.con-lane-line { stroke: var(--grid); stroke-width: 1; }

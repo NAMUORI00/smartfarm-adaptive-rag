@@ -1,0 +1,46 @@
+/* One alert's handling: the card in the zone's column, and the parts the log
+   shares with it (the step line, the evidence, the file). */
+.con-case { padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
+.con .con-case { padding: 14px 0 6px; }
+.con-case > header { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+.con .con-case h4 { margin: 0; font-size: var(--fs-2); font-weight: 700; line-height: 1.4; }
+.con-case-state { flex: none; font-size: var(--fs-2); font-weight: 600; white-space: nowrap; }
+.con-case-state.is-danger { color: var(--danger); }
+.con-case-state.is-attention { color: var(--warn); }
+.con-case-state.is-ok { color: var(--ok-ink); }
+.con-case-state.is-info, .con-case-state.is-plain { color: var(--muted); }
+.con .con-case-since { margin: 2px 0 10px; color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+
+/* Four places of equal width, so the same step stands in the same place on every card. */
+.con-case-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 6px; margin: 0; padding: 0; list-style: none; }
+.con-case-steps li { display: grid; align-content: start; gap: 1px; min-width: 0; padding-top: 9px; border-top: 1px solid var(--line-strong); color: var(--muted); font-size: var(--fs-1); line-height: 1.35; }
+.con-case-steps li.is-done { padding-top: 7px; border-top: 3px solid var(--stage-run); }
+.con-case-steps b { font-size: var(--fs-2); font-weight: 600; }
+.con-case-steps .is-done b { color: var(--ink); font-weight: 700; }
+.con .con-case-steps time { display: block; color: var(--ink); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-case-steps span { overflow-wrap: anywhere; }
+
+.con .con-case details { margin-top: 10px; border-top: 1px solid var(--line); }
+.con .con-case summary { min-height: max(44px, var(--tap-2)); padding: 0; color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; }
+.con .con-case summary::after { content: none; }
+.con-case summary .fm-icon { width: 16px; height: 16px; flex: none; margin-left: auto; color: var(--muted); transform: rotate(90deg); }
+.con-case details[open] > summary .fm-icon { transform: rotate(-90deg); }
+.con-case details > p { padding-bottom: 10px; }
+.con-case-entries { display: grid; gap: 6px; margin: 0; padding: 0 0 12px; list-style: none; }
+.con-case-entries li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 12px; align-items: baseline; }
+.con .con-case-entries time { display: inline; color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+
+.con-case-evidence { margin: 0; padding: 0; border-top: 1px solid var(--line); list-style: none; }
+.con-case-evidence li { display: flex; align-items: center; min-height: 40px; border-bottom: 1px solid var(--line); }
+.con .con-case-evidence .con-link, .con .con-case-evidence a { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 40px; padding: 8px 0; color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.con-case-evidence .fm-icon { width: 16px; height: 16px; flex: none; }
+
+/* Pressed once: no longer a button to look at, still one to stand on. */
+.con .con-btn.con-case-seen[aria-disabled="true"], .con .con-btn.con-case-seen[aria-disabled="true"]:hover { border-color: var(--line); background: var(--paper); color: var(--muted); cursor: default; }
+
+.con-case-file { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 12px 0; }
+.con-case-file span { color: var(--muted); font-size: var(--fs-2); }
+
+@media (max-width: 899px) {
+  .con-case-evidence li, .con .con-case-evidence .con-link, .con .con-case-evidence a, .con .con-case-file .con-btn { min-height: var(--tap-2); }
+}

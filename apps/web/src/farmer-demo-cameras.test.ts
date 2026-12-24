@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { cameraFinding, cameraCounts, liveMultiview, liveQuestion, multiviewDecision } from "./farmer/demo-cameras.ts";
 import type { LiveCameraAnswer } from "./farmer/assist-api.ts";
 import type { DemoCameraManifest } from "./farmer/demo-cameras.ts";
@@ -64,4 +64,15 @@ test("the multi-camera question read now rests on the camera that answered", () 
   assert.equal(candidates[0].question.question_ko, m.question_ko);
   // Until both cameras reply, only the replied ones are listed and nothing is chosen from the missing one.
   assert.equal(liveMultiview(m, manifest.cameras, { "cam-a1": results["cam-a1"] }).chosen, null);
+});
+
+// The recording is kept on the demo branch only.
+const recording = existsSync(new URL("../public/demo-data/manifest.json", import.meta.url));
+test("a camera has one name on the plan, in its own view and in the records", { skip: recording ? false : "the recording is on the demo branch" }, () => {
+  const recorded = (file: string) => JSON.parse(readFileSync(new URL(`../public/demo-data/${file}`, import.meta.url), "utf8"));
+  const feeds = recorded(recorded("manifest.json").get["/v1/video/cameras"].file).cameras as { id: string; title: string; title_en: string }[];
+  for (const f of feeds) {
+    const c = manifest.cameras.find((x) => x.id === f.id);
+    assert.deepEqual([c?.label_ko, c?.label_en], [f.title, f.title_en], f.id);
+  }
 });

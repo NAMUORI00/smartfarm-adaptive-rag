@@ -1,0 +1,96 @@
+/* The search box: one plate over the console, a line to type on, and what was
+   found under the names the screens use. The chosen row is blue; a machine
+   keeps the plate it has on the plan, filled while it runs. */
+.con-finder { position: fixed; inset: 0; z-index: 70; display: grid; justify-items: center; align-content: start; padding: 72px 24px 24px; background: color-mix(in srgb, var(--bar) 45%, transparent); }
+.con-finder-box { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(640px, 100%); max-height: min(680px, calc(100dvh - 96px)); border: 1px solid var(--ink); background: var(--paper); color: var(--ink); }
+
+.con-finder-head { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 9px 0 20px; border-bottom: 2px solid var(--accent); }
+.con-finder-head > .fm-icon { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.con .con-finder-head input { flex: 1; width: auto; min-width: 0; min-height: 48px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font-size: var(--fs-4); }
+.con .con-finder-head input:focus-visible { outline: none; }
+.con .con-finder-head input::placeholder { color: var(--faint); font-size: var(--fs-3); opacity: 1; }
+.con .con-btn.con-finder-close { border-color: transparent; background: none; color: var(--muted); }
+.con .con-btn.con-finder-close:focus-visible { outline-offset: -2px; }
+
+.con-finder-body { display: flex; flex-direction: column; min-height: 0; }
+.con-finder-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.con-finder-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.con-finder-group { padding: 0 0 6px; }
+.con-finder-group + .con-finder-group { border-top: 1px solid var(--line); }
+.con-finder-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 11px 20px 5px; color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+.con .con-finder-title small { display: inline; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+
+.con-finder-row { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-auto-columns: max-content; grid-auto-flow: column; align-items: center; gap: 0 12px; min-height: max(44px, var(--tap-2)); padding: 4px 20px 4px 16px; scroll-margin: max(44px, var(--tap-2)) 0 8px; cursor: pointer; }
+.con-finder-row.is-active { background: var(--accent-soft); outline: 1px solid var(--accent); outline-offset: -1px; }
+.con-finder-mark { display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); }
+.con-finder-mark .fm-icon { width: 18px; height: 18px; }
+.con-finder-mark.is-plate { border: 1px solid var(--stage-line); background: var(--stage-fill); }
+.con-finder-mark.is-plate.is-on { border-color: var(--stage-run); background: var(--stage-run); color: var(--stage-on-run); }
+.con-finder-mark.is-plate.is-attention { border-color: var(--lamp-warn); background: var(--stage-warn-fill); color: var(--stage-warn); }
+.con-finder-mark.is-pin { width: 22px; height: 22px; margin: 0 3px; background: var(--stage-run); color: var(--stage-on-run); font-size: var(--fs-1); font-weight: 700; }
+.con-finder-mark.is-pin.is-danger { background: var(--lamp-danger); color: var(--on-lamp-danger); }
+.con-finder-mark.is-pin.is-attention { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+
+.con-finder-name { display: flex; align-items: baseline; gap: 10px; font-size: var(--fs-3); }
+.con-finder-label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.con-finder-name b { font-weight: 700; }
+.con-finder-name .con-tag { flex: none; align-self: center; }
+/* The place keeps up to 46% of the line, and all it needs when the name is short. */
+.con-finder-where { flex: 1 0 46%; max-width: max-content; overflow: hidden; color: var(--muted); font-size: var(--fs-1); text-overflow: ellipsis; white-space: nowrap; }
+.con-finder-where.is-why { flex: 1 1 0; max-width: none; }
+.con-finder-where b { color: var(--ink); }
+.con-finder-state { max-width: 300px; font-size: var(--fs-2); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.con-finder-state > span { display: inline-block; }
+.con-finder-state.is-plain, .con-finder-state.is-info { font-weight: 400; }
+.con-finder-state.is-ok { color: var(--ok-ink); }
+.con-finder-state.is-attention { color: var(--warn); }
+.con-finder-state.is-danger { color: var(--danger); }
+.con-finder-box.is-stale .con-finder-state.is-plain { color: var(--muted); }
+.con-finder kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--muted); font-family: inherit; font-size: var(--fs-1); font-weight: 400; }
+.con-finder-row.is-more .con-finder-name { color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; }
+.con-finder-row.is-more .con-finder-mark { color: var(--accent-ink); }
+
+.con-finder-none { display: grid; gap: 4px; padding: 22px 20px 16px; color: var(--muted); font-size: var(--fs-2); }
+.con-finder-none strong { color: var(--ink); font-size: var(--fs-3); overflow-wrap: anywhere; }
+.con-finder-row.is-ask { margin-bottom: 14px; }
+.con .con-finder-read { padding: 11px 20px 0; color: var(--muted); font-size: var(--fs-1); }
+
+.con-finder-foot { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; min-height: 44px; padding: 4px 20px; border-top: 1px solid var(--line-strong); color: var(--muted); font-size: var(--fs-1); }
+.con-finder-again { display: flex; align-items: center; gap: 8px; }
+.con .con-finder-foot .con-link { font-size: var(--fs-1); }
+.con-finder-keys { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.con-finder-keys kbd:not(:first-child, :nth-child(2)) { margin-left: 10px; }
+
+/* The card of keys: the same window, two lists beside each other. */
+.con .con-finder-head h2 { flex: 1; margin: 0; font-size: var(--fs-4); font-weight: 700; }
+.con-finder-help .con-finder-head { border-bottom-color: var(--line-strong); border-bottom-width: 1px; }
+.con-finder-card { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 20px 12px; gap: 0 32px; }
+.con .con-finder-card h3 { margin: 0; padding: 12px 0 6px; color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+.con-finder-card dl { margin: 0; }
+.con-finder-card dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; border-top: 1px solid var(--line); font-size: var(--fs-3); }
+.con-finder-card dt, .con-finder-card dd { margin: 0; }
+.con-finder-card dd { display: flex; gap: 4px; }
+.con-finder-card .is-off { color: var(--muted); }
+.con-finder-card .is-off kbd { border-style: dashed; }
+
+@media (max-width: 899px) {
+  .con-finder-row { min-height: 48px; }
+  .con .con-btn.con-finder-close { width: var(--tap); min-height: var(--tap); }
+}
+/* A phone gives the box the whole screen, as high as the keyboard leaves it, and puts the place under the name. */
+@media (max-width: 599px) {
+  .con-finder { padding: 0; }
+  .con-finder-box { width: 100%; height: var(--con-finder-h, 100dvh); max-height: none; border: 0; }
+  .con-finder-head { padding: 0 4px 0 16px; }
+  .con .con-finder-head input { font-size: var(--fs-3); }
+  .con-finder-title { padding-inline: 16px; }
+  .con-finder-row { min-height: 56px; padding: 6px 16px 6px 12px; }
+  .con-finder-row.is-more { min-height: 48px; }
+  .con-finder-name { flex-wrap: wrap; gap: 0 8px; }
+  /* The end of a title often says what is wrong, so on a phone it takes a second line instead of being cut. */
+  .con-finder-label { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; white-space: normal; }
+  .con-finder-where, .con-finder-where.is-why { flex: 1 0 100%; max-width: 100%; }
+  .con-finder-state { max-width: 42vw; font-size: var(--fs-1); }
+  .con-finder-none, .con .con-finder-read, .con-finder-foot { padding-inline: 16px; }
+  .con-finder-card { grid-template-columns: 1fr; align-content: start; padding-inline: 16px; }
+}

@@ -12,7 +12,7 @@ const turn = (over: Partial<AdvisorTurn>): AdvisorTurn => ({
   id: "t", userMessage: { id: "u", role: "user", content: "온도 센서 고장 점검 방법", createdAt: "" } as AdvisorTurn["userMessage"],
   assistantMessage: { id: "a", role: "assistant", content: "## 판단\n- 센서 하나만 급격히 오르면 센서 점검을 우선한다. (고추냉이 A동 근권·관수 대응 SOP)\n- 잎이 황변하면서 고사한다. (고추냉이 재배 기술 자료)", createdAt: "" } as AdvisorTurn["assistantMessage"],
   evidence: [ev({ id: "1" }), ev({ id: "2", source: "고추냉이 A동 근권·관수 대응 SOP", sourceKind: "private_knowledge", score: 0.0164 }), ev({ id: "3", source: "현장 사례" }), ev({ id: "4", sourceKind: "private_simulation", source: "1구역 최신 근권 온도", score: 0.9 })],
-  execution: { provider: "local", privacy: "local_only" }, retrieval: { runId: null, backend: null, candidateCount: 2145, returnedCount: 5, queryScope: null, channels: ["dense: 2145", "sparse: 15", "graph: 15"], route: { mode: "qact", path: ["dense", "sparse", "graph"], weights: { dense: 0.3, sparse: 0.3, graph: 0.4 }, reason: null, profileState: "valid", graphReason: null } },
+  execution: { provider: "local", privacy: "local_only", requestedModel: null, requestedServiceTier: null, model: null, serviceTier: null, fallbackReason: null }, retrieval: { runId: null, backend: null, candidateCount: 2145, returnedCount: 5, queryScope: null, channels: ["dense: 2145", "sparse: 15", "graph: 15"], route: { mode: "qact", path: ["dense", "sparse", "graph"], weights: { dense: 0.3, sparse: 0.3, graph: 0.4 }, reason: null, profileState: "valid", graphReason: null } },
   responseId: "r", controlDrafts: [], toolTrace: null, agentRun: null, queryContext: null, status: "complete", error: null, ...over,
 });
 

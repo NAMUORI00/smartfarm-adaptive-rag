@@ -47,7 +47,7 @@ export function usePrefs() {
     document.documentElement.dataset.fmTheme = resolved;
     document.documentElement.style.colorScheme = resolved;
     document.documentElement.lang = lang;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#161b19" : "#f1f2ee");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#0f1214" : "#2e363b");
   }, [resolved, lang]);
   return { theme: choice, resolved, lang, setTheme, setLang };
 }
@@ -66,14 +66,14 @@ export function Prefs({ compact = false }: { compact?: boolean }) {
         title={L(next === "dark" ? "어두운 화면" : "밝은 화면", next === "dark" ? "Dark mode" : "Light mode")}
       >
         <FarmIcon name={resolved === "dark" ? "sun" : "moon"} />
-        {!compact && <span>{resolved === "dark" ? L("라이트", "Light") : L("다크", "Dark")}</span>}
+        {!compact && <span>{resolved === "dark" ? L("밝은 화면", "Light") : L("어두운 화면", "Dark")}</span>}
       </button>
       {/* Phones: one button that switches to the other language. */}
       <button
         type="button"
         className="fm-prefs-lang-toggle"
         onClick={() => setLang(lang === "ko" ? "en" : "ko")}
-        aria-label={lang === "ko" ? "Switch to English" : "한국어로 전환"}
+        aria-label={lang === "ko" ? "EN, switch to English" : "KO, 한국어로 전환"}
         lang={lang === "ko" ? "en" : "ko"}
       >
         {lang === "ko" ? "EN" : "KO"}

@@ -23,3 +23,9 @@ test('mode, fault, permission and related incident changes invalidate confirmati
   assert.notEqual(baseline, deviceRevision(fan, {...snapshot, alerts:[{zoneId:'zone-a',status:'new',occurrenceId:'new-event'}] as DashboardSnapshot['alerts']}))
   assert.equal(baseline, deviceRevision(fan, {...snapshot, alerts:[{zoneId:'zone-b',status:'new',occurrenceId:'other-event'}] as DashboardSnapshot['alerts']}))
 })
+
+test('the order the alerts come in does not change a confirmation, and another alert does', () => {
+  const alerts = (...ids: string[]) => ({...snapshot, alerts: ids.map((occurrenceId) => ({zoneId:'zone-a', status:'new', occurrenceId})) as DashboardSnapshot['alerts']})
+  assert.equal(deviceRevision(fan, alerts('a', 'b', 'c')), deviceRevision(fan, alerts('c', 'a', 'b')))
+  assert.notEqual(deviceRevision(fan, alerts('a', 'b')), deviceRevision(fan, alerts('a', 'c')))
+})

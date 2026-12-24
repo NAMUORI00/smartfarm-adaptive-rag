@@ -9,8 +9,6 @@ import { L } from "./i18n.ts";
  */
 
 export type Lane = "screen" | "ai" | "server" | "field";
-/** Top to bottom: toward the person at the top, the greenhouse at the bottom. */
-export const LANE_ORDER: Lane[] = ["screen", "ai", "server", "field"];
 
 export function laneName(lane: Lane): string {
   return { screen: L("농부 화면", "Farmer's screen"), ai: L("AI 모델", "AI models"), server: L("운영 서버", "Operations server"), field: L("농장 현장", "On site") }[lane];
@@ -144,6 +142,10 @@ export type Box = { x: number; y: number; w: number; h: number };
  * - `across`: along the source lane, then up or down into the target;
  * - `rise`: up or down out of the source, then along the target lane into it;
  * - `gap`: a turn in the gap before the target (the fallback, no room for a label).
+ *
+ * The figures now draw their arrows in the style sheet, box to box. This and
+ * `routePath` are kept with their tests for a figure that has to wire boxes
+ * further apart, which the style sheet cannot do.
  */
 export type RouteKind = "column" | "straight" | "across" | "rise" | "gap";
 

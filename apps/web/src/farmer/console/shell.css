@@ -1,0 +1,237 @@
+/* The frame of the console: the bar at the top, the work area, one column at
+   its right for the brief or the chosen place, and one more for the advisor.
+   Every part is a plate against the next with a single line between. */
+.farmer-workspace.con {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: 56px minmax(0, 1fr);
+  gap: 0;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.con > .con-bar { grid-column: 1 / -1; grid-row: 1; }
+.farmer-workspace.con > .fm-world { position: relative; display: flex; flex-direction: column; grid-column: 1; grid-row: 2; min-height: 0; overflow: hidden; background: var(--paper); }
+.con > .fm-chat { grid-column: 3; grid-row: 2; }
+
+/* ------------------------------------------------------------- top bar */
+.con-bar { position: relative; z-index: 40; display: flex; align-items: stretch; gap: 0; height: 56px; background: var(--bar); color: var(--bar-ink); }
+.con .con-bar button { height: 56px; min-height: 56px; padding: 0 14px; border-radius: 0; background: none; color: var(--bar-muted); font-size: var(--fs-2); font-weight: 600; white-space: nowrap; }
+.con .con-bar button:hover:not(:disabled) { background: var(--bar-hover); color: var(--bar-ink); }
+.con .con-bar button:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: -4px; }
+/* What is open on the bar is cut from the page's paper, where the bar's own white ring is lost. */
+.con .con-bar :is([aria-current="page"], .con-set[aria-pressed="true"], .con-chat-btn[aria-expanded="true"]):focus-visible { outline-color: var(--accent); }
+.con .con-bar .con-home { width: 52px; padding: 0; justify-content: center; border-right: 1px solid var(--bar-line); }
+.con-nav, .con-tools, .con .con-farm, .con .con-home { flex: none; }
+.con .con-farm { position: relative; align-self: center; margin: 0; padding: 0 20px 0 16px; color: var(--bar-ink); font-size: var(--fs-3); font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.con-farm > b { display: none; }
+
+/* Sections: the open one is cut from the plate below it, like the tab of a folder. */
+.con-nav { display: flex; align-items: stretch; }
+.con .con-nav button { position: relative; gap: 7px; padding: 0 15px; font-size: var(--fs-3); }
+.con .con-nav button[aria-current="page"],
+.con .con-nav button[aria-current="page"]:hover { background: var(--paper); color: var(--ink); font-weight: 700; }
+.con .con-bar .con-set[aria-pressed="true"],
+.con .con-bar .con-set[aria-pressed="true"]:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
+/* In the dark the bar and the page are close: a line along the top says which one is open. */
+.con[data-theme="dark"] .con-bar :is(.con-nav button[aria-current="page"], .con-set[aria-pressed="true"]) { box-shadow: inset 0 3px 0 var(--accent-ink); }
+.con-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--radius); background: var(--bar-hover); color: var(--bar-ink); font-size: var(--fs-1); font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.con-count.is-warn { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+.con-nav button[aria-current="page"] .con-count:not(.is-warn) { background: var(--paper-3); color: var(--ink); }
+/* What a number counts. Read out always; seen under its tab when the tab is pointed at or reached with the keys. */
+.con-count-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.con-nav button:is(:hover, :focus-visible) > .con-count-said { top: 100%; left: 0; width: auto; height: auto; padding: 7px 12px; border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); font-size: var(--fs-1); font-weight: 600; clip-path: none; }
+/* After a tap the pointer is taken to rest there: nothing stays hanging over the page. */
+@media (hover: none) { .con-nav button:hover:not(:focus-visible) > .con-count-said { clip-path: inset(50%); } }
+
+.con-tools { display: flex; align-items: stretch; margin-left: auto; }
+.con .con-tools > button { border-left: 1px solid var(--bar-line); }
+.con .con-tools > .is-icon { width: 48px; padding: 0; justify-content: center; }
+.con .con-search { gap: 10px; min-width: 176px; justify-content: flex-start; font-weight: 400; }
+.con-search kbd { margin-left: auto; padding: 2px 6px; border: 1px solid var(--bar-line); border-radius: var(--radius); color: var(--bar-muted); font-family: inherit; font-size: var(--fs-1); font-weight: 400; }
+.con .con-alarm { gap: 8px; color: var(--bar-ink); }
+.con .con-alarm b { font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.con .con-alarm.is-danger, .con .con-bar .con-alarm.is-danger:hover:not(:disabled) { background: var(--lamp-danger); color: var(--on-lamp-danger); }
+.con .con-alarm.is-attention, .con .con-bar .con-alarm.is-attention:hover:not(:disabled) { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+.con .con-alarm.is-none { color: var(--bar-muted); font-weight: 400; }
+.con .con-alarm:focus-visible { outline-color: currentColor; }
+.con .con-live { gap: 9px; font-weight: 400; }
+.con-live b { color: var(--bar-ink); font-weight: 600; }
+.con-live time { display: inline; color: var(--bar-muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con .con-chat-btn { gap: 8px; color: var(--bar-ink); }
+.con .con-chat-btn[aria-expanded="true"] { background: var(--paper); color: var(--ink); }
+.con .con-bar .fm-prefs { display: flex; align-items: stretch; gap: 0; border-left: 1px solid var(--bar-line); }
+.con .con-bar .fm-prefs-theme .fm-icon { color: inherit; }
+.con .con-bar .fm-prefs-theme { width: 48px; color: var(--bar-muted); padding: 0; justify-content: center; border: 0; }
+.con .con-bar .fm-prefs-lang { display: flex; align-items: stretch; border: 0; border-left: 1px solid var(--bar-line); background: none; }
+.con .con-bar .fm-prefs-lang button { padding: 0 11px; border: 0; background: none; font-size: var(--fs-1); }
+.con .con-bar .fm-prefs-lang button[aria-pressed="true"] { background: var(--bar-hover); color: var(--bar-ink); }
+.con .con-bar .fm-prefs-lang-toggle { display: none; }
+
+/* Off screen until the keyboard reaches it. */
+.farmer-workspace.con > .con-skip { position: absolute; top: 8px; left: 8px; z-index: 80; min-height: var(--tap); padding: 0 20px; border: 2px solid var(--accent); background: var(--paper); color: var(--ink); font-weight: 700; transform: translateY(-200%); }
+.farmer-workspace.con > .con-skip:focus-visible { transform: none; }
+.farmer-workspace.con > .fm-world:focus { outline: none; }
+.farmer-workspace.con > .fm-world:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ------------------------------------------------------- the place line */
+/* On a bed, a device or a phone's zone: where this is, each step back, and how it is drawn. */
+.con-stage { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; background: var(--paper); }
+.con-stage > .con-stagebox { position: relative; flex: 1 1 auto; min-height: 0; background: var(--stage); }
+.con-place { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 57px; padding: 8px 20px 8px 8px; border-bottom: 1px solid var(--line); }
+.con-place ol { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+.con-place li { display: flex; align-items: center; min-width: 0; }
+.con-place li + li::before { content: "/" / ""; color: var(--faint); }
+.con .con-place li button { gap: 4px; min-height: var(--tap-2); padding: 0 12px; background: none; color: var(--accent-ink); font-size: var(--fs-2); font-weight: 600; white-space: nowrap; }
+@media (min-width: 600px) {
+  .con-place li.is-near .fm-icon { display: none; }
+}
+.con .con-place li button:hover { background: var(--paper-2); }
+.con .con-place h2 { margin: 0; padding: 0 12px; font-size: var(--fs-3); font-weight: 700; white-space: nowrap; }
+.con-place-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+/* Under the 3D: whose readings these are, what the plant size rests on, what a machine reaches. */
+.con-stage-notes { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; }
+.con-stage-notes .is-settling { color: var(--accent-ink); font-weight: 600; }
+.con-stage-notes .is-differs { color: var(--warn); font-weight: 600; }
+.con .con-stage-wait { position: absolute; inset: 0; display: grid; place-content: center; color: var(--stage-muted); }
+
+/* A notice belongs to the screen it is about, at its top, until it is read. */
+.con-notice { display: flex; flex: none; align-items: center; gap: 4px; min-height: 52px; padding: 5px 8px 5px 20px; border-bottom: 1px solid var(--line-strong); background: var(--paper-2); font-size: var(--fs-2); }
+.con .con-notice p { flex: 1 1 auto; min-width: 0; margin-right: 8px; }
+.con .con-notice button { flex: none; }
+.con .con-notice .con-btn.is-icon { border-color: transparent; background: none; color: var(--muted); }
+.con-panel-body > .con-notice { padding-inline: 20px 8px; }
+
+/* Nothing has arrived yet, or something stopped. */
+.con-waiting { display: grid; flex: 1 1 auto; grid-template-rows: auto auto minmax(0, 1fr); min-height: 320px; padding: 0 20px 20px; }
+.con .con-waiting p { padding: 14px 0; color: var(--muted); }
+.con-waiting > div:not(.is-plan) { display: grid; gap: 12px; padding: 12px 0 24px; }
+.con-waiting i { height: 22px; background: var(--paper-2); }
+.con-waiting .is-plan { border: 1px solid var(--line); background: var(--stage); }
+/* The layout alone is missing: the message stands where the drawing and its switches would. */
+.con-overview > :is(.con-waiting, .con-fault) { grid-row: 2 / 4; max-width: none; border-bottom: 1px solid var(--line-strong); }
+.con-overview > .con-waiting { grid-template-rows: auto minmax(0, 1fr); }
+.con-overview > .con-fault { padding: 28px 20px; }
+.con-overview > .con-fault > p { max-width: 640px; }
+/* A column that broke keeps its place and its paper. */
+.con:not(.con-alone) > .con-fault { grid-column: 2 / -1; grid-row: 2; width: 400px; border-left: 1px solid var(--line-strong); background: var(--paper); }
+.con:not(.con-alone) > .con-fault.is-whole { z-index: 1; grid-column: 1; width: auto; max-width: none; border-left: 0; }
+/* A window that could not open says so at the foot, over whatever is there. */
+.con .con-fault-line { position: fixed; inset: auto 0 0; z-index: 70; min-height: 64px; padding-bottom: calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--ink); border-bottom: 0; background: var(--paper); }
+.con-fault { display: grid; align-content: start; justify-items: start; gap: 10px; max-width: 640px; padding: 48px 24px; font-size: var(--fs-2); }
+.con-fault > strong { font-size: var(--fs-4); font-weight: 700; }
+.con .con-fault > p { color: var(--muted); }
+.con-fault > span { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.con-fault > details { margin-top: 10px; border: 0; color: var(--muted); }
+.con .con-fault summary { min-height: var(--tap-2); color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-fault code { font-size: var(--fs-1); overflow-wrap: anywhere; }
+
+/* A place just opened by its address: see "steady" in FarmerWorkspace.tsx. */
+.farmer-workspace.con.is-settling > .con-panel > .con-panel-body { visibility: hidden; }
+
+/* ------------------------------------------------------------- advisor */
+/* It is a part of the page: what the bar opens (alarms, search, the menu) comes out over it. */
+.farmer-workspace.con .fm-chat { z-index: 44; display: flex; flex-direction: column; width: 400px; min-height: 0; overflow: hidden; border-left: 1px solid var(--line-strong); background: var(--paper); }
+/* Three columns need 1400px before the readings and the drawing keep their words: below that the advisor takes the
+   briefing's place. A bed's or a device's column stays, its drawing can be narrow. */
+@media (max-width: 1399px) {
+  .farmer-workspace.con.has-chat > .fm-brief-panel { display: none; }
+}
+
+/* ---------------------------------------------------- narrower screens */
+/* What the bar gives up when it runs out of width, in this order (Shell.tsx, useFit). The farm keeps a name people
+   know to the end, and a lost connection is always said in words. */
+.con .con-bar[data-fit~="1"] .fm-prefs-lang { display: none; }
+.con .con-bar[data-fit~="1"] .fm-prefs-lang-toggle { display: inline-flex; width: 48px; padding: 0; justify-content: center; border: 0; border-left: 1px solid var(--bar-line); }
+.con .con-bar[data-fit~="2"] .con-nav button { padding: 0 11px; }
+.con .con-bar[data-fit~="2"] .con-tools > button:not(.is-icon, .con-search) { padding: 0 11px; }
+.con .con-bar[data-fit~="2"] .con-farm { padding: 0 14px 0 12px; }
+.con .con-bar[data-fit~="3"] .con-search { min-width: 0; width: 48px; padding: 0; justify-content: center; }
+.con-bar[data-fit~="3"] .con-search :is(span, kbd) { display: none; }
+.con .con-bar[data-fit~="4"] .con-farm { font-size: var(--fs-1); }
+.con-bar[data-fit~="4"] .con-farm > span { display: block; }
+.con-bar[data-fit~="5"] .con-live:not(.is-down) b { display: none; }
+/* The tour and the theme are in the settings and the search as well. */
+.con .con-bar[data-fit~="6"] :is(.con-help, .fm-prefs-theme) { display: none; }
+.con-bar[data-fit~="7"] .con-chat-btn span { display: none; }
+.con .con-bar[data-fit~="8"] .con-nav button { padding: 0 9px; font-size: var(--fs-2); }
+.con .con-bar[data-fit~="9"] .con-home { display: none; }
+.con .con-bar[data-fit~="10"] .con-alarm span { display: none; }
+.con .con-bar[data-fit~="10"] .fm-prefs-lang-toggle { display: none; }
+.con-bar[data-fit~="11"] .con-farm:not(.has-short) > span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.con-bar[data-fit~="11"] .con-farm.has-short > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.con-bar[data-fit~="11"] .con-farm > b { display: block; font-size: var(--fs-2); }
+.con .con-bar[data-fit~="12"] .con-nav button { padding: 0 4px; }
+.con .con-bar[data-fit~="12"] .con-live { padding: 0 8px; }
+.con .con-bar[data-fit~="12"] .con-live.is-down time { display: none; }
+.con-bar[data-fit~="13"] .con-nav { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.con .con-bar[data-fit~="13"] .con-nav button { flex: none; }
+@media (max-width: 1279px) {
+  .farmer-workspace.con .fm-chat { width: 360px; }
+}
+@media (max-width: 899px) {
+  .farmer-workspace.con { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) calc(60px + env(safe-area-inset-bottom)); height: 100dvh; }
+  .con > .fm-world, .con > .fm-chat { grid-column: 1; }
+  .farmer-workspace.con > .fm-world { height: auto; min-height: 0; }
+  /* The first screen is longer than a phone: it scrolls inside the frame. */
+  .farmer-workspace.con.is-overview.is-view-map > .fm-world { overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: 12px; }
+  /* A place is open: its line and, when asked for, its 3D on top; its readings, controls and records under them. */
+  .farmer-workspace.con.has-place { grid-template-rows: auto auto minmax(0, 1fr) calc(60px + env(safe-area-inset-bottom)); }
+  .farmer-workspace.con.has-place > .fm-world { overflow: visible; }
+  .con.has-place > .fm-chat { grid-row: 2 / 4; }
+  .con:not(.con-alone) > .con-fault { z-index: 2; grid-row: 2 / -2; grid-column: 1; width: auto; border-left: 0; }
+  .con.has-place:not(.has-chat) > .con-fault { grid-row: 3; }
+  .con-stage > .con-stagebox { flex: none; height: 44dvh; min-height: 240px; border-bottom: 1px solid var(--line-strong); }
+  .con-place { flex-wrap: nowrap; min-height: 49px; padding: 4px 16px 4px 4px; }
+  .con .con-place h2 { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
+  .con .con-place li button { padding: 0 10px; }
+  .con-stage-notes { padding: 8px 16px; }
+  .con-bar { height: 52px; }
+  .con .con-bar button { height: 52px; min-height: 52px; }
+  .con .con-bar .con-nav, .con .con-bar .fm-prefs, .con .con-bar .con-chat-btn, .con .con-bar .con-help, .con .con-bar .con-set { display: none; }
+  .con .con-farm, .con .con-bar[data-fit~="2"] .con-farm { flex: 1 0 auto; padding: 0 10px 0 16px; }
+  .con-search kbd { display: none; }
+  .con .con-notice { padding-left: 16px; }
+  .con .con-bar .con-home { display: none; }
+  .con .con-alarm span { display: none; }
+  .con .con-live { padding: 0 12px; }
+}
+
+/* A phone: the step before this place and its name, which then has room to be read whole. */
+@media (max-width: 599px) {
+  .con-place ol:has(> .is-near) > li:first-child { display: none; }
+  .con-place li.is-near::before { content: none; }
+  .con .con-place h2 { padding: 0 0 0 6px; line-height: 1.25; white-space: normal; }
+  .con .con-place li button { padding-right: 6px; }
+}
+
+/* The phone's tab bar: every part of the console is one or two taps away. */
+.con-tabbar { display: none; }
+@media (max-width: 899px) {
+  .con.has-place > .con-tabbar { grid-row: 4; }
+  .con-tabbar { grid-column: 1; grid-row: 3; z-index: 45; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line-strong); background: var(--paper); }
+  .con .con-tabbar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; padding: 0; border-radius: 0; background: none; color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+  .con .con-tabbar button[aria-current="page"], .con .con-tabbar button[aria-expanded="true"] { color: var(--accent-ink); }
+  .con .con-tabbar button[aria-current="page"]::before, .con .con-tabbar button[aria-expanded="true"]::before { content: ""; position: absolute; top: -1px; left: 20%; right: 20%; height: 3px; background: var(--accent); }
+  /* Five names in 320 px: the longest English one stays on one line. */
+  .con .con-tabbar button:lang(en) { white-space: nowrap; font-size: min(var(--fs-1), 3.75vw); }
+  .con-tabbar .fm-icon { width: 24px; height: 24px; }
+  .con-tabbar .con-count { position: absolute; top: 4px; left: calc(50% + 10px); background: var(--lamp-off); color: var(--on-lamp-warn); }
+  .con-tabbar .con-count.is-warn { background: var(--lamp-warn); }
+}
+.con-sheet { position: fixed; inset: 0; z-index: 60; display: grid; align-items: end; background: var(--scrim); }
+.con-sheet > div { display: grid; max-height: 100dvh; padding: 0 0 calc(12px + env(safe-area-inset-bottom)); overflow: auto; border-top: 1px solid var(--line-strong); background: var(--paper); }
+.con-sheet header { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 2px 20px; border-bottom: 1px solid var(--line-strong); }
+.con .con-sheet h2 { margin: 0; font-size: var(--fs-3); font-weight: 700; }
+.con .con-sheet button { justify-content: flex-start; gap: 14px; width: 100%; min-height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: var(--fs-3); font-weight: 600; }
+.con .con-sheet button[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
+.con .con-sheet .con-sheet-shut { justify-content: center; width: 48px; min-height: 48px; padding: 0; border: 0; color: var(--muted); }
+.con-sheet .con-count { margin-left: auto; background: var(--paper-3); color: var(--ink); }
+.con-sheet .con-count.is-warn { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+.con-sheet .fm-prefs { display: flex; gap: 8px; padding: 12px 20px 0; }
+.con .con-sheet .fm-prefs button { width: auto; min-height: var(--tap-2); padding: 0 14px; border: 1px solid var(--line-strong); font-size: var(--fs-2); }
+.con .con-sheet .fm-prefs-lang { display: flex; }
+.con .con-sheet .fm-prefs-lang button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.con .con-sheet .fm-prefs-lang-toggle { display: none; }

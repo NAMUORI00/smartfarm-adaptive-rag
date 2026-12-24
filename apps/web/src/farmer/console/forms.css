@@ -1,0 +1,99 @@
+/* Records written by hand: crop, harvest, growth, repair. Fields are tall
+   enough for a gloved finger, figures stand large with their unit inside the
+   field, and what is usually right already (the time, the crop) is one line. */
+.con-form { display: grid; gap: 14px; padding: 4px 0 6px; }
+.con-form.is-inset { margin-top: 10px; padding: 14px; border: 1px solid var(--line-strong); background: var(--paper-2); }
+.con-form.is-new { padding-top: 16px; }
+.con .con-form h4 { margin: 0; font-size: var(--fs-3); font-weight: 700; }
+.con-form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.con .con-form-field { display: grid; align-content: start; gap: 5px; margin: 0; color: var(--ink); font-size: var(--fs-2); font-weight: 600; }
+.con .con-form-field small { color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con .con-form-field small.is-bad { color: var(--danger); font-weight: 600; }
+.con .con-form-field [aria-invalid="true"] { border-color: var(--danger); }
+.con .con-form-field :is(input, select) { width: 100%; min-height: var(--tap); margin: 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.con .con-form-field :is(input, select):hover { border-color: var(--muted); }
+.con-form-unit { position: relative; display: block; }
+.con .con-form-unit input { padding-right: 52px; font-size: var(--fs-4); font-weight: 700; appearance: textfield; }
+.con-form-unit input::-webkit-inner-spin-button, .con-form-unit input::-webkit-outer-spin-button { margin: 0; appearance: none; }
+.con-form-unit i { position: absolute; top: 50%; right: 12px; color: var(--muted); font-size: var(--fs-2); font-style: normal; font-weight: 500; transform: translateY(-50%); pointer-events: none; }
+.con .con-form-hint { margin: 0; color: var(--muted); font-size: var(--fs-1); }
+.con .con-form .fm-primary { width: 100%; min-height: var(--tap); margin: 0; justify-content: center; font-size: var(--fs-3); }
+.con .con-form .fm-primary[aria-disabled="true"], .con .con-form .fm-primary[aria-disabled="true"]:hover { background: var(--paper-3); color: var(--muted); cursor: default; }
+.con-form-acts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.con .con-form-acts .con-btn { min-height: var(--tap); }
+.con .con-form-said { margin: 12px 0; padding: 10px 12px; background: var(--ok-soft); color: var(--ink); font-size: var(--fs-2); outline: none; }
+.con .con-form-said.is-bad { background: var(--warn-soft); }
+.con .con-form > .con-form-said { margin: 0; }
+/* A save nobody answered: asked about before anything else is written. */
+.con .con-unsure p { color: var(--ink); }
+.con-unsure.is-inset { margin-top: 16px; padding: 12px; border: 1px solid var(--warn-line); outline: none; }
+
+/* What seldom needs touching: one line, the value at its right. */
+.con-form-note { border-block: 1px solid var(--line); }
+.con-form-note + .con-form-note { margin-top: -15px; }
+.con .con-form-note > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: max(44px, var(--tap-2)); padding: 0; background: none; color: var(--ink); font-size: var(--fs-2); font-weight: 500; list-style: none; cursor: pointer; }
+.con-form-note > summary::-webkit-details-marker { display: none; }
+/* Said twice so it holds whichever of the two style files comes last. */
+.con .con-form-note.con-form-note > summary::after { margin: 0; }
+.con .con-form-note > summary small { margin-left: auto; color: var(--muted); font-size: var(--fs-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.con-form-note[open] { padding-bottom: 12px; }
+.con-form-note > .con-form-field + .con-form-field { margin-top: 10px; }
+
+/* Beds by tiers, for registering several places at once. */
+.con-form-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; padding: 4px 0 8px; }
+.con .con-form-slots fieldset { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.con .con-form-slots legend { float: left; width: 40px; padding: 0; color: var(--ink); font-size: var(--fs-1); font-weight: 600; }
+.con .con-form-slots label { display: grid; flex: 1 1 0; justify-items: center; gap: 2px; min-width: 28px; margin: 0; padding: 6px 2px; color: var(--muted); font-size: var(--fs-1); font-weight: 500; font-variant-numeric: tabular-nums; }
+.con .con-form-slots input { width: 20px; height: 20px; margin: 0; }
+
+/* A record said aloud: the microphone stands inside the field. */
+.con-speak { display: grid; gap: 10px; padding: 2px 0 4px; }
+.con-speak > form { display: grid; gap: 8px; margin: 0; }
+.con .con-speak > form > .con-btn { justify-content: center; width: 100%; min-height: var(--tap); margin: 0; }
+.con-speak-field { position: relative; display: block; }
+.con .con-speak-field input { padding-right: 52px; font-size: var(--fs-2); }
+/* As large as the field is high: its own edge lies over the field's and shows it. */
+.con .con-speak-field .fm-voice { position: absolute; top: 0; right: 0; width: var(--tap); min-height: var(--tap); padding: 0; border: 1px solid transparent; border-left-color: var(--line); border-radius: 0; background: none; background-clip: padding-box; color: var(--muted); }
+.con .con-speak-field .fm-voice:hover { background: var(--paper-2) padding-box; color: var(--ink); }
+.con .con-speak-field .fm-voice.is-on { background: var(--danger-soft) padding-box; color: var(--danger); }
+.con .con-speak .con-form.is-inset, .con .con-speak .con-form-said { margin: 0; }
+.con-speak > [role="group"] { outline: none; }
+
+/* Past records. */
+.con-form-past { display: grid; margin: 0; }
+.con-form-past > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-form-past dt { color: var(--muted); }
+.con-form-past dd { margin: 0; }
+.con-form-events { display: grid; margin: 0 0 10px; padding: 0; list-style: none; }
+.con-form-events li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-2); }
+.con-form-events li > .con-form { grid-column: 1 / -1; }
+.con-form-events b { font-weight: 600; }
+.con-fold > .con-form-hint + .con-btn { margin-top: 10px; }
+
+/* Planting to harvest. */
+.con-harvest { padding: 18px 0 14px; border-bottom: 1px solid var(--line); }
+.con .con-harvest h3 { margin: 0 0 12px; font-size: var(--fs-3); font-weight: 700; }
+.con-harvest-bar { position: relative; height: 12px; background: var(--paper-3); }
+.con-harvest-bar i { position: absolute; top: 0; bottom: 0; }
+.con-harvest-bar .is-grown { left: 0; background: var(--stage-crop); }
+.con-harvest-bar .is-window { top: -3px; bottom: -3px; border: 2px solid var(--ink); }
+.con-harvest-bar .is-today { top: -7px; bottom: -7px; width: 3px; margin-left: -1px; background: var(--accent); }
+.con-harvest dl { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 0; }
+.con-harvest dt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-1); }
+.con-harvest dt i { width: 12px; height: 10px; border: 2px solid var(--ink); }
+.con-harvest dd { margin: 0; font-size: var(--fs-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.con .con-harvest p { margin-top: 8px; color: var(--muted); font-size: var(--fs-2); }
+
+/* A machine someone has mended. */
+.con-repair { padding: 14px 0 0; }
+.con .con-repair > .con-form-said { margin: 0 0 8px; }
+.con .con-repair > .con-hold { gap: 4px; color: var(--ink); }
+.con .con-repair .con-btn { justify-self: start; margin-top: 6px; }
+.con-repair > .con-hold > div { display: flex; flex-wrap: wrap; gap: 0 8px; }
+/* Asking once more after something could not be read. */
+.con-chat-guide > div > .con-btn { justify-self: start; }
+.con-chat-log > p + .con-btn { margin-top: 0; }
+
+@media (max-width: 480px) {
+  .con-form-slots { grid-template-columns: minmax(0, 1fr); }
+}

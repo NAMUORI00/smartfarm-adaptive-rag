@@ -1,0 +1,272 @@
+/* Climate: the readings of the house down the left, up to three of them over
+   time at the right, and what happened on the same clock under them. */
+/* 396px with two zones of a short name; a third zone and longer names are given their own width. */
+.con-climate-body { display: grid; grid-template-columns: max(396px, calc(270px + var(--zones) * (var(--zone-col) + 9px))) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.con-climate-body > .con-stale { grid-column: 1 / -1; margin: 0; }
+.con-climate .con-stale b { flex: none; }
+.con-climate-body > .con-empty { grid-column: 1 / -1; grid-row: 2; align-content: start; }
+.con-climate-body > .con-climate-list { grid-column: 1; grid-row: 2; }
+.con-climate-body > .con-climate-main { grid-column: 2; grid-row: 2; }
+.con-climate .is-warn { color: var(--warn); }
+.con-climate-heading { display: flex; align-items: center; gap: 4px 16px; }
+
+/* ------------------------------------------------------- the reading list */
+.con-climate-list { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; border-right: 1px solid var(--line-strong); --cols: 16px minmax(0, 1fr) repeat(var(--zones), var(--zone-col)) 76px; }
+.con-climate-list.is-single { --cols: 16px minmax(0, 1fr) 64px 120px; }
+.con-climate-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.con .con-climate-cols, .con .con-climate-row { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: 9px; padding: 0 14px 0 20px; }
+.con-climate-cols { position: sticky; top: 0; z-index: 2; min-height: 36px; border-bottom: 1px solid var(--line-strong); background: var(--paper); color: var(--muted); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; }
+.con-climate-cols > span:nth-child(n+3) { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.con-climate-cols .con-linekey { width: 10px; }
+/* A longer name takes a second line in its own, wider column; a short one leans a little into the gap before it. */
+.con-climate-cols > span:nth-child(n+3):not(:last-child) { margin-left: var(--lean); }
+.con-climate-cols > span > .con-linekey + span { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; text-align: right; text-wrap: balance; white-space: normal; }
+.con .con-climate-list h3 { margin: 0; padding: 7px 20px; border-bottom: 1px solid var(--line); background: var(--paper-2); font-size: var(--fs-2); font-weight: 700; line-height: 1.4; }
+.con-climate-list ul { margin: 0; padding: 0; list-style: none; }
+.con-climate-list li { border-bottom: 1px solid var(--line); }
+.con .con-climate-row { width: 100%; min-height: max(45px, var(--tap-2)); padding-block: 4px; gap: 0 9px; border-radius: 0; background: none; color: var(--ink); font-size: var(--fs-2); font-weight: 400; text-align: left; }
+.con button.con-climate-row:hover { background: var(--paper-2); }
+.con button.con-climate-row[aria-pressed="true"], .con button.con-climate-row[aria-pressed="true"]:hover { background: var(--accent-soft); color: var(--ink); }
+.con button.con-climate-row:focus-visible { outline-offset: -2px; }
+.con div.con-climate-row { min-height: 38px; }
+.con-climate-check i { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); }
+[aria-pressed="true"] > .con-climate-check i { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.con .con-climate-check .fm-icon { width: 13px; height: 13px; flex-basis: 13px; stroke-width: 3; }
+.con-climate-name { line-height: 1.3; font-weight: 600; }
+div.con-climate-row .con-climate-name { font-weight: 400; }
+[aria-pressed="true"] > .con-climate-name { color: var(--accent-ink); font-weight: 700; }
+.con .con-climate-list small { display: inline; color: var(--muted); font-size: var(--fs-1); font-weight: 400; line-height: 1.3; }
+.con-climate-now { display: grid; justify-items: end; line-height: 1.25; text-align: right; font-variant-numeric: tabular-nums; }
+.con-climate-now b { font-size: var(--fs-3); font-weight: 700; }
+div.con-climate-row .con-climate-now b { font-weight: 600; }
+.con-climate-now em { font-size: var(--fs-1); font-style: normal; font-weight: 700; white-space: nowrap; }
+.con .con-climate-now small { white-space: nowrap; }
+.con-climate-now.is-suspect { margin: -4px -4px -4px -3px; padding: 5px 4px; background: var(--warn-soft); }
+.is-stale :is(.con-climate-now, .con-climate-chip) b { color: var(--muted); font-weight: 600; }
+.con-climate-spark { display: block; width: 100%; height: 28px; }
+.con-climate-spark path { vector-effect: non-scaling-stroke; }
+.con-chart-line.con-climate-under { stroke-width: 4; }
+.con .con-climate-norecord { justify-self: end; }
+.con-climate-list footer { display: flex; align-items: center; gap: 12px; min-height: max(44px, var(--tap-2)); padding: 2px 14px 2px 20px; border-top: 1px solid var(--line-strong); color: var(--muted); font-size: var(--fs-1); }
+.con-climate-list footer .con-link { flex: none; margin-left: auto; font-size: var(--fs-1); }
+
+.con .con-climate-same { margin: 0; padding: 8px 20px 8px 45px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--fs-1); }
+.con .con-climate-formula { margin: 0; border: 0; border-bottom: 1px solid var(--line); }
+.con .con-climate-formula summary { min-height: 40px; padding: 0 20px 0 45px; color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+.con .con-climate-formula summary:hover { color: var(--accent-ink); }
+.con .con-climate-formula summary:focus-visible { outline-offset: -2px; }
+.con .con-climate-formula summary::after { width: 7px; height: 7px; margin: -4px 3px 0 auto; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.con .con-climate-formula[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.con-climate-formula dl { margin: 0; padding: 2px 20px 14px 45px; font-size: var(--fs-1); }
+.con-climate-formula dt { margin-top: 8px; font-weight: 700; }
+.con-climate-formula dd { margin: 0; color: var(--muted); }
+.con-climate-formula dd span { display: block; margin-top: 2px; color: var(--ink); }
+
+/* ------------------------------------------------------------- the charts */
+.con-climate-main { container: climate-pane / inline-size; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.con-climate-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.con-climate-chart { padding: 0 20px 5px; }
+.con-climate-chart + .con-climate-chart { border-top: 1px solid var(--line); }
+.con-climate-chart > header { display: grid; grid-template-columns: minmax(0, 216px) minmax(0, calc(390px * var(--zones))); align-items: start; gap: 2px 24px; min-height: 46px; padding-top: 6px; }
+.con .con-climate-title h3 { margin: 0; font-size: var(--fs-3); font-weight: 700; line-height: 1.35; }
+.con .con-climate-title small { display: inline; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-climate-title p, .con-climate-spent { color: var(--muted); font-size: var(--fs-1); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.con-climate-band { display: inline-block; width: 14px; height: 10px; margin-right: 6px; border-block: 1px solid var(--band-line); background: var(--band); vertical-align: -1px; }
+.con-climate-chart > header > ul { display: grid; grid-template-columns: repeat(var(--zones), minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
+.con-climate-chart > header li { min-width: 0; }
+.con-climate-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; min-height: 22px; line-height: 1.35; }
+.con-climate-zone strong { font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.is-stale .con-climate-zone strong { color: var(--muted); }
+.is-stale .con-climate-plot .con-chart-end-value { fill: var(--muted); font-weight: 600; }
+.con-climate-zone em { font-size: var(--fs-1); font-style: normal; font-weight: 700; }
+.con-climate-spent { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.con-climate-spent span { white-space: nowrap; }
+.con-climate-spent b { color: var(--ink); font-weight: 600; }
+.con-climate-spent .is-warn { font-weight: 700; }
+.con-climate-chart li.has-act { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+.con-climate-chart li.has-act .con-btn { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.con .con-climate-blank { margin: 0; padding: 14px 0 16px 56px; color: var(--muted); font-size: var(--fs-2); }
+.con-climate-plot { position: relative; }
+.con-climate-unread { position: absolute; right: 0; color: var(--muted); font-size: var(--fs-1); line-height: 1.3; pointer-events: none; }
+.con-climate-unread span { display: block; }
+.con-climate-unread b { display: block; }
+
+/* -------------------------------------------------------------- the lanes */
+.con-climate-lanes { position: relative; margin: 0 20px; }
+.con-climate-lanes svg { display: block; touch-action: pan-y; }
+.con-climate-lanes text { fill: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-climate-lanes ul { margin: 0; padding: 0; list-style: none; }
+.con-climate-lanes li { position: absolute; left: 0; right: 0; pointer-events: none; }
+.con-climate-lanes li + li { border-top: 1px solid var(--grid); }
+.con-climate-lanes li > button, .con-climate-lanes li > .con-climate-span { pointer-events: auto; }
+.con-climate-lane-icon { position: absolute; left: 0; bottom: 0; display: grid; place-items: center end; height: 40px; color: var(--muted); }
+.con .con-climate-lane-icon .fm-icon { width: 18px; height: 18px; }
+.con-climate-lane-name { position: absolute; right: 0; bottom: 0; display: grid; align-content: center; height: 40px; font-size: var(--fs-1); line-height: 1.3; white-space: nowrap; }
+.con-climate-lane-name b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.con-climate-lane-name span { color: var(--muted); }
+.con .con-climate-span { position: absolute; bottom: 0; display: flex; align-items: center; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; text-align: left; }
+.con-climate-bar { display: block; flex: 1 1 auto; min-width: 0; height: 20px; padding: 0 7px; overflow: hidden; border: 1px solid var(--stage-run); font-size: var(--fs-1); font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.con-climate-bar:empty { padding: 0; }
+.con-climate-bar.is-before { border-left: 0; }
+.con-climate-bar.is-after { border-right: 0; }
+.con-climate-bar.is-run, .con-climate-bar.is-off { height: 16px; line-height: 14px; }
+.con-climate-bar.is-run { background: var(--stage-run); color: var(--stage-on-run); }
+.con-climate-bar.is-off { border-color: var(--stage-line); background: var(--paper); color: var(--muted); }
+.con-climate-bar.is-danger { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger); }
+.con-climate-bar.is-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
+.con-climate-bar.is-closed { border-color: var(--line-strong); background: var(--paper-2); color: var(--muted); }
+.con-climate-beside { position: absolute; top: 11px; padding: 0 5px; background: var(--paper); color: var(--ink); font-size: var(--fs-1); font-weight: 400; line-height: 18px; white-space: nowrap; }
+.con button.con-climate-span:hover, .con .con-climate-mark:hover { background: none; }
+button.con-climate-span:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+button.con-climate-span:hover .con-climate-bar.is-danger { border-color: var(--danger); }
+button.con-climate-span:hover .con-climate-bar.is-warn { border-color: var(--warn); }
+.con .con-climate-mark { position: absolute; bottom: 0; display: block; height: 40px; min-height: 0; padding: 0; border-radius: 0; background: none; }
+.con-climate-mark i { position: absolute; top: 11px; width: 6px; height: 18px; margin-left: -3px; outline: 2px solid var(--paper); background: var(--stage-run); }
+.con-climate-mark:hover i { top: 9px; height: 22px; }
+.con-climate-mark i.is-ai { background: var(--research); }
+.con-climate-mark i.is-attention { background: var(--lamp-warn); }
+.con-climate-mark i.is-edge { top: 6px; width: 2px; height: 28px; margin-left: -1px; outline: 0; background: var(--ink); }
+.con-climate-mark i.is-edge.is-attention { background: var(--warn); }
+.con-climate-mark > span { position: absolute; top: 11px; padding: 0 5px; background: var(--paper); color: var(--ink); font-size: var(--fs-1); font-weight: 400; line-height: 18px; white-space: nowrap; }
+.con-climate-mark:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------------------------------------------------- the events in words */
+.con-climate-words { margin-top: 8px; padding: 0 20px 20px; border-top: 1px solid var(--line-strong); }
+.con-climate-words > header { display: flex; align-items: center; justify-content: space-between; min-height: max(44px, var(--tap-2)); }
+.con .con-climate-words h3 { margin: 0; font-size: var(--fs-3); font-weight: 700; }
+.con .con-climate-words h3 small { display: inline; margin-left: 4px; color: var(--muted); font-size: var(--fs-2); font-weight: 400; }
+.con-climate-words > p { padding-bottom: 12px; color: var(--muted); }
+.con-climate-words ol { margin: 0; padding: 0; list-style: none; }
+.con-climate-words li { border-top: 1px solid var(--line); }
+.con .con-climate-words li button { display: grid; grid-template-columns: 92px 88px 104px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; width: 100%; min-height: var(--tap-2); padding: 0 4px; border-radius: 0; background: none; font-size: var(--fs-2); font-weight: 400; text-align: left; }
+.con .con-climate-words li button:lang(en) { grid-template-columns: 92px 98px 94px minmax(0, 1fr) auto; }
+.con .con-climate-words li button:hover { background: var(--paper-2); }
+.con-climate-words time { display: inline; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-climate-words > .con-btn { margin-top: 12px; }
+.con-climate-kind { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.con .con-climate-kind .fm-icon { width: 16px; height: 16px; flex-basis: 16px; }
+.con-climate-text { font-weight: 600; line-height: 1.35; }
+.con .con-climate-text small { display: inline-block; margin-left: 4px; color: var(--muted); font-size: var(--fs-1); font-weight: 400; white-space: nowrap; }
+.con-climate-result { font-weight: 600; white-space: nowrap; }
+.con-climate-result.is-danger { color: var(--danger); }
+.con-climate-result.is-attention { color: var(--warn); }
+.con-climate-result.is-ok { color: var(--ok-ink); }
+.con-climate-result.is-info, .con-climate-result.is-plain { color: var(--muted); font-weight: 400; }
+
+/* -------------------------------------------------------------- the table */
+/* Borders of their own, so the head keeps its lines while the rows run under it. */
+.con-climate-table { --names: 38px; border-collapse: separate; border-spacing: 0; }
+.con-climate-table th, .con-climate-table td { padding-block: 7px; }
+.con-climate-table thead th { vertical-align: bottom; }
+.con-climate-table thead tr:first-child th { height: var(--names); padding-block: 4px 6px; border-bottom-color: var(--line); color: var(--ink); font-size: var(--fs-2); font-weight: 700; }
+.con-climate-table thead tr:first-child th[rowspan] { padding-bottom: 8px; border-bottom-color: var(--line-strong); color: var(--muted); font-size: var(--fs-1); font-weight: 600; }
+.con-climate-table thead tr:last-child th { top: var(--names); padding-block: 5px 7px; }
+/* Long names of zones wrap, so the column of records keeps its width. */
+.con-climate-table thead tr:last-child th:not([rowspan]) { min-width: 90px; overflow-wrap: anywhere; white-space: normal; }
+.con-climate-table thead .con-linekey { margin: 0 6px 4px 0; }
+.con .con-climate-table small { display: inline; margin-left: 5px; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-climate-table tbody th { width: 112px; white-space: nowrap; font-weight: 400; }
+.con .con-climate-table time { display: inline; color: var(--ink); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-climate-table .is-out, .con .con-climate-table .is-out small { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+.con-climate-table .con-climate-note { width: 40%; }
+.con .con-climate-note p { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 8px; }
+/* Where the events have no column, each is a row at its own time. There, and over a single zone, a range stands under its reading's name. */
+.con-climate-table.is-tall { --names: 54px; }
+.con .is-tall .con-climate-range { display: block; margin: 0; }
+.con-climate-noted th, .con-climate-noted td { background: var(--paper-2); }
+.con-climate-noted td { line-height: 1.4; }
+.con-climate-table .con-climate-held { width: 120px; background: var(--paper-2); color: var(--muted); font-weight: 600; text-align: right; vertical-align: top; }
+.con-climate-table .con-climate-held.is-doubt { color: var(--warn); font-weight: 700; }
+.con-climate-held > span { position: sticky; top: calc(var(--names) + 44px); display: block; }
+.con .con-climate-held small { display: block; margin: 0; white-space: nowrap; }
+
+/* ---------------------------------------------------------- narrower work */
+/* Where the charts have less room, a reading's name stands over its zones instead of beside them. */
+@container climate-pane (max-width: 940px) {
+  .con-climate-chart > header { grid-template-columns: minmax(0, 1fr); }
+  .con .con-climate-title { display: flex; align-items: baseline; gap: 12px; }
+}
+@media (max-width: 1279px) {
+  .con-climate-body { grid-template-columns: max(360px, calc(238px + var(--zones) * (var(--zone-col) + 7px))) minmax(0, 1fr); }
+  .con-climate-list { --cols: 16px minmax(0, 1fr) repeat(var(--zones), var(--zone-col)) 60px; }
+  .con .con-climate .con-seg button { padding-inline: 11px; }
+  .con-climate-last { display: none; }
+  .con .con-climate-cols, .con .con-climate-row { column-gap: 7px; padding-inline: 16px 10px; }
+  .con .con-climate-list h3, .con-climate-list footer { padding-inline: 16px; }
+  .con .con-climate-formula summary { padding-inline: 39px 10px; }
+  .con .con-climate-same { padding-inline: 39px 16px; }
+  .con-climate-formula dl { padding-inline: 39px 16px; }
+}
+
+/* A phone: the picker lies across the top, one chart fills the width, and a lane has its name above it. */
+.con-climate-pick { display: none; }
+@media (max-width: 899px) {
+  .con-climate.con-view { display: block; overflow: auto; overscroll-behavior: contain; }
+  .con-climate .con-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-block: 6px 10px; }
+  .con-climate-heading { display: block; }
+  .con-climate .con-head-tools { flex-wrap: nowrap; gap: 8px; margin: 0; }
+  .con-climate .con-head-tools:last-child:not(:nth-child(2)) { flex-wrap: wrap; grid-column: 1 / -1; }
+  .con-climate .con-head-tools:last-child:not(:nth-child(2)) .con-seg { flex: 1 1 auto; }
+  .con .con-climate .con-head-tools .con-seg button { flex: 1 1 auto; min-width: var(--tap-2); min-height: var(--tap-2); padding: 0 9px; }
+  /* The hours keep their width; a long name of a zone takes a second line in its button. */
+  .con-climate .con-head-tools:last-child:not(:nth-child(2)) .con-seg:first-child { flex-shrink: 0; }
+  .con-climate .con-head-tools:last-child:not(:nth-child(2)) .con-seg:last-child { min-width: 0; }
+  .con .con-climate .con-head-tools .con-seg:last-child button { line-height: 1.2; overflow-wrap: anywhere; white-space: normal; }
+  .con .con-climate .con-head-tools .con-btn { min-height: var(--tap-2); padding: 0 12px; }
+  .con-climate-body, .con-climate-main { display: block; overflow: visible; }
+
+  .con-climate-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line-strong); }
+  .con-climate-strip { display: flex; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .con .con-climate-pick button { display: grid; flex: none; align-content: center; justify-items: start; gap: 2px; min-height: 60px; padding: 6px 14px 6px 16px; border-right: 1px solid var(--line); border-radius: 0; background: none; color: var(--ink); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; }
+  .con .con-climate-pick button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+  .con .con-climate-pick button:focus-visible { outline-offset: -2px; }
+  .con-climate-chip, .con-climate-chip > span { display: flex; align-items: center; gap: 5px; }
+  .con-climate-chip { gap: 12px; color: var(--ink); }
+  .con-climate-chip .con-linekey { width: 10px; }
+  .con-climate-chip b { font-size: var(--fs-3); font-variant-numeric: tabular-nums; line-height: 1.3; }
+  .con-climate-chip em { font-style: normal; font-weight: 700; }
+  .con .con-climate-chip small { display: inline; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+  .con .con-climate-pick .con-climate-unfold { grid-auto-flow: column; align-items: center; gap: 6px; padding: 0 12px 0 14px; border-right: 0; border-left: 1px solid var(--line-strong); color: var(--accent-ink); font-size: var(--fs-2); }
+  .con .con-climate-unfold .fm-icon { width: 18px; height: 18px; }
+
+  .con-climate-list { display: block; border-right: 0; border-bottom: 1px solid var(--line-strong); --cols: 16px minmax(0, 1fr) repeat(var(--zones), clamp(58px, var(--zone-col), 66px)) 72px; }
+  /* Three zones leave no room for the small lines beside a reading's name. */
+  .con-climate-list.is-many { --cols: 16px minmax(0, 1fr) repeat(var(--zones), 54px); }
+  .is-many :is(.con-climate-cols, .con-climate-row) > :last-child { display: none; }
+  .con-climate-scroll { overflow: visible; }
+  .con .con-climate-row { min-height: 48px; }
+  .con-climate-list footer { display: none; }
+  .con .con-climate-formula summary { min-height: var(--tap-2); }
+
+  .con-climate-chart { padding: 0 0 4px; }
+  .con-climate-chart > header { gap: 6px; padding: 10px 16px 2px; }
+  .con-climate-chart > header > ul { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .con-climate-chart li.has-act .con-btn { min-height: var(--tap-2); }
+  .con .con-climate-blank { padding: 14px 16px 16px; }
+
+  .con-climate-lanes { margin: 0; }
+  .con .con-climate-lanes.is-narrow button { height: var(--tap-2); bottom: -4px; }
+  .con-climate-lanes.is-narrow .con-climate-mark i { top: 15px; }
+  .con-climate-lanes.is-narrow .con-climate-mark i.is-edge { top: 10px; }
+  .con-climate-lanes.is-narrow .con-climate-mark > span { top: 15px; }
+  .con-climate-lanes.is-narrow .con-climate-lane-name { right: 12px; top: 5px; bottom: auto; display: flex; gap: 8px; height: 20px; }
+
+  .con-climate-words { padding-inline: 16px; }
+  .con .con-climate-words .con-link { min-height: var(--tap-2); }
+  .con .con-climate-words li button, .con .con-climate-words li button:lang(en) { grid-template-columns: 80px minmax(0, 1fr) auto; align-items: baseline; align-content: center; gap: 2px 10px; min-height: 56px; padding: 8px 0; }
+  .con-climate-kind { display: none; }
+  .con-climate-text { grid-row: 1; grid-column: 2; }
+  .con .con-climate-text small { display: block; margin: 0; }
+  .con-climate-text small::first-letter { text-transform: uppercase; }
+  .con-climate-result { grid-row: 1; grid-column: 3; }
+  .con-climate-where { grid-row: 2; grid-column: 2 / 4; color: var(--muted); font-size: var(--fs-1); }
+}
+/* The narrowest window: six choices share one line. */
+@media (max-width: 359px) {
+  .con .con-climate .con-head-tools:last-child:not(:nth-child(2)) .con-seg button { min-width: 44px; padding: 0 4px; }
+}
+/* A tablet held upright has room for the zones side by side. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .con-climate-chart > header > ul { grid-template-columns: repeat(var(--zones), minmax(0, 1fr)); gap: 24px; }
+}
+.con-climate-mark i { transition: top 0.1s, height 0.1s; }

@@ -5,15 +5,13 @@ import {
   derivedIndicatorRows,
   keyReadings,
   metricPrecision,
-  otherProblemReadings,
   readingCounts,
   readingCountsText,
   relatedDeviceTargets,
-  sampleSpanText,
   sparklineSamples,
-  stabilityText,
   telemetryFieldForMetric,
 } from "./farmer/sensor-links.ts";
+import { leadRows, recordText } from "./farmer/console/readings.ts";
 import type { Metric, TelemetryPoint } from "./types.ts";
 
 const point = (time: string, rootZoneTemperature: number): TelemetryPoint => ({
@@ -30,11 +28,12 @@ test("metric keys map to telemetry fields and precision follows the unit", () =>
 });
 
 test("sparkline samples end with the currently shown reading and keep only the tail", () => {
-  const series = { "zone-a": Array.from({ length: 60 }, (_, i) => point(`10:${String(i).padStart(2, "0")}`, 15 + i * 0.01)) };
-  const metrics = [{ key: "root_zone_temperature_c", zoneId: "zone-a", value: "17.5", quality: "good" } as Metric];
+  const series = { "zone-a": Array.from({ length: 60 }, (_, i) => point(`2026-12-22T10:${String(i).padStart(2, "0")}:00.000Z`, 15 + i * 0.01)) };
+  const metrics = [{ key: "root_zone_temperature_c", zoneId: "zone-a", value: "17.5", quality: "good", observedAt: "2026-12-22T11:00:00.000Z" } as Metric];
   const samples = sparklineSamples(series, "zone-a", "root_zone_temperature_c", metrics, 10);
   assert.equal(samples.length, 10);
   assert.equal(samples.at(-1)?.value, 17.5);
+  assert.equal(samples.at(-2)?.value, 15.59, "the last recorded value is still the recorded one");
   assert.deepEqual(sparklineSamples(series, null, "root_zone_temperature_c", metrics), []);
   assert.deepEqual(sparklineSamples(series, "zone-b", "root_zone_temperature_c", metrics), []);
 });
@@ -64,9 +63,14 @@ test("derived rows take the worst status of the readings they depend on", () => 
     [{ key: "air_temperature_c", status: "warning" }, { key: "relative_humidity_pct", status: "normal" }, { key: "root_zone_temperature_c", status: "critical" }],
   );
   assert.equal(rows.find((r) => r.key === "vpd")?.status, "warning");
-  assert.equal(rows.find((r) => r.key === "rootHeat")?.statusLabel, "위험");
+  assert.equal(rows.find((r) => r.key === "rootHeat")?.statusLabel, "함께 쓴 측정값이 기준을 벗어남");
   assert.equal(rows.find((r) => r.key === "ec")?.status, "normal");
   assert.equal(rows.find((r) => r.key === "vpd")?.value, "0.41 kPa");
+});
+
+test("a worked-out value that did not come leaves its own row empty, and the others stand", () => {
+  const rows = derivedIndicatorRows({ zoneId: "zone-a", vpdKpa: null as unknown as number, dliMolM2Day: Number.NaN, ecDeltaDsM: "NaN" as unknown as number, rootHeatExposureDegreeMinutes: 12.4, source: "x" }, []);
+  assert.deepEqual(rows.map((r) => r.value), ["계산하지 못함", "계산하지 못함", "계산하지 못함", "12 °C × 분"]);
 });
 
 test("key readings put problems first, then the familiar values in a fixed order", () => {
@@ -81,8 +85,11 @@ test("key readings put problems first, then the familiar values in a fixed order
   const picked = keyReadings([...metrics]);
   // Fixed places: a problem is flagged on its tile, never moved to the front.
   assert.deepEqual(picked.map((m) => m.key), ["root_zone_temperature_c", "air_temperature_c", "relative_humidity_pct", "co2_ppm"]);
-  assert.deepEqual(otherProblemReadings([...metrics], picked).map((m) => m.key), ["irrigation_flow_l_min"]);
   assert.equal(keyReadings([], 4).length, 0);
+  // In a zone's list a problem outside those places comes before them, and what is left waits behind "all".
+  const { lead, rest } = leadRows(metrics, { first: (m) => (picked as readonly { key: string }[]).some((p) => p.key === m.key), asks: (m) => m.status === "warning" || "quality" in m });
+  assert.deepEqual(lead.map((m) => m.key), ["irrigation_flow_l_min", "relative_humidity_pct", "co2_ppm", "air_temperature_c", "root_zone_temperature_c"]);
+  assert.deepEqual(rest.map((m) => m.key), ["supply_ph"]);
 });
 
 test("reading counts keep unregistered ranges and doubtful quality out of 'in range'", () => {
@@ -96,18 +103,19 @@ test("reading counts keep unregistered ranges and doubtful quality out of 'in ra
     (key) => key === "a",
   );
   assert.deepEqual(counts, { inRange: 1, outside: 1, noThreshold: 1, qualityCheck: 1 });
-  assert.equal(readingCountsText(counts), "기준 안 1개, 벗어남 1개, 품질 확인 1개, 기준 없음 1개");
+  assert.equal(readingCountsText(counts), "기준 안 1개, 벗어남 1개, 센서 확인 1개, 기준 없음 1개");
   assert.equal(readingCountsText({ inRange: 3, outside: 0, noThreshold: 0, qualityCheck: 0 }), "기준 안 3개");
 });
 
 test("the sparkline span is stated from the samples, not assumed", () => {
-  const at = (minutes: number) => ({ time: new Date(Date.UTC(2026, 8, 22, 7, minutes)).toISOString(), value: 1 });
-  assert.equal(sampleSpanText([at(0), at(1)]), null);
-  assert.equal(sampleSpanText([at(0), at(16), at(32)]), "최근 32분");
-  assert.equal(sampleSpanText([at(0), at(60), at(150)]), "최근 2.5시간");
+  const at = (minutes: number) => ({ time: new Date(Date.UTC(2026, 8, 22, 7, minutes)).toISOString() });
+  assert.equal(recordText([]), "없음");
+  assert.equal(recordText([at(0)]), "없음");
+  assert.equal(recordText([at(0), at(16), at(32)]), "09.22 16:00부터 3개");
 });
 
 test("stability text never counts poor-quality readings as normal", () => {
-  assert.equal(stabilityText([{ status: "normal" }, { status: "warning" }, { status: "normal", quality: "stale" }]), "관측 2개 중 1개 기준 범위, 품질 확인 1개");
-  assert.match(stabilityText([{ status: "normal", quality: "missing" }]), /계산 불가/);
+  const judged = (list: Parameters<typeof readingCounts>[0]) => readingCountsText(readingCounts(list, () => true));
+  assert.equal(judged([{ key: "a", status: "normal" }, { key: "b", status: "warning" }, { key: "c", status: "normal", quality: "stale" }]), "기준 안 1개, 벗어남 1개, 센서 확인 1개");
+  assert.equal(judged([{ key: "a", status: "normal", quality: "missing" }]), "기준 안 0개, 센서 확인 1개");
 });

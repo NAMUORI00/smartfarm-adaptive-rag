@@ -38,7 +38,7 @@ const decisionCopy = (kind: DecisionKind): Decision => {
   switch (kind) {
     case "held": return { kind, title: L("답변 공개 보류", "Answer withheld"), note: L("공개 기준이 아직 확인되지 않아 결론은 감추고 근거 화면만 보여줍니다.", "The release policy is not yet validated, so the conclusion is hidden and only the evidence frames are shown.") };
     case "answer": return { kind, title: L("영상 근거로 답함", "Answered from video evidence"), note: L("선택한 카메라의 전체 화면과 확대 영역을 근거로 답했습니다.", "Answered from the selected camera's full frame and zoomed region.") };
-    case "abstain": return { kind, title: L("판단하지 않음 (기권)", "No judgment (abstained)"), note: L("화면 근거가 부족해 추측하지 않았습니다. 현장에서 직접 확인하세요.", "Not enough visual evidence, so no guess was made. Check on site.") };
+    case "abstain": return { kind, title: L("판단 보류", "Undecided"), note: L("화면 근거가 부족해 추측하지 않았습니다. 현장에서 직접 확인하세요.", "Not enough visual evidence, so no guess was made. Check on site.") };
     default: return { kind: "failed", title: L("영상 확인을 완료하지 못했습니다", "Video check could not be completed"), note: L("연결 또는 처리에 실패했습니다. 다시 시도하세요.", "Connection or processing failed. Try again.") };
   }
 };
@@ -59,10 +59,6 @@ export function researchDecision(result: Pick<ResearchVideoAnalysis, "decision" 
   return decisionCopy("failed");
 }
 
-
-export function patrolStatusLabel(status: PatrolEvent["status"]): string {
-  return status === "resolved" ? L("확인 완료", "Checked") : status === "reviewing" ? L("현장 확인 중", "Checking on site") : L("확인 필요", "Check needed");
-}
 
 export function openPatrolCount(events: Pick<PatrolEvent, "status">[]): number {
   return events.filter((e) => e.status !== "resolved").length;
@@ -92,7 +88,7 @@ export function patrolHistoryLabel(label: string): string {
 export function videoErrorMessage(error: string | undefined | null): string {
   if (!error) return "";
   if (/\(403\)/.test(error)) return L("처리 권한이 없습니다. 상태는 바뀌지 않았습니다.", "You do not have permission. Nothing was changed.");
-  if (/\(409\)/.test(error)) return L("다른 확인이 진행 중이거나 이미 처리된 사건입니다. 목록을 새로고침하세요.", "Another check is in progress or this event was already handled. Refresh the list.");
+  if (/\(409\)/.test(error)) return L("다른 확인이 진행 중이거나 이미 처리한 기록입니다. 목록을 새로고침하세요.", "Another check is in progress or this event was already handled. Refresh the list.");
   if (/\(404\)/.test(error)) return L("영상 기능이 꺼져 있거나 기록을 찾을 수 없습니다.", "Video is turned off or the record was not found.");
   return error;
 }

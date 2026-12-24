@@ -12,15 +12,19 @@ export function useCameraFeeds(farmId: FarmId) {
   const [list, setList] = useState<CameraFeedList | null>(null);
   const [error, setError] = useState("");
   const stopped = useRef(false);
-  const reload = useCallback(async () => {
+  /** True when the list, or word that there is none here, came. */
+  const reload = useCallback(async (): Promise<boolean> => {
     try {
       const value = await getCameraFeeds(farmId, AbortSignal.timeout(10000));
       setList(value);
       setError("");
+      return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      if (message.includes("(404)")) stopped.current = true;
+      const none = message.includes("(404)");
+      if (none) stopped.current = true;
       setError(message);
+      return none;
     }
   }, [farmId]);
   useEffect(() => {

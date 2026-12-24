@@ -26,7 +26,7 @@ export function controlStateText(
   value: string | number | boolean,
   target: ControlTarget,
 ) {
-  if (target === "air_temperature_sensor_reset") return L("센서 관측 재확인", "Recheck sensor reading");
+  if (target === "air_temperature_sensor_reset") return L("센서 값 다시 확인", "Recheck sensor reading");
   if (typeof value === "number") return `${Math.round(value)}%`;
   if (
     target === "ventilation_fan" ||
@@ -40,14 +40,14 @@ export function controlStateText(
       : operationalStateText(value);
   }
   const enabled = actuatorStateIsEnabled(value);
-  if (target === "root_zone_chiller") return enabled ? L("냉각 중", "Cooling") : L("꺼짐", "Off");
-  if (target === "irrigation_pump") return enabled ? L("관수 중", "Irrigating") : L("멈춤", "Stopped");
-  if (target === "heater") return enabled ? L("난방 중", "Heating") : L("꺼짐", "Off");
-  return enabled ? L("켜짐", "On") : L("꺼짐", "Off");
+  if (target === "root_zone_chiller") return enabled ? L("냉각 중", "Cooling") : L("정지", "Off");
+  if (target === "irrigation_pump") return enabled ? L("관수 중", "Irrigating") : L("정지", "Off");
+  if (target === "heater") return enabled ? L("난방 중", "Heating") : L("정지", "Off");
+  return enabled ? L("가동", "On") : L("정지", "Off");
 }
 
 export function operationalStateText(value: string | number | boolean) {
-  if (typeof value === "boolean") return value ? L("켜짐", "On") : L("꺼짐", "Off");
+  if (typeof value === "boolean") return value ? L("가동", "On") : L("정지", "Off");
   if (typeof value === "number") return String(Math.round(value * 10) / 10);
   const normalized = value.trim().toLowerCase();
   // Percent reports carry simulator decimals ("67.4% open"); the plan chips show whole percents, so match them.
@@ -56,10 +56,10 @@ export function operationalStateText(value: string | number | boolean) {
   return (
     (
       {
-        on: L("켜짐", "On"),
-        off: L("꺼짐", "Off"),
-        true: L("켜짐", "On"),
-        false: L("꺼짐", "Off"),
+        on: L("가동", "On"),
+        off: L("정지", "Off"),
+        true: L("가동", "On"),
+        false: L("정지", "Off"),
         ready: L("사용 가능", "Ready"),
         completed: L("완료", "Completed"),
         running: L("진행 중", "Running"),
