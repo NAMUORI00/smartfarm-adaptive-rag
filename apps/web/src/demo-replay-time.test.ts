@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { ANSWER_READS_MS, carryOn, conversation, countPeriods, findPost, heldValue, kept, missingTimes, recordedId, recordShift, shiftTimes } from "./demo/replay-core.ts";
 import type { Asked, ReplayManifest, Telemetry } from "./demo/replay-core.ts";
 
 const MINUTE = 60_000;
-const data = (file: string) => JSON.parse(readFileSync(new URL(`../public/demo-data/${file}`, import.meta.url), "utf8"));
-const manifest = data("manifest.json") as ReplayManifest;
-const captured = Date.parse(manifest.captured_at);
+const recorded = (file: string) => new URL(`../public/demo-data/${file}`, import.meta.url);
+const data = (file: string) => JSON.parse(readFileSync(recorded(file), "utf8"));
+// The recording is kept on the demo branch only: what is checked against it is left out where it is not.
+const here = existsSync(recorded("manifest.json")), needsRecording = { skip: here ? false : "the recording is on the demo branch" };
+const manifest = (here ? data("manifest.json") : null) as ReplayManifest;
+const captured = here ? Date.parse(manifest.captured_at) : Date.parse("2026-10-09T11:35:00Z");
 
 test("the recording moves once, by whole minutes, and never past the moment the page was opened", () => {
   const opened = captured + 74 * 86_400_000 + 37_000, shift = recordShift(captured, opened);
@@ -19,7 +22,7 @@ test("the recording moves once, by whole minutes, and never past the moment the 
   assert.equal(recordShift(captured, captured + 2_000), 0);
 });
 
-test("whatever suggested question is pressed, its own answer is the newest at that place", () => {
+test("whatever suggested question is pressed, its own answer is the newest at that place", needsRecording, () => {
   type Turn = { id: string; question: string; created_at: string; query_context: { bed_id: string | null; tier: number | null; selected_zone_ids: string[] }; response: { response_id: string } };
   const { turns } = data(manifest.get[manifest.advisor!.session_key].file) as { turns: Turn[] };
   const place = (t: Turn) => `${t.query_context.bed_id ?? ""}/${t.query_context.tier ?? ""}/${t.query_context.selected_zone_ids.join()}`;
@@ -75,7 +78,7 @@ test("a recorded line stays where it was drawn and goes on to now", () => {
   assert.deepEqual(carryOn(line, now, () => null).series[0].points.length, 2, "a value the page did not show is not made up");
 });
 
-test("a guide's harvest period is counted in months from the moved planting day", () => {
+test("a guide's harvest period is counted in months from the moved planting day", needsRecording, () => {
   const guide = { planted_on: "2026-11-02", passages: [{ periods: [{ label: null, months_min: 18, months_max: 24, from: "2028-05-05", to: "2028-11-03" }, { label: "밭재배", months_min: null, months_max: 14, from: null, to: "2028-01-03" }] }] };
   assert.deepEqual(countPeriods(guide).passages[0].periods.map((p) => [p.from, p.to]), [["2028-05-02", "2028-11-02"], [null, "2028-01-02"]]);
   const short = { planted_on: "2026-08-31", passages: [{ periods: [{ months_min: 18, months_max: 6, from: "", to: "" }] }] };
@@ -105,7 +108,7 @@ test("a file that did not come is asked for again; one that came is not", async 
   assert.equal(asks, 2);
 });
 
-test("an answer asked for twice is looked up under its recorded id", () => {
+test("an answer asked for twice is looked up under its recorded id", needsRecording, () => {
   assert.equal(recordedId("advisor-75b7d13f9372#2"), "advisor-75b7d13f9372");
   assert.equal(recordedId("advisor-75b7d13f9372"), "advisor-75b7d13f9372");
   const recheck = manifest.posts.find((p) => p.path.endsWith("/recheck"))!;
