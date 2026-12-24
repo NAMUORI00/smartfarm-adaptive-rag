@@ -21,6 +21,8 @@ export type SuggestionContext = {
   recentControl: { device: string; value: string } | null;
   /** Days until the planned harvest; 0 today, negative when overdue; null when none is registered. */
   harvestInDays: number | null;
+  /** The question that carries the expected harvest of the part grown there (console/crop-forecast.ts). */
+  forecast?: string | null;
 };
 
 const ASK_HONEST = "관측으로 확인한 사실과 추정을 구분해 주세요.";
@@ -56,6 +58,7 @@ export function suggestedQuestions(ctx: SuggestionContext, count = 3): Suggestio
     const when = ctx.harvestInDays < 0 ? "예정일이 지났어요" : ctx.harvestInDays === 0 ? "오늘이에요" : `${ctx.harvestInDays}일 뒤예요`;
     list.push({ id: "harvest", label: L("수확 전 확인 항목", "What to check before harvest"), icon: "harvest", question: `${ctx.crop} 수확이 ${when}. 수확 전에 확인할 것을 출처와 함께 알려주세요. ${ASK_HONEST}` });
   }
+  if (ctx.forecast) list.push({ id: "forecast", label: L("예상 수확량 풀이", "The expected harvest explained"), icon: "harvest", question: ctx.forecast });
   list.push({ id: "guide", label: L("재배 기준", "Growing standards"), icon: "book", question: `${ctx.crop}의 온도와 습도는 어떻게 관리하나요? 출처와 함께 설명해 주세요.` });
   list.push({ id: "outlook", label: L("향후 변화 전망", "Outlook for coming changes"), icon: "clock", question: "앞으로 예상되는 변화가 있나요? 관측으로 확인한 사실과 추정을 구분하고, 충분한 관측이 없으면 예측할 수 없다고 밝혀 주세요." });
   return list.slice(0, Math.max(1, count));

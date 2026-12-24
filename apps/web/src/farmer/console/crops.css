@@ -100,6 +100,10 @@
 /* ----------------------------------------------------------- summary */
 .con .con-crops-agenda h3, .con .con-crops-recent h3 { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0; padding: 4px 20px; font-size: var(--fs-3); font-weight: 700; }
 .con-crops-agenda { min-width: 0; }
+.con .con-crops-expect { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; padding: 0 20px 8px; font-size: var(--fs-2); }
+.con-crops-expect > span { color: var(--muted); }
+.con-crops-expect > b { font-variant-numeric: tabular-nums; }
+.con-crops-expect > .con-link { margin-left: auto; }
 .con-crops-bucket { padding: 0 20px; border-top: 1px solid var(--line); }
 .con .con-crops-bucket h4 { display: flex; justify-content: space-between; margin: 0; padding: 10px 0; font-size: var(--fs-2); font-weight: 600; }
 .con-crops-bucket h4 span { color: var(--muted); font-weight: 400; }
@@ -239,13 +243,15 @@
 
 @media (max-width: 899px) {
   .con .con-crops :is(.con-seg button, .con-btn, .con-link), .con .con-crops-order select { min-height: var(--tap-2); }
-  .con .con-crops :is(.con-crops-agenda, .con-crops-recent) h3, .con-crops-bucket, .con .con-crops-none, .con .con-crops-key, .con .con-crops-fold summary, .con .con-crops .con-empty { padding-inline: 16px; }
+  .con .con-crops :is(.con-crops-agenda, .con-crops-recent) h3, .con .con-crops .con-crops-expect, .con-crops-bucket, .con .con-crops-none, .con .con-crops-key, .con .con-crops-fold summary, .con .con-crops .con-empty { padding-inline: 16px; }
   .con-crops-recent :is(td, th):first-child { padding-left: 16px; }
   .con-crops-recent :is(td, th):last-child { padding-right: 16px; }
 }
 @media (max-width: 599px) {
   .con-crops-split > aside { grid-template-columns: minmax(0, 1fr); }
   .con-crops .con-head-tools { width: 100%; margin: 0; flex-wrap: nowrap; }
-  .con-crops .con-head-tools .con-seg { flex: 1; }
+  /* Where the names of the four views need the row, saving goes under them. */
+  .con-crops .con-head-tools { flex-wrap: wrap; }
+  .con-crops .con-head-tools .con-seg { flex: 1 0 auto; }
   .con .con-crops .con-seg button { flex: 1 1 auto; justify-content: center; padding: 0 6px; }
 }

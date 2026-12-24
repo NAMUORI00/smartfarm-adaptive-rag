@@ -11,19 +11,28 @@ const day = (d: string, now: number) => {
 
 /**
  * Planting to harvest as one bar: where today sits, and the registered harvest
- * window. Built only from registered dates; no yield or growth estimate.
+ * window, from registered dates only. What the tier may give stands under it
+ * with what that rests on (console/crop-forecast.ts).
  */
-export function HarvestTimeline({ cycle, now = Date.now() }: { cycle: CropCycle; now?: number }) {
+export function HarvestTimeline({ cycle, expect = null, now = Date.now() }: { cycle: CropCycle; expect?: { label: string; amount: string; basis: string; onOpen: () => void } | null; now?: number }) {
   const start = Date.parse(`${cycle.planted_on}T00:00:00+09:00`);
   const from = cycle.planned_harvest_from ? Date.parse(`${cycle.planned_harvest_from}T00:00:00+09:00`) : null;
   const to = cycle.planned_harvest_to ? Date.parse(`${cycle.planned_harvest_to}T00:00:00+09:00`) : from;
   const state = harvestState(cycle, now);
   const what = [term(cycle.crop), term(cycle.harvest_part), L(`남은 ${cycle.remaining_count}포기`, `${cycle.remaining_count} ${cycle.remaining_count === 1 ? "plant" : "plants"} left`)].filter(Boolean).join(", ");
+  const expected = expect && (
+    <div className="con-harvest-expect">
+      <span>{expect.label}</span><b>{expect.amount}</b>
+      <p>{expect.basis}</p>
+      <button type="button" className="con-link" data-spot="forecast" onClick={expect.onOpen}>{L("예상 보기", "See the forecast")}</button>
+    </div>
+  );
   if (!Number.isFinite(start) || from === null || to === null || !Number.isFinite(from)) {
     return (
       <section className="con-harvest">
         <h3>{state.text}</h3>
         <p>{L(`${day(cycle.planted_on, now)} 정식`, `Planted ${day(cycle.planted_on, now)}`)}. {what}</p>
+        {expected}
       </section>
     );
   }
@@ -48,6 +57,7 @@ export function HarvestTimeline({ cycle, now = Date.now() }: { cycle: CropCycle;
         <div><dt><i aria-hidden="true" />{L("수확 예정", "Harvest")}</dt><dd>{planned}</dd></div>
       </dl>
       <p>{what}</p>
+      {expected}
     </section>
   );
 }

@@ -25,6 +25,7 @@ import { RepairControl } from "../RepairControl";
 import { BalancePanel } from "../SensorReadings";
 import { keyReadings, metricPrecision, readingCounts, readingCountsText, relatedDeviceTargets } from "../sensor-links";
 import { deviceIcon, deviceLevel, deviceShortLabel } from "../stage-cues";
+import { kept } from "../storage";
 import { shortStamp } from "../time-format";
 import type { AdviceState } from "../useAlertAdvice";
 import type { FarmRuntime } from "../useFarmRuntime";
@@ -33,6 +34,7 @@ import { deviceStateText as deviceWords, placedWhat, reasonParts } from "./brief
 import { askedValue, capital, changeResult, changeText, stateWord } from "./log-words";
 import { CaseCard } from "./CaseCard";
 import { stretchOf } from "./change-effect";
+import { choiceKey, expectedKg, isRepeat, kgRange, partKey, readChoice, weightText } from "./crop-forecast";
 import { cropRows, plantedText, shortPeriod } from "./crop-rows";
 import { incidents, metricName, openIncidents, recurrence, recurrenceText } from "./incidents";
 import { DeviceChange } from "./DeviceChange";
@@ -237,6 +239,12 @@ export function WorkPanel({
   );
 
   const harvest = cycle ? harvestState(cycle) : null;
+  // What the tier may give, reckoned as on the forecast of the crop screen.
+  const part = cycle ? partKey(cycle.harvest_part) : "", expected = cycle && expectedKg(cycle, r.cycles, readChoice(kept.get(choiceKey(r.farmId))));
+  const expect = expected && {
+    label: isRepeat(part) ? L("한 번 딸 때 예상", "Expected at one cut") : L("예상 수확량", "Expected harvest"), amount: kgRange(expected.kg), basis: weightText(expected.weight, part),
+    onOpen: () => go.section("crops", { v: "forecast", p: part }),
+  };
   // A machine that is not well is said here too, even before an alert says so.
   const downText = unwellText(devices.map((d) => ({ name: deviceShortLabel(d.target, d.label), health: d.health })));
   const zoneFlag = zoneTone !== "ok" || !!downText, zoneSaid = zoneTone === "ok" && downText ? downText : zoneStatus;
@@ -421,7 +429,7 @@ export function WorkPanel({
           <section role="tabpanel" id="panel-crop" aria-labelledby="tab-crop" hidden={tab !== "crop"}>
             {visited.includes("crop") && (
               <>
-                {cycle && <HarvestTimeline cycle={cycle} />}
+                {cycle && <HarvestTimeline cycle={cycle} expect={expect} />}
                 {selection ? (
                   <CropEditor key={selectionKey(selection)} farm={farm} selection={selection} cycle={cycle} layout={r.layout} cycles={r.cycles} allowRemote={privateRemote} read={r.cyclesState} onSave={r.refreshCrops} />
                 ) : (

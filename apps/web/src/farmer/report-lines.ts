@@ -100,7 +100,7 @@ export function workPlan(items: BriefItem[], beds: { id: string; zone_id: string
     return bed ? { col: cols.indexOf(bed.position.x) + 0.5, row: rows.indexOf(bed.position.z) + 0.5 } : null;
   };
   const stops = items
-    .filter((i) => i.go !== "reconnect" && i.ref !== "weather")
+    .filter((i) => i.go !== "reconnect" && i.ref !== "weather" && i.ref !== "outlook")
     .map((i) => ({ stop: { id: i.id, item: i, anchor: i.anchor, urgent: i.tone === "danger" }, spot: spotOf(i.anchor) }))
     // Row by row to begin with, so that of two equally near stops the one on the left is taken first.
     .sort((a, b) => (a.spot?.row ?? 1e3) - (b.spot?.row ?? 1e3) || (a.spot?.col ?? 0) - (b.spot?.col ?? 0) || Number(a.stop.anchor?.kind === "device") - Number(b.stop.anchor?.kind === "device"));

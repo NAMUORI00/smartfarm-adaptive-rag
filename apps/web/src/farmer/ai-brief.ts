@@ -11,6 +11,8 @@ import { deviceLevel, deviceShortLabel } from "./stage-cues.ts";
 import { shortAlertTitle } from "./todo-engine.ts";
 import type { DemoCamera } from "./demo-cameras.ts";
 import type { DiseaseWatch, WeatherForecast } from "./assist-api.ts";
+import { aheadText } from "./console/outlook.ts";
+import type { ZoneOutlook } from "./console/outlook.ts";
 import { quietItem } from "./console/camera-quiet.ts";
 import type { QuietCamera } from "./console/camera-quiet.ts";
 import type { Standing } from "./console/day-marks.ts";
@@ -66,7 +68,7 @@ export type BriefItem = {
   /** What it stands for today, so that the same thing happening again is not taken for what was ticked (console/day-marks.ts). */
   stands?: Standing;
   /** A reference-only item: the card carries the matching notice. */
-  ref?: "disease" | "weather";
+  ref?: "disease" | "weather" | "outlook";
 };
 
 /** One open camera record, with its camera's name. */
@@ -98,6 +100,10 @@ export type BriefInput = {
   hidden?: string[];
   diseaseWatch?: DiseaseWatch | null;
   weather?: WeatherForecast | null;
+  /** Readings on a steady way out of their range (console/outlook.ts). */
+  outlooks?: readonly ZoneOutlook[];
+  /** What a tier may give, in words: "0.96~1.9 kg" (console/crop-forecast.ts). */
+  expected?: (bedId: string, tier: number) => string | null;
   /** Devices still applying a change a moment ago (device-progress.ts): not yet a difference. */
   settling?: string[];
 };
@@ -406,14 +412,14 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     if (!bed) continue;
     const past = state.phase === "past", last = state.phase === "now" && state.days === 0;
     const when = past ? L("수확 예정일 지남", "harvest overdue") : state.phase === "now" ? state.text.replace(/^Harvest/, "harvest") : L(`수확 D-${state.days}`, `harvest in ${state.days} ${state.days === 1 ? "day" : "days"}`);
-    const dates = shortPeriod(cycle.planned_harvest_from ?? null, cycle.planned_harvest_to ?? null, now);
+    const dates = shortPeriod(cycle.planned_harvest_from ?? null, cycle.planned_harvest_to ?? null, now), kg = input.expected?.(bedId, cycle.tier);
     items.push({
       id: `harvest:${bedId}`, tone: past ? "attention" : "info", priority: past ? 42 : last ? 40 : state.phase === "now" ? 34 : 25, go: "harvest", sources: ["records"],
       anchor: { kind: "bed", zoneId: bed.zone_id, bedId },
       what: L(`${bed.label} ${when}`, `${place(bed.label)}: ${when}`),
       why: L(
-        `${cycle.tier}단 ${cycle.crop} ${cycle.remaining_count}포기, 예정일 ${dates}.${past ? " 수확했으면 기록을 남기세요." : ""}`,
-        `Tier ${cycle.tier}, ${inText(term(cycle.crop))}, ${cycle.remaining_count} ${cycle.remaining_count === 1 ? "plant" : "plants"}, planned ${dates}.${past ? " If it was harvested, record it." : ""}`,
+        `${cycle.tier}단 ${cycle.crop} ${cycle.remaining_count}포기, 예정일 ${dates}.${kg ? ` 예상 수확량 ${kg}.` : ""}${past ? " 수확했으면 기록을 남기세요." : ""}`,
+        `Tier ${cycle.tier}, ${inText(term(cycle.crop))}, ${cycle.remaining_count} ${cycle.remaining_count === 1 ? "plant" : "plants"}, planned ${dates}.${kg ? ` Expected harvest ${kg}.` : ""}${past ? " If it was harvested, record it." : ""}`,
       ),
       todo: L("수확 기록", "Record harvest"), ask: "고추냉이 수확 시기", askAt: { zoneId: bed.zone_id, bedId },
       ...(past && { late: L(`${state.days}일 지남`, `${state.days} ${state.days === 1 ? "day" : "days"} late`) }),
@@ -450,34 +456,53 @@ export function buildBrief(input: BriefInput): BriefItem[] {
     }
   }
 
-  // Tomorrow's forecast against the farm's own air-temperature range.
+  // A reading still inside its range and on a steady way out of it: time to act before the alert.
+  for (const o of input.outlooks ?? []) {
+    const name = metricName(o.metric.key) ?? term(o.metric.label), unit = o.metric.unit === "pH" ? "" : o.metric.unit, up = o.bound === "upper", ahead = aheadText(o.hours), at = num(o.metric), value = at === null ? o.metric.value : show(o.metric.key, at);
+    if (input.alerts.some((a) => (a.zoneId ?? "zone-a") === o.zoneId && readAlertId(a.id).metric === o.metric.key)) continue;
+    items.push({
+      id: `outlook:${o.zoneId}:${o.metric.key}`, tone: "info", priority: 47, go: "sensor", sources: ["sensor"], ref: "outlook",
+      anchor: { kind: "zone", zoneId: o.zoneId }, askAt: { zoneId: o.zoneId },
+      what: L(`${name} ${ahead} 뒤 ${up ? "상한" : "하한"}`, `${name} ${up ? "over its upper" : "under its lower"} limit in ${ahead}`),
+      why: L(
+        `지금 ${value}${unit}이고 한 시간에 ${show(o.metric.key, Math.abs(o.perHour))}${unit}씩 ${up ? "오릅니다" : "내립니다"}. 이대로면 ${ahead} 뒤 기준 ${up ? "상한" : "하한"} ${show(o.metric.key, o.limit)}${unit}에 닿습니다.`,
+        `Now ${value}${unit}, ${up ? "rising" : "falling"} by ${show(o.metric.key, Math.abs(o.perHour))}${unit} an hour. At this rate it reaches the ${up ? "upper" : "lower"} limit of ${show(o.metric.key, o.limit)}${unit} in ${ahead}.`,
+      ),
+      todo: L("값 보기", "See reading"), ask: null,
+    });
+  }
+
+  // The forecast of tomorrow and the day after against the farm's own air-temperature range: each kind once, for the first day it holds.
   const w = input.weather;
   const known = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
   if (w && w.configured && "days" in w && w.available) {
-    const day = w.days[1] ?? w.days[0];
+    const ahead = w.days.length > 1 ? w.days.slice(1, 3) : w.days.slice(0, 1);
     const air = input.thresholds.find((t) => t.metric === "air_temperature_c");
     const upper = air?.upper, lower = air?.lower;
-    const when = w.days[1] ? L("내일", "Tomorrow") : L("오늘", "Today");
-    if (day && known(day.t_max) && known(upper) && day.t_max > upper) {
+    const whenOf = (d: (typeof ahead)[number]) => [L("오늘", "Today"), L("내일", "Tomorrow"), L("모레", "In two days")][w.days.indexOf(d)];
+    const hot = known(upper) ? ahead.find((d) => known(d.t_max) && d.t_max > upper) : undefined;
+    const cold = known(lower) ? ahead.find((d) => known(d.t_min) && d.t_min < lower) : undefined;
+    const wet = ahead.find((d) => known(d.precip_mm) && d.precip_mm >= 30);
+    if (hot) {
       items.push({
-        id: `weather:hot:${day.date}`, tone: "info", priority: 44, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
-        what: L(`${when} 최고 ${day.t_max}°C 예보`, `${when}: high of ${day.t_max}°C forecast`),
+        id: `weather:hot:${hot.date}`, tone: "info", priority: 44, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
+        what: L(`${whenOf(hot)} 최고 ${hot.t_max}°C 예보`, `${whenOf(hot)}: high of ${hot.t_max}°C forecast`),
         why: L(`${w.label} 예보가 재배실 기준 상한 ${upper}°C보다 높습니다. 차광, 환기, 냉각을 미리 점검하세요.`, `The ${townName(w.label)} forecast is above the room's upper limit of ${upper}°C. Check shading, ventilation and cooling ahead.`),
         todo: L("대비 방법 묻기", "Ask how to prepare"), ask: "고추냉이 고온기 차광과 환기 관리",
       });
     }
-    if (day && known(day.t_min) && known(lower) && day.t_min < lower) {
+    if (cold) {
       items.push({
-        id: `weather:cold:${day.date}`, tone: "info", priority: 43, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
-        what: L(`${when} 최저 ${day.t_min}°C 예보`, `${when}: low of ${day.t_min}°C forecast`),
+        id: `weather:cold:${cold.date}`, tone: "info", priority: 43, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
+        what: L(`${whenOf(cold)} 최저 ${cold.t_min}°C 예보`, `${whenOf(cold)}: low of ${cold.t_min}°C forecast`),
         why: L(`${w.label} 예보가 재배실 기준 하한 ${lower}°C보다 낮습니다. 난방과 보온을 미리 점검하세요.`, `The ${townName(w.label)} forecast is below the room's lower limit of ${lower}°C. Check heating and insulation ahead.`),
         todo: L("대비 방법 묻기", "Ask how to prepare"), ask: "고추냉이 저온기 보온 관리",
       });
     }
-    if (day && known(day.precip_mm) && day.precip_mm >= 30) {
+    if (wet) {
       items.push({
-        id: `weather:rain:${day.date}`, tone: "info", priority: 42, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
-        what: L(`${when} 비 ${day.precip_mm}mm 예보`, `${when}: ${day.precip_mm} mm of rain forecast`),
+        id: `weather:rain:${wet.date}`, tone: "info", priority: 42, go: "ask", sources: ["weather"], ref: "weather", anchor: null, askAt: { zoneId: null },
+        what: L(`${whenOf(wet)} 비 ${wet.precip_mm}mm 예보`, `${whenOf(wet)}: ${wet.precip_mm} mm of rain forecast`),
         why: L("측창과 배수로를 미리 점검하세요.", "Check side vents and drainage ahead."),
         todo: L("대비 방법 묻기", "Ask how to prepare"), ask: "고추냉이 장마철 습도와 배수 관리",
       });
