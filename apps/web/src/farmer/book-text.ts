@@ -104,9 +104,15 @@ export function tocLabel(text: string, printed = true, max = 26): string {
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 }
 
+/** Longer than anything looked for, and short enough for a pattern to be made of it: a whole page pasted by mistake is not. */
+export const LONGEST_SEARCH = 200;
+/** Cut to a length without halving a sign written as two units (an emoji): a half cannot be put in an address. */
+export const cut = (text: string, most: number) => text.slice(0, most).replace(/[\uD800-\uDBFF]$/, "");
+export const clipSearch = (text: string) => cut(text, LONGEST_SEARCH);
+
 /** Every place the searched words appear, in order; spaces in the search match any spacing, even none. */
 export function findSpans(text: string, query: string): { start: number; end: number }[] {
-  const words = query.trim().split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const words = clipSearch(query.trim()).split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (!words.length || words.join("").length < 1) return [];
   const pattern = new RegExp(words.join(`[\\s${WORD_JOIN}]*`), "gi");
   const out: { start: number; end: number }[] = [];

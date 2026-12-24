@@ -1,0 +1,264 @@
+/* The wall screen. Every size is a share of the display (--u, a hundredth of
+   the width at 16:9), so one drawing fills a laptop and a 4K panel, and a
+   figure meant to be read from three metres stays that large on both. The
+   largest letters are the values and what is wrong; the smallest is 1.15
+   units: 22px on a 1080p panel, never under 13px. */
+.con-wallscreen { --hair: max(1px, calc(0.05 * var(--u))); position: fixed; inset: 0; z-index: 50; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) calc(29.5 * var(--u)); overflow: hidden; background: var(--paper); color: var(--ink); font-size: max(13px, calc(1.25 * var(--u))); font-variant-numeric: tabular-nums; line-height: 1.25; }
+.con-wallscreen:focus { outline: none; }
+.con-wallscreen:not(.is-awake) { cursor: none; }
+.con .con-wallscreen p, .con .con-wallscreen h3 { margin: 0; }
+.con .con-wallscreen small, .con .con-wallscreen time { display: inline; margin: 0; color: inherit; font-size: inherit; }
+.con-wallscreen em, .con-wallscreen i { font-style: normal; }
+/* It stands lit for days on end. In the dark the plates that never move are a middle grey, not near white, and still
+   filled where a machine runs; the hour steps back, so nothing on the wall outshines the values and an alert. */
+.con[data-theme="dark"] .con-wallscreen { --stage-run: var(--stage-line); --stage-on-run: var(--ink); }
+.con[data-theme="dark"] .con-wall-clock b { color: var(--bar-muted); }
+.con[data-theme="dark"] .con-wallscreen .con-wall-lost { background: var(--danger-soft); color: var(--danger); }
+.con[data-theme="dark"] .con-wallscreen .con-wall-lost.is-late { background: var(--warn-soft); color: var(--warn); }
+
+/* The band: the time, the day, the weather outside, alerts, and whether readings arrive. */
+.con-wall-band { grid-area: 1 / 1 / auto / -1; display: flex; align-items: center; gap: calc(2.6 * var(--u)); min-height: calc(5.8 * var(--u)); padding: 0 0 0 calc(1.8 * var(--u)); background: var(--bar); color: var(--bar-ink); }
+.con .con-wallscreen .con-wall-clock { display: flex; flex: none; align-items: baseline; gap: calc(0.5 * var(--u)); line-height: 1; white-space: nowrap; }
+/* No larger than the first thing to look at: the readings and the trouble are what the wall is for. */
+.con-wall-clock b { font-size: calc(2.4 * var(--u)); font-weight: 700; letter-spacing: -0.02em; }
+.con-wall-clock span { min-width: 1.2em; color: var(--bar-muted); font-size: calc(1.4 * var(--u)); font-weight: 600; }
+.con .con-wall-day, .con .con-wall-out { display: grid; gap: calc(0.2 * var(--u)); min-width: 0; line-height: 1.2; }
+/* The date is never cut; the farm's name is, past two dozen letters, and the weather outside takes a second line first. */
+.con .con-wall-day { flex: none; }
+.con-wall-day b { font-size: max(13px, calc(1.75 * var(--u))); font-weight: 700; white-space: nowrap; }
+.con-wall-day span, .con-wall-out span { overflow: hidden; color: var(--bar-muted); text-overflow: ellipsis; white-space: nowrap; }
+.con-wall-day span { max-width: calc(24 * var(--u)); }
+.con .con-wall-out { padding-left: calc(2.6 * var(--u)); border-left: var(--hair) solid var(--bar-line); }
+.con .con-wall-out b { font-size: max(13px, calc(1.3 * var(--u))); font-weight: 600; text-wrap: balance; }
+.con .con-wall-out b span { color: inherit; white-space: nowrap; }
+.con .con-wall-alarm { align-self: stretch; display: flex; flex: none; align-items: center; gap: calc(0.7 * var(--u)); margin-left: auto; padding: 0 calc(1.8 * var(--u)); background: var(--lamp-warn); color: var(--on-lamp-warn); font-size: max(13px, calc(1.75 * var(--u))); font-weight: 700; white-space: nowrap; }
+.con .con-wall-alarm.is-danger { background: var(--lamp-danger); color: var(--on-lamp-danger); }
+.con-wall-alarm .fm-icon { width: 1.35em; height: 1.35em; flex: none; }
+.con-wall-alarm b { font-size: calc(3 * var(--u)); }
+.con .con-wall-live { display: grid; flex: none; align-content: center; gap: calc(0.15 * var(--u)); min-width: calc(14.6 * var(--u)); margin-left: auto; padding-right: calc(1.6 * var(--u)); }
+.con-wall-alarm + .con-wall-live { margin-left: calc(-0.6 * var(--u)); }
+.con-wallscreen.is-wide .con-wall-band .con-wall-alarm { margin-left: auto; }
+.con-wall-live strong { display: flex; align-items: center; gap: calc(0.7 * var(--u)); font-size: max(13px, calc(1.9 * var(--u))); font-weight: 700; line-height: 1.15; }
+.con-wall-live strong i { width: calc(1.1 * var(--u)); height: calc(1.1 * var(--u)); border-radius: 1px; background: var(--lamp-ok); }
+.con-wall-live.is-late strong i, .con-wall-live.is-lost strong i { background: var(--lamp-warn); }
+.con-wall-live:is(.is-waiting, .is-none, .is-replay) strong i { background: var(--lamp-off); }
+.con-wall-live.is-late strong { color: var(--lamp-warn); }
+.con-wall-live span { color: var(--bar-muted); line-height: 1.2; white-space: nowrap; }
+.con-wall-live span b { color: var(--bar-ink); font-weight: 600; }
+
+/* Said across the whole wall while nothing arrives. */
+.con .con-wall-lost { grid-area: 2 / 1 / auto / -1; display: flex; align-items: center; gap: calc(1.4 * var(--u)); padding: calc(0.8 * var(--u)) calc(1.8 * var(--u)); border-top: max(2px, calc(0.15 * var(--u))) solid var(--bar); background: var(--lamp-danger); color: var(--on-lamp-danger); font-size: max(13px, calc(1.8 * var(--u))); }
+.con .con-wall-lost.is-late { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+.con-wall-lost .fm-icon { width: calc(2.8 * var(--u)); height: calc(2.8 * var(--u)); flex: none; }
+.con .con-wall-lost p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(1.4 * var(--u)); color: inherit; }
+.con-wall-lost strong { font-size: calc(3 * var(--u)); font-weight: 700; white-space: nowrap; }
+.con-wall-lost b { margin-left: auto; font-size: calc(2.4 * var(--u)); white-space: nowrap; }
+
+/* The two tables share one grid of columns: values above, machines below. */
+.con-wall-main { grid-area: 3 / 1; display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
+.con-wallscreen table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.con-wallscreen th, .con-wallscreen td { padding: 0 calc(0.8 * var(--u)) 0 0; text-align: right; vertical-align: middle; overflow-wrap: normal; }
+.con-wallscreen td:first-child, .con-wallscreen th:first-child { padding-left: calc(1.8 * var(--u)); text-align: left; }
+.con-wallscreen td:last-child, .con-wallscreen th:last-child { padding-right: calc(1.8 * var(--u)); }
+.con-wallscreen thead th { padding-block: calc(0.9 * var(--u)) calc(0.5 * var(--u)); color: var(--muted); font-size: max(13px, calc(1.2 * var(--u))); font-weight: 600; vertical-align: top; }
+.con-wallscreen thead th > span { display: block; }
+.con-wallscreen th > .is-line { white-space: nowrap; }
+.con .con-wallscreen th small { margin-left: 0.1em; font-weight: 400; line-height: 1; }
+.con-wallscreen th em { display: block; color: var(--muted); font-size: max(13px, calc(1.15 * var(--u))); font-weight: 400; white-space: nowrap; }
+.con-wallscreen th em > i { display: inline-block; width: calc(1.1 * var(--u)); height: calc(0.28 * var(--u)); margin-right: calc(0.4 * var(--u)); background: var(--ok); vertical-align: 0.24em; }
+/* A long name of a zone takes a second line in its own column (nameWidth in Wall.tsx), never the first value's place. */
+.con-wallscreen tbody th { padding-right: calc(0.3 * var(--u)); font-size: max(13px, calc(1.9 * var(--u))); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.con-wallscreen tbody tr { border-top: var(--hair) solid var(--line); }
+.con-wall-values tbody tr { height: calc(6.2 * var(--u)); }
+.con-wall-values td strong { display: block; font-size: calc(var(--figure) * var(--u)); white-space: nowrap; font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; }
+.con-wall-values td strong.is-word { padding-left: calc(0.3 * var(--u)); font-size: max(13px, calc(1.95 * var(--u))); line-height: 1.12; white-space: normal; }
+/* A word under a value is as high as the rule it stands in for, so the figures of a row keep one line. */
+.con-wall-values td em { display: block; font-size: max(13px, calc(1.15 * var(--u))); font-weight: 600; letter-spacing: -0.01em; line-height: calc(1.3 * var(--u)); white-space: nowrap; }
+.con-wallscreen td.is-attention { background: var(--warn-soft); color: var(--warn); }
+.con-wallscreen td.is-none { color: var(--muted); }
+.con-wall-rule { position: relative; display: block; width: calc(6.4 * var(--u)); max-width: 100%; height: calc(0.9 * var(--u)); margin: calc(0.4 * var(--u)) 0 0 auto; }
+.con-wall-rule:not(.is-blank)::before { content: ""; position: absolute; inset: calc(50% - var(--hair) / 2) 0 auto; border-top: var(--hair) solid var(--line-strong); }
+.con-wall-rule i { position: absolute; top: 50%; height: calc(0.28 * var(--u)); background: var(--ok); transform: translateY(-50%); }
+.con-wall-rule b { position: absolute; top: 0; bottom: 0; width: max(2px, calc(0.2 * var(--u))); background: var(--ink); transform: translateX(-50%); }
+.con-wall-main.is-stale td strong, .con-wall-main.is-stale td em, .con-wall-main.is-stale .con-wall-lamp, .con-wall-values td.is-old { color: var(--muted); }
+.con-wall-main.is-stale .con-wall-rule { opacity: 0.45; }
+.con-wall-wait { display: grid; place-items: center; min-height: calc(16 * var(--u)); color: var(--muted); font-size: max(16px, calc(2 * var(--u))); }
+
+.con-wall-machines { border-top: var(--hair) solid var(--line-strong); }
+.con-wall-machines thead th { padding-block: calc(0.7 * var(--u)) calc(0.2 * var(--u)); }
+.con-wall-machines tbody tr { height: calc(3.5 * var(--u)); border-top: 0; }
+/* No line stands between these rows: a name on two lines keeps clear of the next one by itself. */
+.con-wall-machines tbody th { padding-block: calc(0.35 * var(--u)); font-size: max(13px, calc(1.5 * var(--u))); }
+.con-wall-machines td { padding-right: calc(0.25 * var(--u)); padding-left: calc(0.25 * var(--u)); }
+.con-wall-machines td:last-child { padding-right: calc(1.25 * var(--u)); }
+.con-wall-lamp { display: grid; align-content: center; min-height: calc(2.5 * var(--u)); padding: 0 calc(0.5 * var(--u)) 0 calc(0.3 * var(--u)); border: var(--hair) solid var(--stage-line); color: var(--muted); font-size: calc(var(--lamp) * var(--u)); font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+.con-wall-lamp.is-on { border-color: var(--stage-run); background: var(--stage-run); color: var(--stage-on-run); }
+.con-wall-lamp.is-attention { padding-block: calc(0.15 * var(--u)); border-color: var(--lamp-warn); background: var(--warn-soft); color: var(--warn); line-height: 1.1; white-space: normal; }
+.con-wall-main.is-stale .con-wall-lamp.is-on { border-color: var(--stage-line); background: none; }
+
+/* The plan */
+.con-wall-house { grid-row: 3; display: flex; flex-direction: column; min-height: 0; margin-top: calc(0.9 * var(--u)); border-top: var(--hair) solid var(--line-strong); }
+.con-wall-plan { flex: 1; min-height: 0; overflow: hidden; background: var(--stage); }
+.con .con-wall-note { flex: none; padding: calc(0.5 * var(--u)) calc(1.8 * var(--u)); border-bottom: var(--hair) solid var(--line); color: var(--warn); font-size: max(13px, calc(1.3 * var(--u))); font-weight: 600; }
+.con-wall-plan.is-stale > svg { opacity: 0.6; }
+.con-wall-plan > svg { display: block; }
+.con-wall-plan text { fill: var(--stage-ink); font-weight: 600; letter-spacing: -0.01em; }
+.con-wall-floor { fill: var(--stage-floor); }
+.con-wall-line { fill: none; stroke: var(--stage-ink); stroke-width: max(1px, calc(0.06 * var(--u))); }
+.con-wall-line.is-outer { stroke-width: max(1.5px, calc(0.09 * var(--u))); }
+/* At night the ink is near white: the walls step back, so an alarm stays the brightest thing on the plan. */
+.con[data-theme="dark"] .con-wall-line { stroke: var(--stage-muted); }
+.con-wall-gap { fill: var(--stage); }
+.con-wall-border { stroke: var(--stage-muted); stroke-width: max(1px, calc(0.07 * var(--u))); stroke-dasharray: calc(1 * var(--u)) calc(0.3 * var(--u)) calc(0.22 * var(--u)) calc(0.3 * var(--u)); }
+.con-wall-rack { fill: var(--stage-fill); }
+.con-wall-frame { fill: none; stroke: var(--stage-muted); stroke-width: max(1px, calc(0.08 * var(--u))); }
+.con-wall-bed.is-empty .con-wall-frame { stroke: var(--stage-line); }
+.con-wall-shelf { stroke: var(--grid); stroke-width: var(--hair); }
+.con-wall-tray { fill: var(--stage-on); }
+.con-wall-crop { fill: var(--stage-crop); }
+.con-wall-plan .con-wall-num { font-weight: 700; }
+.con-wall-plan .con-wall-bed.is-empty .con-wall-num { fill: var(--stage-muted); font-weight: 600; }
+.con-wall-tag.is-warn rect { fill: var(--stage-warn-fill); stroke: var(--warn-line); }
+.con-wall-plan .con-wall-tag.is-warn text { fill: var(--stage-warn); font-weight: 700; }
+.con-wall-tag.is-info rect { fill: var(--stage-fill-2); }
+.con-wall-zone { fill: var(--stage-run); }
+.con-wall-plan .con-wall-plate text { fill: var(--stage-on-run); font-weight: 700; }
+.con-wall-mark.is-danger { fill: var(--lamp-danger); }
+.con-wall-mark.is-attention { fill: var(--lamp-warn); }
+.con-wall-plan .con-wall-plate text.is-danger { fill: var(--on-lamp-danger); }
+.con-wall-plan .con-wall-plate text.is-attention { fill: var(--on-lamp-warn); }
+.con-wall-sensor rect { fill: var(--stage-warn-fill); stroke: var(--lamp-warn); stroke-width: max(1px, calc(0.08 * var(--u))); }
+.con-wall-plan .con-wall-sensor text { fill: var(--stage-warn); font-weight: 700; }
+.con-wall-icon { fill: none; stroke: var(--stage-muted); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.con-wall-icon:is(.is-warn, .is-harvest-warn) { stroke: var(--stage-warn); }
+.con-wall-eye rect { fill: var(--stage-fill); stroke: var(--stage-muted); stroke-width: max(1px, calc(0.06 * var(--u))); }
+.con-wall-pin rect { fill: var(--stage-run); stroke: var(--stage-floor); stroke-width: max(1px, calc(0.12 * var(--u))); }
+.con-wall-plan .con-wall-pin text { fill: var(--stage-on-run); font-weight: 700; }
+.con-wall-pin.is-danger rect { fill: var(--lamp-danger); }
+.con-wall-plan .con-wall-pin.is-danger text { fill: var(--on-lamp-danger); }
+.con-wall-pin.is-attention rect { fill: var(--lamp-warn); }
+.con-wall-plan .con-wall-pin.is-attention text { fill: var(--on-lamp-warn); }
+
+/* The lists. Heights come from the same numbers that decide how many rows fit (Wall.tsx); what is left over is shared
+   between the four, so on a quiet day they still stand down the whole column. */
+.con-wall-side { grid-area: 3 / 2; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-left: var(--hair) solid var(--line-strong); }
+.con-wall-list { flex: 1 0 auto; min-width: 0; }
+.con-wall-list + .con-wall-list { border-top: var(--hair) solid var(--line-strong); }
+.con-wall-list ol, .con-wall-list ul { margin: 0; padding: 0; list-style: none; }
+.con .con-wall-list h3 { display: flex; align-items: flex-end; justify-content: space-between; gap: 1em; height: calc(var(--h) * var(--u)); padding: 0 calc(1.6 * var(--u)) calc(0.5 * var(--u)); font-size: max(13px, calc(1.5 * var(--u))); font-weight: 700; }
+.con .con-wall-list h3 small { color: var(--muted); font-size: max(13px, calc(1.2 * var(--u))); font-weight: 400; white-space: nowrap; }
+.con-wall-list li { height: calc(var(--h) * var(--u)); margin: 0 calc(1.6 * var(--u)); border-top: var(--hair) solid var(--line); }
+.con .con-wall-side .con-wall-none, .con .con-wall-side .con-wall-rest { height: calc(var(--h) * var(--u)); margin: 0 calc(1.6 * var(--u)); padding-top: calc(0.5 * var(--u)); border-top: var(--hair) solid var(--line); color: var(--muted); }
+.con-wall-list.is-todo li { display: grid; grid-template-columns: calc(2.4 * var(--u)) minmax(0, 1fr); align-content: center; gap: 0 calc(1 * var(--u)); }
+.con-wall-list.is-todo li > b { display: grid; place-items: center; width: calc(2.4 * var(--u)); height: calc(2.4 * var(--u)); background: var(--stage-run); color: var(--stage-on-run); font-size: max(13px, calc(1.5 * var(--u))); }
+.con-wall-list.is-todo li > b .fm-icon { width: 1.2em; height: 1.2em; }
+.con-wall-list.is-todo li.is-danger > b { background: var(--lamp-danger); color: var(--on-lamp-danger); }
+.con-wall-list.is-todo li.is-attention > b { background: var(--lamp-warn); color: var(--on-lamp-warn); }
+.con-wall-list.is-todo strong { display: -webkit-box; overflow: hidden; font-size: max(14px, calc(var(--t) * var(--u))); font-weight: 700; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.con-wall-list.is-todo li span { display: flex; align-items: center; gap: calc(0.7 * var(--u)); margin-top: calc(0.2 * var(--u)); color: var(--muted); }
+.con-wall-list.is-todo em { font-weight: 700; }
+.con-wall-list li.is-danger em { color: var(--danger); }
+.con-wall-list li.is-attention em { color: var(--warn); }
+.con-wall-list.is-todo li i { padding: calc(0.1 * var(--u)) calc(0.5 * var(--u)); border: var(--hair) solid var(--line-strong); font-size: max(13px, calc(1.15 * var(--u))); }
+.con-wall-list.is-open li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: calc(0.2 * var(--u)) 1em; }
+.con-wall-list.is-open strong { display: -webkit-box; overflow: hidden; line-height: 1.27; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.con-wall-list.is-open li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.con-wall-list.is-open strong, .con-wall-list.is-open li > b { font-size: max(13px, calc(1.5 * var(--u))); font-weight: 700; }
+.con-wall-list.is-open li > b { white-space: nowrap; }
+.con-wall-list.is-open li.is-danger > b { color: var(--danger); }
+.con-wall-list.is-open li.is-attention > b { color: var(--warn); }
+.con-wall-list.is-open li > span { grid-column: 1 / -1; color: var(--muted); }
+.con-wall-list.is-harvest li, .con-wall-list.is-changes li { display: flex; align-items: center; gap: calc(0.9 * var(--u)); white-space: nowrap; }
+.con-wall-list.is-harvest strong, .con-wall-list.is-changes strong { overflow: hidden; font-size: max(13px, calc(1.4 * var(--u))); font-weight: 600; text-overflow: ellipsis; }
+/* The bed's name is never cut, and neither is a number: without room for the count of plants the count goes, whole. */
+.con-wall-list.is-harvest li > strong, .con-wall-list.is-harvest li > b, .con-wall-list.is-changes li > time, .con-wall-list.is-changes li > span { flex: none; }
+/* Of a change the place is cut first: which machine did what is the news. */
+.con-wall-list.is-changes strong { display: flex; gap: 0.28em; min-width: 0; }
+.con-wall-list.is-changes strong > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.con-wall-list.is-changes strong > span:last-child { flex: none; }
+.con-wall-list.is-harvest li > span { display: flex; flex-wrap: wrap; min-width: 0; height: 1.25em; overflow: hidden; color: var(--muted); }
+.con-wall-list.is-harvest li i { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.con-wall-list.is-harvest li > b { margin-left: auto; font-size: max(13px, calc(1.4 * var(--u))); font-weight: 700; }
+.con-wall-list.is-harvest li.is-warn > b { color: var(--warn); }
+.con .con-wall-list.is-changes time { color: var(--muted); }
+.con-wall-list.is-changes li > span { margin-left: auto; color: var(--muted); }
+
+/* The two buttons stay out of the way until a hand moves or the keyboard reaches them, then stand in the band beside the alerts: no line of the lists is covered. */
+.con-wall-tools { position: absolute; top: 0; right: calc(30.6 * var(--u)); z-index: 2; height: calc(5.8 * var(--u)); align-items: center; display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.con-wall-tools:lang(en) { right: calc(31.8 * var(--u)); }
+/* The line on the weather runs under them; it does not show between the two. */
+.con-wallscreen.is-wide .con-wall-tools { padding-left: 8px; background: var(--bar); }
+.con-wallscreen.is-awake .con-wall-tools, .con-wall-tools:focus-within { opacity: 1; pointer-events: auto; }
+/* They stand where the weather does: it steps aside whole for them, rather than being cut in the middle of a figure. */
+.con-wall-out { transition: opacity 0.2s; }
+.con-wallscreen:not(.is-small):is(.is-awake, :has(.con-wall-tools:focus-within)) .con-wall-out { opacity: 0; }
+.con .con-wall-tools button { min-height: max(48px, calc(2.8 * var(--u))); padding: 0 max(16px, calc(1.2 * var(--u))); border: 1px solid var(--bar-line); border-radius: var(--radius); background: var(--bar); color: var(--bar-ink); font-size: max(14px, calc(1.2 * var(--u))); font-weight: 600; }
+.con .con-wall-tools button:hover { background: var(--bar-hover); }
+.con-wall-tools .fm-icon { width: 1.35em; height: 1.35em; }
+
+/* A display on its side: one column, the band in two rows, and the lists in two columns under the plan. */
+.con-wallscreen.is-tall { grid-template: auto auto minmax(0, 1fr) calc(28 * var(--u)) / minmax(0, 1fr); }
+.con-wallscreen.is-tall .con-wall-band { display: grid; grid-template: calc(5.8 * var(--u)) minmax(calc(4.6 * var(--u)), auto) / auto auto minmax(0, 1fr); gap: 0 calc(2.6 * var(--u)); padding-right: calc(1.8 * var(--u)); }
+.con-wallscreen.is-tall .con-wall-alarm { grid-area: 2 / 1; justify-content: center; margin: 0 0 0 calc(-1.8 * var(--u)); }
+.con-wallscreen.is-tall .con-wall-alarm b { font-size: calc(2.6 * var(--u)); }
+.con-wallscreen.is-tall .con-wall-live { grid-area: 2 / 1 / auto / -1; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(2 * var(--u)); margin: 0 calc(-1.8 * var(--u)); padding-left: calc(1.8 * var(--u)); border-top: var(--hair) solid var(--bar-line); }
+.con-wallscreen.is-tall .con-wall-alarm + .con-wall-live { grid-column-start: 2; margin-left: calc(-2.6 * var(--u)); padding-left: calc(2 * var(--u)); }
+/* Upright, a plate has a third less width for the same state. */
+.con-wallscreen.is-tall .con-wall-values tbody th { font-size: max(13px, calc(1.7 * var(--u))); }
+.con-wallscreen.is-tall .con-wall-machines td { padding-left: calc(0.15 * var(--u)); }
+.con-wallscreen.is-tall .con-wall-lamp { padding-left: calc(0.2 * var(--u)); letter-spacing: -0.03em; }
+/* On a small landscape display the letters stand at their floor of 13px: the longest state and the longest name still have to fit. */
+@media (max-width: 1100px) {
+  .con-wallscreen.is-wide .con-wall-lamp { letter-spacing: -0.03em; }
+  .con-wallscreen.is-wide .con-wall-values .is-line { letter-spacing: -0.02em; }
+  .con .con-wallscreen.is-wide .con-wall-values th small { margin-left: -0.05em; }
+}
+.con-wallscreen.is-tall .con-wall-side { grid-area: 4 / 1; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); border-top: var(--hair) solid var(--line-strong); border-left: 0; }
+.con-wallscreen.is-tall .con-wall-list { grid-column: 2; border-left: var(--hair) solid var(--line-strong); }
+.con-wallscreen.is-tall .con-wall-list.is-todo { grid-area: 1 / 1 / -1; border-left: 0; }
+.con-wallscreen.is-tall .con-wall-list.is-open { border-top: 0; }
+
+/* A small window scrolls: what comes first under the band, then a reading a row, the machines, the plan and the other lists. */
+.con-wallscreen.is-small { display: flex; flex-direction: column; overflow: auto; padding-bottom: 84px; }
+.con-wallscreen.is-small > * { flex: none; }
+.con-wallscreen.is-small .con-wall-side { display: contents; }
+.con-wallscreen.is-small .con-wall-main { order: 1; border-top: 1px solid var(--line-strong); }
+.con-wallscreen.is-small .con-wall-list { flex: none; padding-bottom: 6px; }
+.con-wallscreen.is-small .con-wall-list:not(.is-todo) { order: 2; }
+.con-wallscreen.is-small .con-wall-list li { height: auto; min-height: calc(var(--h) * var(--u)); }
+.con-wallscreen.is-small .con-wall-band { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; min-height: 0; padding: 10px 16px; }
+.con-wallscreen.is-small .con-wall-clock b { font-size: 28px; }
+.con-wallscreen.is-small .con-wall-clock span { font-size: 15px; }
+.con-wallscreen.is-small .con-wall-day { grid-column: 2 / -1; }
+.con-wallscreen.is-small .con-wall-day span { white-space: normal; }
+.con-wallscreen.is-small .con-wall-day b { font-size: 16px; }
+.con-wallscreen.is-small .con-wall-out { display: none; }
+.con-wallscreen.is-small .con-wall-alarm { grid-area: 2 / 3; align-self: center; gap: 6px; margin: 0; padding: 4px 10px; font-size: 14px; }
+.con-wallscreen.is-small .con-wall-alarm b { font-size: 18px; }
+.con-wallscreen.is-small .con-wall-live { grid-area: 2 / 1 / auto / 3; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; margin: 0; padding: 0; }
+.con-wallscreen.is-small .con-wall-live strong { font-size: 18px; }
+.con .con-wallscreen.is-small .con-wall-lost { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; padding: 10px 16px 12px; font-size: 14px; }
+.con .con-wallscreen.is-small .con-wall-lost p { display: grid; gap: 2px; }
+.con-wallscreen.is-small .con-wall-lost strong { font-size: 20px; }
+.con-wallscreen.is-small .con-wall-lost b { font-size: 16px; }
+.con-wallscreen.is-small .con-wall-lost .fm-icon { align-self: start; width: 22px; height: 22px; margin-top: 2px; }
+.con-wallscreen.is-small .con-wall-main { display: block; }
+.con-wallscreen.is-small td:first-child, .con-wallscreen.is-small th:first-child { width: 38%; padding-left: 16px; }
+.con-wallscreen.is-small .con-wall-values tbody th, .con-wallscreen.is-small .con-wall-machines tbody th { font-size: 14px; font-weight: 600; white-space: normal; }
+.con-wallscreen.is-small th > .is-line { line-height: 1.25; white-space: normal; }
+.con-wallscreen.is-small thead th { overflow-wrap: anywhere; }
+.con-wallscreen.is-small .con-wall-values tbody tr { height: 64px; }
+.con-wallscreen.is-small .con-wall-values td strong { font-size: 26px; }
+.con-wallscreen.is-small .con-wall-values td strong.is-word { font-size: 16px; }
+.con-wallscreen.is-small .con-wall-machines tbody tr { height: 44px; }
+.con-wallscreen.is-small .con-wall-lamp { min-height: 32px; padding-inline: 6px; font-size: 15px; }
+.con-wallscreen.is-small .con-wall-house { height: 560px; }
+/* Everything stands in one column here, on one edge. */
+.con .con-wallscreen.is-small .con-wall-list h3 { height: 44px; padding-inline: 16px; }
+.con-wallscreen.is-small .con-wall-list li, .con .con-wallscreen.is-small .con-wall-none, .con .con-wallscreen.is-small .con-wall-rest { margin-inline: 16px; }
+/* The page scrolls, so a row may take the lines it needs: what is due on the first, the crop below it. */
+.con-wallscreen.is-small .con-wall-list.is-harvest li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 2px 12px; min-height: 56px; }
+.con-wallscreen.is-small .con-wall-list.is-harvest li > span { grid-area: 2 / 1 / auto / -1; height: auto; white-space: normal; }
+.con-wallscreen.is-small .con-wall-list.is-harvest li i { white-space: pre-wrap; }
+.con-wallscreen.is-tall .con-wall-tools, .con-wallscreen.is-tall .con-wall-tools:lang(en) { right: calc(1.6 * var(--u)); }
+.con-wallscreen.is-small .con-wall-tools, .con-wallscreen.is-small .con-wall-tools:lang(en) { position: fixed; top: auto; right: 16px; bottom: 16px; height: auto; }

@@ -1,0 +1,86 @@
+/* Paper. The sheets (BriefSheet.tsx) hang from the page beside the console: on
+   screen they are not there, and on paper they are all there is. Their colours
+   are the paper's own (Canvas, CanvasText), so a dark screen prints the same. */
+.con-print { display: none; }
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm 13mm 11mm; }
+
+  html, html body { height: auto !important; margin: 0; }
+  body:has(> .con-print) > :not(.con-print) { display: none !important; }
+
+  /* One page tall (A4 less its margins, and a hair to spare), so the note's box takes what the records leave.
+     The sizes are the console's own: 13 for text, 16 for the farm, 28 for the title. */
+  .con-print {
+    --rule: color-mix(in srgb, CanvasText 62%, Canvas);
+    --hair: color-mix(in srgb, CanvasText 24%, Canvas);
+    --soft: color-mix(in srgb, CanvasText 72%, Canvas);
+    display: flex; flex-direction: column; min-height: 272mm; color-scheme: light; background: Canvas; color: CanvasText;
+    font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; letter-spacing: -0.005em; word-break: keep-all;
+  }
+  :where(.con-print) :is(h1, p, ul, li, table, th, td, caption) { margin: 0; padding: 0; }
+  .con-print > * { flex: none; }
+  .con-print ul { list-style: none; }
+  .con-print em { font-style: normal; }
+  .con-print small { color: var(--soft); font-size: inherit; font-weight: 400; }
+  .con-print table { width: 100%; border-collapse: collapse; }
+  .con-print caption { padding: 0 0 4px; text-align: left; font-weight: 700; }
+
+  /* The head: what this is and when, against which farm and when it was printed. */
+  .con-print > header { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 16px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid CanvasText; }
+  .con-print h1 { font-size: 28px; font-weight: 700; line-height: 1.15; }
+  .con-print > header > * { grid-column: 1; }
+  .con-print > header > strong { grid-column: 2; grid-row: 1; font-size: 16px; text-align: right; }
+  .con-print > header > p:last-child { grid-column: 2; grid-row: 2; text-align: right; }
+
+  .con-print > :is(.con-print-values, .con-print-counts, .con-print-lines) { margin-bottom: 14px; }
+  .con-print-values :is(th, td) { padding: 4px 6px; border: 1px solid var(--rule); text-align: right; font-weight: 400; }
+  .con-print-values thead td { border-color: transparent var(--rule) var(--rule) transparent; }
+  .con-print-values thead th { text-align: center; line-height: 1.25; }
+  .con-print-values tbody th { width: 62px; text-align: left; font-weight: 700; white-space: nowrap; }
+  .con-print-values tbody td { font-weight: 700; }
+  .con-print-values .is-range :is(th, td) { color: var(--soft); font-weight: 400; }
+
+  .con-print > .con-print-note { margin-bottom: 10px; font-weight: 700; }
+
+  /* The parts of the record: the name on the left, its lines on the right. */
+  .con-print-list { border-top: 1px solid var(--rule); }
+  .con-print-list > tbody > tr { break-inside: avoid; }
+  .con-print-list > tbody > tr > :is(th, td) { padding: 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .con-print-list > tbody > tr > th { width: 112px; padding-right: 12px; text-align: left; font-weight: 700; }
+  .con-print-list > tbody > tr > th small { display: block; }
+  .con-print-list li { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; }
+  .con-print-list li + li { border-top: 1px solid var(--hair); }
+  .con-print-list li > span { flex: 1 1 auto; min-width: 0; }
+  .con-print-list li > em { flex: none; text-align: right; }
+  /* A box to tick with a pen. */
+  .con-print-list li > i { flex: none; align-self: center; width: 11px; height: 11px; border: 1px solid CanvasText; }
+  .con-print-list .is-pairs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  .con-print-list .is-pairs li:nth-child(2) { border-top: 0; }
+
+  .con-print-list .is-days li { display: grid; grid-template-columns: 72px 1.2fr 1fr 1.4fr; gap: 0 10px; }
+
+  /* The note takes what the records leave of the page: typed words, or room for a pen. */
+  .con-print > .con-print-memo { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-height: 96px; margin-top: 14px; }
+  .con-print-memo p { flex: 1 1 auto; padding: 5px 8px; border: 1px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .con-print > .con-print-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; break-inside: avoid; }
+  .con-print-sign > div { display: grid; grid-template-columns: 74px 1.1fr 0.9fr 1.3fr; border: 1px solid var(--rule); }
+  .con-print-sign :is(b, span) { min-height: 46px; padding: 3px 6px; }
+  .con-print-sign span { border-left: 1px solid var(--hair); color: var(--soft); }
+
+  /* The weekly report's tables. */
+  .con-print-counts :is(th, td), .con-print-lines :is(th, td) { padding: 4px 6px; border-bottom: 1px solid var(--hair); text-align: left; font-weight: 400; vertical-align: top; }
+  .con-print-counts, .con-print-lines tbody { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .con-print-counts th { width: 38%; }
+  .con-print-counts td:nth-child(2) { width: 22%; font-weight: 700; }
+  .con-print-lines thead th { border-top: 1px solid var(--rule); color: var(--soft); }
+  .con-print > .con-print-end { margin-top: 8px; color: var(--soft); }
+
+  /* Any other screen printed from the browser: let go of the frame, drop the bars, and use ink on paper. */
+  body .farmer-workspace.con { display: block; height: auto; overflow: visible; background: Canvas; }
+  .farmer-workspace.con > :is(.con-bar, .con-tabbar, .con-sheet, .fm-chat), .farmer-workspace.con .con-head-tools { display: none; }
+  .farmer-workspace.con > .fm-world, .farmer-workspace.con .con-view, .farmer-workspace.con .con-body { height: auto; max-height: none; overflow: visible; }
+  .farmer-workspace.con .con-table thead th { position: static; }
+}

@@ -144,8 +144,8 @@
   },
   {
    "id": "cam-b1",
-   "label_ko": "B구역 재배열",
-   "label_en": "Zone B rows",
+   "label_ko": "B구역 재배실",
+   "label_en": "Zone B growing room",
    "zone_id": "zone-b",
    "bed_id": null,
    "col": 6.08,

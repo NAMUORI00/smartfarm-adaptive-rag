@@ -42,10 +42,10 @@ function validationContextNumber(issue: ApiValidationIssue, key: string) {
 
 export function normalizeApiErrorDetail(detail: unknown, statusCode: number) {
   if (typeof detail === 'string' && detail.trim()) {
-    if (/[가-힣]/.test(detail)) return detail.trim()
+    if (/[가-힣]/.test(detail) || (globalThis as { __smartfarmReplay?: unknown }).__smartfarmReplay) return detail.trim()
     if (/already has the requested state/i.test(detail)) return '이미 선택한 상태입니다. 새 명령은 만들지 않았습니다.'
     if (/correlation|idempotency/i.test(detail)) return '같은 요청 번호의 내용을 확인하세요. 이전 요청을 다시 조회해 주세요.'
-    return statusCode === 409 ? '장치·관측 또는 이전 요청 상태가 달라졌습니다. 최신 상태를 확인하세요.' : statusCode === 403 ? '이 작업을 실행할 권한이나 운영 조건을 확인하세요.' : '요청 결과를 확인하지 못했습니다. 연결과 입력 내용을 확인하세요.'
+    return statusCode === 409 ? '장치나 측정값, 앞선 요청의 상태가 달라졌습니다. 최신 상태를 확인하세요.' : statusCode === 403 ? '이 작업을 실행할 권한이나 운영 조건을 확인하세요.' : '요청 결과를 확인하지 못했습니다. 연결과 입력 내용을 확인하세요.'
   }
   if (detail && !Array.isArray(detail) && typeof detail === 'object') {
     const message = (detail as { message?: unknown }).message

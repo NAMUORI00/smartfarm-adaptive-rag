@@ -1,6 +1,5 @@
-import type { CameraCheckRow, CameraFeed, CameraReading, PatrolEvent } from "../video-api.ts";
+import type { CameraCheckRow, CameraFeed, PatrolEvent } from "../video-api.ts";
 import { L, place } from "./i18n.ts";
-import { shortStamp } from "./time-format.ts";
 
 /**
  * Camera feeds as the farmer sees them: one line per camera saying what the
@@ -45,24 +44,7 @@ export function feedHeadline(feed: Pick<CameraFeed, "state" | "latest" | "open_e
   }
   const seen = rows.find((r) => r.decision === "answer" && r.present) ?? rows.find((r) => r.decision === "answer");
   if (seen) return { tone: "ok", label: L("확인할 일 없음", "Nothing to check"), text: rowText(seen) };
-  return { tone: "info", label: L("판단 보류", "Held back"), text: L("화면만으로 판단하기 어렵습니다.", "The frames alone are not enough to judge.") };
-}
-
-/** When the shown reading was made: now, or kept from an earlier identical scene. */
-export function readingNote(reading: CameraReading | null | undefined): string {
-  if (!reading) return "";
-  if (reading.status === "unchanged") {
-    return L(`장면 변화 없음, ${shortStamp(reading.same_as_recorded_at)} 판독 유지`, `Scene unchanged; reading from ${shortStamp(reading.same_as_recorded_at)} kept`);
-  }
-  if (reading.status === "read" && reading.read_at) return L(`AI 판독 ${shortStamp(reading.read_at)}`, `AI read at ${shortStamp(reading.read_at)}`);
-  return "";
-}
-
-export type CheckBadge = { tone: FeedTone; label: string };
-export function checkBadge(row: CameraCheckRow): CheckBadge {
-  if (row.needs_check) return { tone: "warn", label: L("확인 필요", "Check") };
-  if (row.decision === "abstain") return { tone: "info", label: L("판단 보류", "Held back") };
-  return { tone: "ok", label: row.present ? L("보임", "Seen") : L("없음", "None") };
+  return { tone: "info", label: L("판단 보류", "Undecided"), text: L("화면만으로 판단하기 어렵습니다.", "The frames alone are not enough to judge.") };
 }
 
 /** How a person can close a camera record: an entrance sighting may be an authorized entry. */
@@ -77,5 +59,8 @@ export const openCameraEvents = <T extends Pick<PatrolEvent, "source" | "status"
 export const eventTitle = (e: Pick<PatrolEvent, "title" | "title_en">) => L(e.title, e.title_en || e.title);
 export const eventText = (e: Pick<PatrolEvent, "analysis">) => (e.analysis ? L(e.analysis.answer, e.analysis.answer_en || e.analysis.answer) : "");
 
-/** The FarmPlan tone of a camera: attention while something is waiting for a person. */
-export const feedTone = (feed: Pick<CameraFeed, "state" | "latest" | "open_events">) => (feedHeadline(feed).tone === "warn" ? ("attention" as const) : ("ok" as const));
+/** How a camera stands on the plan: something waits for a person, no picture comes, a picture comes but the AI did not read it, the AI held back, or nothing to say. */
+export const feedTone = (feed: Pick<CameraFeed, "state" | "latest" | "open_events">): "attention" | "off" | "unread" | "held" | "ok" => {
+  const tone = feedHeadline(feed).tone;
+  return tone === "warn" ? "attention" : tone === "off" ? (feed.state === "receiving" ? "unread" : "off") : tone === "info" ? "held" : "ok";
+};

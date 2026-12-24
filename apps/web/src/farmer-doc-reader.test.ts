@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bookKey, findSpan, isFileUrl, pageNumber, passagePlaces, segments, splitMarkers, textFragmentUrl } from "./farmer/doc-reader.ts";
+import { bookKey, findSpan, isFileUrl, pageNumber, passagePlaces, segments, textFragmentUrl } from "./farmer/doc-reader.ts";
+import { splitCites } from "./farmer/console/chat-answer.ts";
 import { isTelemetryPassage, parseTelemetryPassages, readableLocator } from "./farmer/readable-excerpt.ts";
 import { setLang, term } from "./farmer/i18n.ts";
 
@@ -74,15 +75,15 @@ test("cited passages name their pages once, and pages of one guide share a key",
   assert.notEqual(bookKey({ id: "x", sourceGroupId: group, sourceUrl: "https://a.test/f.do?ebookCode=57&pageNumber=3" }), bookKey({ id: "y", sourceGroupId: group, sourceUrl: "https://a.test/f.do?ebookCode=58&pageNumber=3" }));
   setLang("en");
   try {
-    assert.equal(passagePlaces(["34쪽", "36쪽"]), "p. 34, 36");
+    assert.equal(passagePlaces(["34쪽", "36쪽"]), "pp. 34, 36");
   } finally {
     setLang("ko");
   }
 });
 
 test("an answer's source numbers are split out and sit against the word they support", () => {
-  assert.deepEqual(splitMarkers("적온은 12~15℃입니다 [1]. 고온 피해 [2][3]가 납니다."), ["적온은 12~15℃입니다", 1, ". 고온 피해", 2, 3, "가 납니다."]);
-  assert.deepEqual(splitMarkers("링크 [3](https://x.test) 그대로"), ["링크 [3](https://x.test) 그대로"]);
+  assert.deepEqual(splitCites("적온은 12~15℃입니다 [1]. 고온 피해 [2][3]가 납니다."), { text: "적온은 12~15℃입니다. 고온 피해가 납니다.", cites: [1, 2, 3] });
+  assert.deepEqual(splitCites("링크 [3](https://x.test) 그대로"), { text: "링크 [3](https://x.test) 그대로", cites: [] });
 });
 
 test("live readings cited one by one read as one table with the reading named by its title", () => {
@@ -106,7 +107,7 @@ test("live readings cited one by one read as one table with the reading named by
 });
 
 test("the server's own source names read as places a person knows", () => {
-  assert.equal(readableLocator("telemetry snapshot"), "실시간 관측");
+  assert.equal(readableLocator("telemetry snapshot"), "실시간 측정값");
   assert.equal(readableLocator("본문 구간 3"), "본문 3번째 구간");
   setLang("en");
   try {
@@ -121,7 +122,7 @@ test("the server's own source names read as places a person knows", () => {
 test("a guide's page range and kind read in English on the English screen", () => {
   setLang("en");
   try {
-    assert.equal(readableLocator("5–46쪽"), "pp. 5–46");
+    assert.equal(readableLocator("5–46쪽"), "pp. 5 to 46");
     assert.equal(readableLocator("34쪽"), "p. 34");
     assert.equal(readableLocator("섹션 7"), "Section 7");
     assert.equal(term("PDF 문서"), "PDF document");
@@ -129,6 +130,8 @@ test("a guide's page range and kind read in English on the English screen", () =
   } finally {
     setLang("ko");
   }
-  assert.equal(readableLocator("5–46쪽"), "5–46쪽");
+  // Whichever dash the source wrote, pages from one to another read as every other range on the screen.
+  assert.equal(readableLocator("5–46쪽"), "5~46쪽");
+  assert.equal(readableLocator("고추냉이 재배 기술 자료 · 5-46쪽"), "고추냉이 재배 기술 자료, 5~46쪽");
   assert.equal(term("PDF 문서"), "PDF 문서");
 });

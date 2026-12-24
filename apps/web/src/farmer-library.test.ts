@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { entryOf, entryStats, filterLibrary, libraryBooks, libraryCounts, libraryEntries, scanSuspect, sortLibrary, thinOnCultivation } from "./farmer/library-entries.ts";
+import { entryOf, entryStats, filterLibrary, libraryBooks, libraryCounts, libraryEntries, scanSuspect, thinOnCultivation } from "./farmer/library-entries.ts";
+import { sortGuides } from "./farmer/console/library-model.ts";
 import type { KnowledgeDocument } from "./types.ts";
 
 const doc = (over: Partial<KnowledgeDocument>): KnowledgeDocument => ({
@@ -26,7 +27,7 @@ test("pages of one document are one row, and rows waiting for a check come first
   assert.equal(entries[0].owned, true);
   const guide = entries.find((e) => e.id === "g1")!;
   assert.equal(guide.title, "고추냉이 재배 기술 자료");
-  assert.equal(guide.pages, "34–35쪽");
+  assert.equal(guide.pages, "34~35쪽");
   assert.equal(guide.parts, 2);
   assert.equal(guide.owned, false);
 });
@@ -49,7 +50,7 @@ test("pages of a printed guide stored one by one become one row with their page 
   assert.equal(books.length, 1);
   assert.equal(new Set(books.map((b) => b.id)).size, books.length);
   assert.equal(books[0].title, "고추냉이 재배 기술 자료");
-  assert.equal(books[0].pages, "34–36쪽");
+  assert.equal(books[0].pages, "34~36쪽");
   assert.deepEqual(books[0].documentIds.sort(), ["p34", "p35", "p36"]);
   assert.equal(books[0].groupIds.length, 3);
   // Two pages used, one not: the guide is used, with one page set aside.
@@ -60,11 +61,11 @@ test("pages of a printed guide stored one by one become one row with their page 
 test("counts per guide add up its pages; a guide with no growing words and a near-empty PDF are named", () => {
   const entry = { documentIds: ["a", "b"], type: "PDF 문서", parts: 2 };
   const stats = {
-    a: { chars: 900, chunks: 2, cultivation_terms: 1, cited: 2, last_cited_at: "2026-09-28T01:00:00Z" },
-    b: { chars: 0, chunks: 0, cultivation_terms: 0, cited: 1, last_cited_at: "2026-09-29T01:00:00Z" },
+    a: { chars: 900, cultivation_terms: 1, cited: 2, last_cited_at: "2026-09-28T01:00:00Z" },
+    b: { chars: 0, cultivation_terms: 0, cited: 1, last_cited_at: "2026-09-29T01:00:00Z" },
   };
   const s = entryStats(entry, stats);
-  assert.deepEqual(s, { chars: 900, chunks: 2, cultivationTerms: 1, cited: 3, lastCitedAt: "2026-09-29T01:00:00Z", emptyParts: 1 });
+  assert.deepEqual(s, { chars: 900, cultivationTerms: 1, cited: 3, lastCitedAt: "2026-09-29T01:00:00Z", emptyParts: 1 });
   assert.equal(thinOnCultivation(s), true);
   assert.equal(thinOnCultivation({ ...s, cultivationTerms: 4 }), false);
   assert.equal(scanSuspect(entry, { ...s, chars: 150 }), true);
@@ -75,8 +76,11 @@ test("the list sorts by citations, by date added or by name, and filters by kind
   const entries = libraryEntries(docs, "farm-wasabi-a");
   const cited: Record<string, number> = { g1: 1, g2: 0, g3: 5 };
   const statsOf = (e: { id: string }) => ({ chars: 1, chunks: 1, cultivationTerms: 3, cited: cited[e.id] ?? 0, lastCitedAt: null, emptyParts: 0 });
-  assert.deepEqual(sortLibrary(entries, "cited", statsOf).map((e) => e.id), ["g3", "g1", "g2"]);
-  assert.deepEqual(sortLibrary(entries, "suggested", statsOf).map((e) => e.id)[0], "g2");
+  const added = entries.map((e) => ({ ...e, updatedAt: { g1: "2026-09-01T00:00:00Z", g2: "2026-09-03T00:00:00Z", g3: "2026-09-02T00:00:00Z" }[e.id] ?? null }));
+  assert.deepEqual(sortGuides(entries, "cited", false, statsOf).map((e) => e.id), ["g3", "g1", "g2"]);
+  assert.deepEqual(sortGuides(added, "recent", false, statsOf).map((e) => e.id), ["g2", "g3", "g1"]);
+  // By name in Korean order: Hangul stands before Latin letters.
+  assert.deepEqual(sortGuides(entries, "name", false, statsOf).map((e) => e.id), ["g1", "g3", "g2"]);
   assert.deepEqual(filterLibrary(entries, { state: "all", scope: "all", query: "", kind: "official_agronomy" }).map((e) => e.id).sort(), ["g1", "g3"]);
   assert.equal(entryOf(entries, "d2")?.id, "g1");
 });
@@ -96,9 +100,9 @@ test("pages named after their running head stay in their guide, and two books be
   assert.equal(new Set(books.map((b) => b.id)).size, 2);
   const wasabi = books.find((b) => b.documentIds.includes("b57p34"))!;
   assert.equal(wasabi.title, "고추냉이 재배 기술 자료");
-  assert.equal(wasabi.pages, "34–37쪽");
+  assert.equal(wasabi.pages, "34~37쪽");
   assert.deepEqual(wasabi.documentIds.sort(), ["b57p34", "b57p35", "b57p37"]);
-  assert.equal(books.find((b) => b.documentIds.includes("b58p10"))!.pages, "10–11쪽");
+  assert.equal(books.find((b) => b.documentIds.includes("b58p10"))!.pages, "10~11쪽");
 });
 
 test("a web page stored section by section is named without its first section", () => {

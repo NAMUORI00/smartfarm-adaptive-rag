@@ -1,11 +1,12 @@
 import type { Actuator, Alert, ControlTarget, CultivationStrategyThreshold, Metric } from "../types";
+import { oneAtMost } from "./formats.ts";
 import { L, term } from "./i18n.ts";
 
 /**
  * What the 3D stage shows, derived only from things the farm actually
  * reported: zone readings against registered ranges, unresolved alerts, and
  * device reports. Nothing here is a prediction. The same cues drive the
- * particles, tints and lamps in FarmMap and the small callout chips over the
+ * particles, tints and lamps in FarmBench and the small callout chips over the
  * model, so the eye and the text never disagree.
  */
 export type Tone = "ok" | "attention" | "danger";
@@ -26,33 +27,64 @@ export type Cue = {
 
 export type DeviceLevel = { on: boolean; percent: number | null; text: string };
 
-const deviceWords = (): Record<string, { on: string; off: string }> => ({
-  root_zone_chiller: { on: L("냉각 중", "cooling"), off: L("꺼짐", "off") },
-  irrigation_pump: { on: L("관수 중", "irrigating"), off: L("멈춤", "stopped") },
-  heater: { on: L("난방 중", "heating"), off: L("꺼짐", "off") },
-});
-// What a percentage means for each device, so "17%" never stands alone.
-const percentWords = (): Record<string, string> => ({
-  roof_vent: L("열림", "open"),
-  side_vent: L("열림", "open"),
-  shade_curtain: L("펼침", "extended"),
-  ventilation_fan: L("출력", "output"),
-});
+/** What a percentage means for each device, so "17%" never stands alone: a window is so far open, the shade so far out, a fan runs at so much. In English, words for the middle of a line. */
+function percentText(target: string | null | undefined, percent: number): string {
+  if (target === "roof_vent" || target === "side_vent") return L(`${percent}% 열림`, `${percent}% open`);
+  if (target === "shade_curtain") return L(`${percent}% 펼침`, `${percent}% extended`);
+  return percent > 0 ? L(`${percent}% 가동`, `running at ${percent}%`) : L("정지", "stopped");
+}
 
-/** Normalise a device report to on/off and an optional percentage, in the device's own words. */
+/** Normalise a device report to on/off and an optional percentage. Every screen says it in these words: machines run or are stopped. */
 export function deviceLevel(a: Pick<Actuator, "target" | "state" | "effectiveValue" | "reportedValue" | "capability" | "health">): DeviceLevel {
   const raw = a.effectiveValue ?? a.reportedValue ?? null;
   const percentage = a.capability?.valueType === "percentage";
   if (percentage) {
     const percent = typeof raw === "number" ? raw : typeof raw === "boolean" ? (raw ? 100 : 0) : Number.parseFloat(String(a.state));
     const value = Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent))) : null;
-    const word = percentWords()[a.target ?? ""];
-    return { on: (value ?? 0) > 0, percent: value, text: value === null ? L("보고 없음", "No report") : `${value}%${word ? ` ${word}` : ""}` };
+    return { on: (value ?? 0) > 0, percent: value, text: value === null ? L("보고 없음", "No report") : percentText(a.target, value) };
   }
   if (raw === null && !String(a.state ?? "").trim()) return { on: false, percent: null, text: L("보고 없음", "No report") };
   const on = typeof raw === "boolean" ? raw : typeof raw === "number" ? raw > 0 : /^(on|true|running|open|enabled|1)$/i.test(String(a.state));
-  const words = deviceWords()[a.target ?? ""] ?? { on: L("켜짐", "on"), off: L("꺼짐", "off") };
-  return { on, percent: null, text: on ? words.on : words.off };
+  return { on, percent: null, text: on ? L("가동", "running") : L("정지", "stopped") };
+}
+
+/** One device as the 3D views draw it, from its own report. */
+export type DeviceSpec = {
+  /** `zone:target`, the key every screen uses for a device. */
+  key: string;
+  target: string | null;
+  label: string;
+  on: boolean;
+  percent: number | null;
+  tone: "ok" | "attention";
+  /** fault: the device reports a fault; offline: it stopped answering, so what is known is its last report; suspect: its own reading is not trusted. */
+  health?: "ok" | "fault" | "offline" | "suspect";
+  /** False when it never said what it is doing: what is drawn is then only what it looks like. */
+  reported?: boolean;
+  /** Pump: how full its zone reports the nutrient tank, 0 to 1; null without a report. */
+  tank?: number | null;
+  /** Pump: the flow and the pressure its zone reports, in L/min and bar; null without a report. */
+  flow?: number | null;
+  pressure?: number | null;
+  /** A change still being applied, or an output that stays away from the request (device-progress.ts). */
+  progress?: "settling" | "differs" | null;
+};
+export function deviceSpec(a: Actuator, suspect: boolean, progress: DeviceSpec["progress"], metrics: Metric[] = []): DeviceSpec {
+  const level = deviceLevel(a), ill = a.health === "fault" || a.health === "offline", doubt = a.target === "air_temperature_sensor_reset" && suspect;
+  const read = (key: string) => (a.target === "irrigation_pump" ? numberOf(metrics.find((m) => m.key === key && m.zoneId === a.zoneId && (!m.quality || m.quality === "good"))) : null), full = read("tank_level_pct");
+  return {
+    key: `${a.zoneId}:${a.target ?? a.key}`, target: a.target ?? null, label: a.label, on: level.on, percent: level.percent,
+    tone: ill || doubt ? "attention" : "ok", health: a.health === "fault" || a.health === "offline" ? a.health : doubt ? "suspect" : "ok", progress: progress ?? null,
+    reported: level.percent !== null || (a.effectiveValue ?? a.reportedValue ?? null) !== null || (a.capability?.valueType !== "percentage" && !!String(a.state ?? "").trim()),
+    tank: full === null ? null : Math.max(0, Math.min(1, full / 100)), flow: read("irrigation_flow_l_min"), pressure: read("irrigation_pressure_bar"),
+  };
+}
+
+/** How bright a zone's lamps are drawn, 0 to 1: its light reading against the range it is grown at. Null when no light is reported. */
+export function lampOf(metrics: Metric[], thresholds: CultivationStrategyThreshold[], zoneId: string | null): number | null {
+  const light = metrics.find((m) => m.key === "ppfd_umol_m2_s" && (!zoneId || !m.zoneId || m.zoneId === zoneId)), value = light?.quality && light.quality !== "good" ? null : numberOf(light);
+  const t = thresholds.find((v) => v.metric === "ppfd_umol_m2_s"), reference = t?.lower ?? t?.upper ?? null;
+  return value === null ? null : reference ? Math.max(0, Math.min(1, value / reference)) : value > 0 ? 1 : 0;
 }
 
 /** Short device names for plan chips and callouts. */
@@ -79,24 +111,23 @@ export function deviceIcon(target: ControlTarget | string | null | undefined): C
     case "root_zone_chiller": return "snow";
     case "heater": return "flame";
     case "irrigation_pump": return "water";
-    case "air_temperature_sensor_reset": return "sensor";
+    case "air_temperature_sensor_reset": return "temperature";
     default: return "controls";
   }
 }
 
+/** As many plants as one tray can show; a tier set out with more is drawn at this many, thinned by the same share, and its view says so. */
+export const PLANTS_DRAWN = 40;
+
 export type Airflow = {
   fan: number;
   heater: boolean;
-  chiller: boolean;
   pump: boolean;
-  roofVent: number;
-  sideVent: number;
-  curtain: number;
 };
 
 export type StageCues = {
   cues: Cue[];
-  /** Plant tint follows the zone's crop-risk alerts, never a leaf measurement. */
+  /** The zone's gravest crop-risk alert. Not a leaf measurement: no plant is drawn by it. */
   plantTone: Tone;
   moisture: number | null;
   /** 0–1 lamp brightness from light readings; null when nothing is reported. */
@@ -144,11 +175,9 @@ export function stageCues(input: {
   const threshold = (key: string) => input.thresholds.find((t) => t.metric === key);
   const suspect = (m: Metric | undefined) => !!m && !!m.quality && m.quality !== "good";
   const cues: Cue[] = [];
-  const fmt = (m: Metric) => `${numberOf(m)?.toLocaleString(L("ko-KR", "en-US"), { maximumFractionDigits: 1 }) ?? m.value} ${m.unit}`.trim();
+  const fmt = (m: Metric) => { const n = numberOf(m); return `${n === null || n === undefined ? m.value : oneAtMost(n)} ${m.unit}`.trim(); };
   const dirWord = (d: Direction) => (d === "high" ? L("높음", "high") : d === "low" ? L("낮음", "low") : L("확인", "check"));
-  const range = (key: string) => `${threshold(key)?.lower ?? "—"}–${threshold(key)?.upper ?? "—"}`;
-  // The same sensor problem keeps the alert's own grade everywhere: red when the alert is critical.
-  const sensorAlertTone: Tone = alerts.some((a) => a.kind === "sensor_health" && a.severity === "critical") ? "danger" : "attention";
+  const range = (key: string) => L(`${threshold(key)?.lower ?? "-"}~${threshold(key)?.upper ?? "-"}`, `${threshold(key)?.lower ?? "-"} to ${threshold(key)?.upper ?? "-"}`);
 
   // Air temperature: a doubtful sensor is said as such instead of as heat.
   const airMetric = metric("air_temperature_c");
@@ -156,8 +185,9 @@ export function stageCues(input: {
   let sensor: Tone | null = null;
   if (airMetric) {
     if (suspect(airMetric)) {
-      sensor = sensorAlertTone;
-      cues.push({ id: "sensor_suspect", part: "sensor", tone: sensorAlertTone, label: L("온도 센서 확인 필요", "Check temp sensor"), icon: "sensor", note: L("값을 믿기 전에 센서·배선·통신을 확인하세요", "Check the sensor, wiring and link before trusting the value"), metricKey: airMetric.key });
+      // A value in doubt is amber "check sensor" wherever it is shown; how urgent the alert is, the alert says.
+      sensor = "attention";
+      cues.push({ id: "sensor_suspect", part: "sensor", tone: "attention", label: L("센서 확인", "Check sensor"), icon: "temperature", note: L("값을 믿기 전에 센서, 배선, 통신을 확인하세요", "Check the sensor, wiring and link before trusting the value"), metricKey: airMetric.key });
     } else {
       const d = direction(airMetric, threshold(airMetric.key));
       air = d === "high" ? "hot" : d === "low" ? "cold" : "ok";
@@ -173,7 +203,7 @@ export function stageCues(input: {
     root = d === "high" ? "hot" : d === "low" ? "cold" : "ok";
     if (d) cues.push({ id: `root_${d}`, part: "root", tone: toneOf(rootMetric), label: L(`근권 온도 ${dirWord(d)} ${fmt(rootMetric)}`, `Root temp ${dirWord(d)} ${fmt(rootMetric)}`), icon: "temperature", note: L(`${rootMetric.label}. 배지 속 온도`, `${term(rootMetric.label)}. Temperature inside the substrate`), metricKey: rootMetric.key });
   } else if (rootMetric) {
-    cues.push({ id: "root_sensor", part: "root", tone: "attention", label: L("근권 센서 의심", "Root sensor suspect"), icon: "sensor", note: L("값을 믿기 전에 센서를 확인하세요", "Check the sensor before trusting the value"), metricKey: rootMetric.key });
+    cues.push({ id: "root_sensor", part: "root", tone: "attention", label: L("근권 센서 확인", "Check root sensor"), icon: "sensor", note: L("값을 믿기 전에 센서를 확인하세요", "Check the sensor before trusting the value"), metricKey: rootMetric.key });
   }
 
   const humidity = metric("relative_humidity_pct");
@@ -190,59 +220,59 @@ export function stageCues(input: {
   }
 
   const light = metric("ppfd_umol_m2_s");
-  let lamp: number | null = null;
+  const lamp = lampOf(metrics, input.thresholds, zoneId);
   if (light && !suspect(light)) {
     const value = numberOf(light);
     const t = threshold(light.key);
-    const reference = t?.lower ?? t?.upper ?? null;
-    lamp = value === null ? null : reference ? Math.max(0, Math.min(1, value / reference)) : value > 0 ? 1 : 0;
     const d = direction(light, t);
     if (d === "low" || (value !== null && value <= 0 && light.status !== "normal")) cues.push({ id: "light_low", part: "lamp", tone: toneOf(light), label: L(`광량 부족 ${fmt(light)}`, `Light low ${fmt(light)}`), icon: "sun", note: term(light.label), metricKey: light.key });
     else if (d) cues.push({ id: `light_${d}`, part: "lamp", tone: toneOf(light), label: L(`광량 확인 ${fmt(light)}`, `Check light ${fmt(light)}`), icon: "sun", note: term(light.label), metricKey: light.key });
   }
 
-  // Crop-risk alerts tint the plants; the legend says it is an alert level.
+  // Crop-risk alerts are about the zone's readings. Nobody looked at the leaves, so the plants are not drawn ill.
   const cropAlerts = alerts.filter((a) => a.kind === "crop_risk");
   const plantTone: Tone = cropAlerts.some((a) => a.severity === "critical") ? "danger" : cropAlerts.length ? "attention" : "ok";
-  if (plantTone !== "ok") cues.push({ id: "crop_risk", part: "plants", tone: plantTone, label: L(`작물 위험 경보 ${cropAlerts.length}건`, `${cropAlerts.length} crop risk ${cropAlerts.length === 1 ? "alert" : "alerts"}`), icon: "crop", note: L("잎 색은 경보 단계 표현이며 잎 상태 실측이 아닙니다", "Leaf color shows the alert level, not a measured leaf condition") });
+  if (plantTone !== "ok") cues.push({ id: "crop_risk", part: "plants", tone: plantTone, label: L(`작물 위험 경보 ${cropAlerts.length}건`, `${cropAlerts.length} crop risk ${cropAlerts.length === 1 ? "alert" : "alerts"}`), icon: "crop", note: L("구역의 재배 환경 경보입니다. 잎 상태를 잰 값이 아닙니다", "An alert about the zone's growing conditions, not a measured leaf condition") });
   if (alerts.some((a) => a.kind === "sensor_health") && !cues.some((c) => c.part === "sensor" || c.id === "root_sensor")) {
-    // A sensor alert turns the probe lamp to the alert's grade even when the air reading itself looks fine.
-    if (sensor === null || sensor === "ok") sensor = sensorAlertTone;
-    cues.push({ id: "sensor_alert", part: "sensor", tone: sensorAlertTone, label: L("센서 건전성 경보", "Sensor health alert"), icon: "sensor", note: L("센서·배선·통신을 먼저 점검하세요", "Check the sensor, wiring and link first") });
+    // A sensor alert asks for a look at the sensor even when the air reading itself looks fine.
+    sensor = "attention";
+    cues.push({ id: "sensor_alert", part: "sensor", tone: "attention", label: L("센서 확인", "Check sensor"), icon: "temperature", note: L("센서, 배선, 통신을 먼저 점검하세요", "Check the sensor, wiring and link first") });
   }
 
-  const airflow: Airflow = { fan: 0, heater: false, chiller: false, pump: false, roofVent: 0, sideVent: 0, curtain: 0 };
+  const airflow: Airflow = { fan: 0, heater: false, pump: false };
   const running: string[] = [];
   const runningOrder = ["heater", "root_zone_chiller", "irrigation_pump", "ventilation_fan"];
   for (const d of [...actuators].sort((a, b) => runningOrder.indexOf(a.target ?? "") - runningOrder.indexOf(b.target ?? ""))) {
     const level = deviceLevel(d);
     const short = deviceShortLabel(d.target, d.label);
     if (d.health === "fault" || d.health === "offline") {
-      cues.push({ id: `device_${d.key}`, part: "device", tone: "attention", label: `${short} ${d.health === "offline" ? L("응답 없음", "not responding") : L("점검 필요", "needs service")}`, icon: deviceIcon(d.target), note: L(`${d.label}. 장치 보고값`, `${term(d.label)}. Device-reported value`), deviceKey: d.key });
+      const same = actuators.filter((o) => o.health === d.health), words = d.health === "offline" ? L("응답 없음", "no response") : L("점검 필요", "needs service");
+      // Three or more in the same trouble share one chip, or they would cover the bed.
+      if (same.length > 2) {
+        if (same[0] === d) cues.push({ id: `devices_${d.health}`, part: "device", tone: "attention", label: L(`${words}: ${same.map((o) => deviceShortLabel(o.target, o.label)).join(", ")}`, `${words[0].toUpperCase()}${words.slice(1)}: ${same.map((o) => deviceShortLabel(o.target, o.label).toLowerCase()).join(", ")}`), icon: "warning", note: L("장치 보고값", "Device-reported value"), deviceKey: d.key });
+        continue;
+      }
+      cues.push({ id: `device_${d.key}`, part: "device", tone: "attention", label: `${short} ${words}`, icon: deviceIcon(d.target), note: L(`${d.label}. 장치 보고값`, `${term(d.label)}. Device-reported value`), deviceKey: d.key });
       continue;
     }
     switch (d.target) {
       case "ventilation_fan": airflow.fan = (level.percent ?? (level.on ? 100 : 0)) / 100; break;
       case "heater": airflow.heater = level.on; break;
-      case "root_zone_chiller": airflow.chiller = level.on; break;
       case "irrigation_pump": airflow.pump = level.on; break;
-      case "roof_vent": airflow.roofVent = (level.percent ?? 0) / 100; break;
-      case "side_vent": airflow.sideVent = (level.percent ?? 0) / 100; break;
-      case "shade_curtain": airflow.curtain = (level.percent ?? 0) / 100; break;
     }
     // Running devices are one chip: what the devices report, not a measured effect.
     if (level.on && d.target && ["heater", "root_zone_chiller", "irrigation_pump", "ventilation_fan"].includes(d.target)) {
-      running.push(level.percent === null ? level.text : `${short} ${level.text}`);
+      running.push(level.percent === null ? short : `${short} ${level.percent}%`);
     }
   }
-  if (running.length) cues.push({ id: "running", part: "device", tone: "ok", label: `${L("가동:", "Running:")} ${running.join(", ")}`, icon: "controls", note: L("장치가 보고한 작동 상태입니다. 효과는 관측값에서 확인하세요.", "Operating state reported by the devices. Check the effect in the readings.") });
+  if (running.length) cues.push({ id: "running", part: "device", tone: "ok", label: `${L("가동:", "Running:")} ${running.join(", ")}`, icon: "controls", note: L("장치가 보고한 가동 상태입니다. 효과는 측정값에서 확인하세요.", "Operating state reported by the devices. Check the effect in the readings.") });
   if (!input.connected) {
     // Nothing moves on a lost connection: the last values are shown still.
-    Object.assign(airflow, { fan: 0, heater: false, chiller: false, pump: false });
+    Object.assign(airflow, { fan: 0, heater: false, pump: false });
     air = null; root = null;
     cues.unshift({ id: "offline", part: "sensor", tone: "attention", label: L("수신 끊김 (마지막 수신값)", "Disconnected (last received values)"), icon: "warning", note: L("연결이 끊겨 마지막에 받은 값으로만 그립니다", "Connection lost. Drawn from the last received values only") });
   }
 
   cues.sort((a, b) => rank[a.tone] - rank[b.tone]);
-  return { cues: cues.slice(0, 4), plantTone, moisture, lamp, air, root, sensor, airflow };
+  return { cues, plantTone, moisture, lamp, air, root, sensor, airflow };
 }

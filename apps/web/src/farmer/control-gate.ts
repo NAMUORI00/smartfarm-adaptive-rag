@@ -32,7 +32,7 @@ export function controlHold(
   if (sensorAlertPause(zoneAlerts)) {
     return { metric: zoneMetrics.find((m) => m.key === "air_temperature_c") ?? null, issue: L("센서 이상 경보", "Sensor alert"), zoneWide: true };
   }
-  if (!zoneMetrics.length) return { metric: null, issue: L("관측 없음", "No readings") };
+  if (!zoneMetrics.length) return { metric: null, issue: L("측정값 없음", "No readings") };
   const related = zoneMetrics.filter((m) => relatedDeviceTargets(m.key).includes(target as ControlTarget));
   const judged = related.length ? related : zoneMetrics;
   const held = judged.find((m) => observationProblem([m], now));

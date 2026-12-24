@@ -2,7 +2,7 @@ import { cpSync, createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
-import type { Plugin } from 'vite'
+import type { HtmlTagDescriptor, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // pdf.js reads a PDF's Korean and other CJK fonts through Adobe's character maps, and draws
@@ -35,10 +35,67 @@ function pdfjsData(): Plugin {
   }
 }
 
+// A link preview needs whole addresses, so it is written only when the place of the built page is known:
+// SITE_URL, or on GitHub Actions the owner's Pages site with the demo's base path.
+const owner = process.env.GITHUB_REPOSITORY_OWNER
+const site = process.env.SITE_URL ?? (process.env.DEMO_BASE && owner ? `https://${owner.toLowerCase()}.github.io${process.env.DEMO_BASE}` : '')
+
+function linkPreview(): Plugin {
+  const meta = (property: string, content: string) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' as const })
+  return {
+    name: 'smartfarm-link-preview',
+    transformIndexHtml: () => (site ? [meta('og:url', site), meta('og:image', new URL('share.png', site).href), meta('og:image:width', '1200'), meta('og:image:height', '630')] : []),
+  }
+}
+
+// The introduction and the console are files of their own, known only once the first script runs (src/farmer/FarmerRoot.tsx).
+// The page itself says which one its address asks for, so that one comes together with the first script and not after it.
+const SCREENS = { inside: '/farmer/FarmerWorkspace.tsx', outside: '/farmer/Landing.tsx' }
+
+function screenAhead(): Plugin {
+  const base = process.env.DEMO_BASE ?? '/', demo = process.env.VITE_DEMO_STATIC === '1'
+  return {
+    name: 'smartfarm-screen-ahead',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle, chunk: entry }) {
+        if (!bundle || !entry) return
+        const chunks = Object.values(bundle).filter((file) => file.type === 'chunk')
+        const reach = (names: string[], seen = new Set<string>()): Set<string> => {
+          for (const name of names) {
+            const found = chunks.find((c) => c.fileName === name)
+            if (!found || seen.has(name)) continue
+            seen.add(name)
+            reach(found.imports, seen)
+          }
+          return seen
+        }
+        const first = reach([entry.fileName])
+        const needs = (module: string) => {
+          const own = chunks.find((c) => c.facadeModuleId?.replaceAll('\\', '/').endsWith(module))
+          if (!own) throw new Error(`No file of its own for ${module}`)
+          return [...reach([own.fileName])].filter((name) => !first.has(name))
+        }
+        const lists = { inside: needs(SCREENS.inside), outside: needs(SCREENS.outside), both: demo ? needs('/demo/replay.ts') : [] }
+        const both = lists.both.filter((name) => !lists.inside.includes(name) && !lists.outside.includes(name))
+        const script = `(function(){var h=location.hash,i=/^#dashboard([/?]|$)/.test(h);try{i=i||sessionStorage.getItem("farmer.entered")==="true"}catch(e){}`
+          + `(i?${JSON.stringify(lists.inside)}:${JSON.stringify(lists.outside)}).concat(${JSON.stringify(both)}).forEach(function(f){var l=document.createElement("link");l.rel="modulepreload";l.href=${JSON.stringify(base)}+f;document.head.appendChild(l)})})()`
+        // What stands until then needs no sheet of its own, so the sheets are named after it: it is drawn at once, and the script still waits for them.
+        const sheets = html.match(/ *<link rel="stylesheet"[^>]*>\n?/g) ?? []
+        const page = sheets.reduce((text, sheet) => text.replace(sheet, ''), html).replace('  </body>', `${sheets.join('')}  </body>`)
+        const tags: HtmlTagDescriptor[] = [{ tag: 'script', children: script, injectTo: 'head' }]
+        if (demo) tags.push({ tag: 'link', attrs: { rel: 'preload', as: 'fetch', crossorigin: '', href: `${base}demo-data/manifest.json` }, injectTo: 'head' })
+        return { html: page, tags }
+      },
+    },
+  }
+}
+
 export default defineConfig({
   // The public replay demo is served below the repository's path on GitHub Pages (DEMO_BASE=/<repo>/).
   base: process.env.DEMO_BASE ?? '/',
-  plugins: [react(), pdfjsData()],
+  plugins: [react(), pdfjsData(), linkPreview(), screenAhead()],
   server: {
     port: 3000,
     proxy: {

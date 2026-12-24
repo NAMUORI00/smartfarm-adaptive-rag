@@ -65,3 +65,12 @@ test("the multi-camera question read now rests on the camera that answered", () 
   // Until both cameras reply, only the replied ones are listed and nothing is chosen from the missing one.
   assert.equal(liveMultiview(m, manifest.cameras, { "cam-a1": results["cam-a1"] }).chosen, null);
 });
+
+test("a camera has one name on the plan, in its own view and in the records", () => {
+  const recorded = (file: string) => JSON.parse(readFileSync(new URL(`../public/demo-data/${file}`, import.meta.url), "utf8"));
+  const feeds = recorded(recorded("manifest.json").get["/v1/video/cameras"].file).cameras as { id: string; title: string; title_en: string }[];
+  for (const f of feeds) {
+    const c = manifest.cameras.find((x) => x.id === f.id);
+    assert.deepEqual([c?.label_ko, c?.label_en], [f.title, f.title_en], f.id);
+  }
+});

@@ -1,0 +1,345 @@
+/* The camera screen. Pictures sit on the anthracite of the bar, words on solid
+   ground, never on the picture itself. The body measures itself, so the wall
+   and the large picture fill what the window and an open advisor leave. */
+.con-camera > .con-body { position: relative; container: camera / size; }
+.con .con-camera a.con-btn { text-decoration: none; }
+.con .con-camera :is(ul, ol, dl) { margin: 0; padding: 0; list-style: none; }
+.con .con-camera :is(h3, h4) { margin: 0; }
+.con .con-camera time { display: inline; color: inherit; font-size: inherit; font-variant-numeric: tabular-nums; }
+.con .con-camera-motion { min-width: 104px; }
+.con .con-camera .con-head-tools b { font-weight: 700; }
+/* An answer is on its way: as quiet as a button switched off, though the keyboard keeps its place on it. */
+.con .con-camera button:is(.con-btn, .fm-primary)[aria-disabled="true"] { border-color: var(--line); background: var(--paper-2); color: var(--muted); cursor: default; }
+
+/* Rows that reach the edge carry the focus line inside, and a chosen one inside its own line, so both are seen. */
+.con .con-camera :is(.con-camera-question, .con-camera-check, .con-camera-topics button, .con-camera-list button):focus-visible { outline-offset: -2px; }
+.con .con-camera :is(.con-camera-check, .con-camera-topics button, .con-camera-list button)[aria-pressed="true"]:focus-visible { outline-offset: -5px; }
+
+/* State marks. Only a finding is coloured; the rest differ by shape. */
+.con-camera-mark { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.con-camera-mark .is-fill { fill: var(--lamp-warn); stroke: var(--lamp-warn); }
+.con-camera-mark .is-on { stroke: var(--on-lamp-warn); }
+.con-camera-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--fs-2); font-weight: 600; line-height: 1.35; }
+/* The word gives the line its foot, so it stands level with a name beside it; the mark is centred on the word. */
+.con-camera-state > span { align-self: baseline; }
+.con-camera-state.is-check { color: var(--ink); font-weight: 700; }
+.con-camera-state.is-closed { color: var(--ok-ink); }
+.con-camera-when { display: inline-flex; flex-wrap: wrap; gap: 0 9px; min-width: 0; color: var(--muted); font-size: var(--fs-1); }
+.con-camera-when > span + span { padding-left: 9px; border-left: 1px solid var(--line-strong); }
+
+/* Pictures: always whole, never cut to the frame. What the frame has over is the dark of the bar. */
+.con-camera-pic { position: relative; isolation: isolate; display: block; overflow: hidden; background: var(--bar); }
+.con-camera-still { position: relative; isolation: isolate; display: block; overflow: hidden; aspect-ratio: 16 / 9; background: var(--bar); }
+.con .con-camera-pic > video, .con .con-camera-pic > .con-camera-still, .con .con-camera-still > img, .con .con-camera-still > video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; object-fit: contain; }
+.con-camera-blank { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; background: var(--bar); color: var(--bar-muted); font-size: var(--fs-1); text-align: center; }
+/* Old pictures lose their colour; the outline and the words on them stay as they are. */
+:is(.con-camera-pic.is-off, .con-camera-thumb.is-off, .con-camera-wall.is-stale, .con-camera-one.is-stale .con-camera-list) :is(video, img) { filter: grayscale(1); opacity: 0.5; }
+.con-camera-plates { position: absolute; top: 0; left: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 1px; max-width: 100%; }
+.con-camera-plate { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; background: var(--bar); color: var(--bar-ink); font-size: var(--fs-1); font-weight: 600; line-height: 1.45; white-space: nowrap; }
+/* The part of the frame the picture fills, which is what an outline is measured in. */
+.con-camera-fit { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; container-type: size; pointer-events: none; }
+.con-camera-fit > span { position: relative; display: block; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
+/* The outline: amber for a finding, white for anything else, each on a dark hairline so it holds on any picture. */
+.con-camera-box { position: absolute; border: 2px solid var(--bar-ink); outline: 1px solid var(--bar); }
+.con-camera-box.is-check { border-color: var(--lamp-warn); }
+.con-camera-box > b { position: absolute; left: -2px; bottom: 100%; padding: 2px 8px; background: var(--lamp-warn); color: var(--on-lamp-warn); font-size: var(--fs-1); font-weight: 700; white-space: nowrap; }
+.con-camera-box:not(.is-check) > b { background: var(--bar); color: var(--bar-ink); }
+.con-camera-box.is-right > b { right: -2px; left: auto; }
+.con-camera-box.is-inside > b { top: -2px; bottom: auto; }
+
+/* ---------------------------------------------------------------- wall */
+/* As many as there are, filling the screen, with the records' heading left in sight below. */
+.con .con-camera-wall { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 2px; height: max(420px, calc(100cqh - 54px)); background: var(--bg); }
+.con-camera-wall > li { min-height: 0; }
+.con .con-camera-tile { display: grid; grid-template-rows: minmax(0, 1fr) 44px; justify-content: stretch; align-items: stretch; gap: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--bar); color: var(--bar-ink); font-weight: 400; text-align: left; white-space: normal; }
+.con .con-camera-tile:hover { background: var(--bar-hover); }
+.con .con-camera-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.con-camera-tile:is(:hover, :focus-visible) .con-camera-pic::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--bar-ink); }
+.con-camera-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; min-width: 0; padding: 0 14px; }
+.con-camera-strip strong { overflow: hidden; color: var(--bar-ink); font-size: var(--fs-3); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.con-camera-strip .con-camera-when { color: var(--bar-muted); }
+.con-camera-strip .con-camera-when > span + span { border-left-color: var(--bar-line); }
+.con-camera-strip .con-camera-state { color: var(--bar-muted); }
+.con-camera-strip .con-camera-state:is(.is-check, .is-held, .is-none) { color: var(--bar-ink); }
+.con-camera-waiting { display: grid; place-content: center; justify-items: center; gap: 12px; height: max(420px, calc(100cqh - 54px)); padding: 20px; background: var(--bar); color: var(--bar-muted); font-size: var(--fs-3); text-align: center; }
+.con-camera-waiting.is-short { height: 320px; }
+
+/* ---------------------------------------------------------- one camera */
+.con-camera-one {
+  --pic: max(520px, min(100cqw - 344px, (100cqh - 226px) * 16 / 9));
+  display: grid;
+  grid-template-columns: minmax(0, var(--pic)) minmax(0, 1fr);
+  grid-template-areas: "screen list" "reading reading" "recent ask";
+}
+.con-camera-screen { grid-area: screen; display: grid; grid-template-rows: auto max(44px, var(--tap-2)); min-width: 0; margin: 0; background: var(--bar); }
+.con-camera-screen > .con-camera-pic { aspect-ratio: 16 / 9; cursor: pointer; }
+.con-camera-screen:fullscreen { grid-template-rows: minmax(0, 1fr) 52px; }
+.con-camera-screen:fullscreen > .con-camera-pic { justify-self: center; height: 100%; max-width: 100%; }
+.con-camera-bar { display: flex; align-items: stretch; color: var(--bar-ink); }
+.con .con-camera-bar button { justify-content: center; width: 48px; min-height: max(44px, var(--tap-2)); padding: 0; border: 0; border-radius: 0; background: none; color: var(--bar-ink); }
+.con .con-camera-bar button:hover:not(:disabled) { background: var(--bar-hover); }
+.con .con-camera-bar button:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: -4px; }
+.con-camera-bar .con-camera-full { margin-left: auto; }
+.con-camera-clock { display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; color: var(--bar-muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.con-camera-clock > span { min-width: 3em; color: var(--bar-ink); text-align: right; }
+.con-camera-track { position: relative; flex: 1 1 auto; min-width: 60px; }
+.con-camera-track > i { position: absolute; top: 9px; left: calc(6px + (100% - 12px) * var(--mark)); z-index: 1; width: 3px; height: 9px; margin-left: -1.5px; background: var(--lamp-warn); pointer-events: none; }
+.con .con-camera-track input { appearance: none; width: 100%; height: max(44px, var(--tap-2)); min-height: max(44px, var(--tap-2)); margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.con-camera-track input::-webkit-slider-runnable-track { height: 4px; background: var(--bar-muted); }
+.con-camera-track input::-moz-range-track { height: 4px; background: var(--bar-muted); }
+.con-camera-track input::-webkit-slider-thumb { appearance: none; width: 12px; height: 18px; margin-top: -7px; border: 0; border-radius: var(--radius); background: var(--bar-ink); }
+.con-camera-track input::-moz-range-thumb { width: 12px; height: 18px; border: 0; border-radius: var(--radius); background: var(--bar-ink); }
+.con .con-camera-track input:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: -6px; }
+
+/* The other cameras stand beside the picture, together as tall as it is. */
+.con .con-camera-list { grid-area: list; display: grid; grid-auto-rows: minmax(92px, 1fr); height: 0; min-height: 100%; overflow: auto; border-left: 1px solid var(--line-strong); }
+.con-camera-list > li { min-height: 0; border-bottom: 1px solid var(--line); }
+.con-camera-list > li:last-child { border-bottom: 0; }
+/* A thumbnail is as wide as its row's height allows; the row is a share of the picture's own height. */
+.con .con-camera-list button { display: grid; grid-template-columns: min(46%, calc((max(92px, (var(--pic) * 9 / 16 + 44px) / var(--rows)) - 16px) * 16 / 9)) minmax(0, 1fr); align-items: center; justify-content: stretch; gap: 14px; width: 100%; height: 100%; padding: 8px 14px 8px 8px; border: 0; border-radius: 0; background: none; font-weight: 400; text-align: left; white-space: normal; }
+.con .con-camera-list button:hover { background: var(--paper-2); }
+.con .con-camera-list button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.con-camera-about { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.con-camera-about strong { font-size: var(--fs-3); font-weight: 700; line-height: 1.3; }
+
+/* What was seen, on which frames, and what to do: one strip under the picture. */
+.con-camera-reading { grid-area: reading; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(280px, auto); border-block: 1px solid var(--line-strong); }
+.con-camera-reading > div { min-width: 0; padding: 14px 20px 16px; }
+.con-camera-reading > div + div { border-left: 1px solid var(--line); }
+.con-camera-said > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
+.con .con-camera-said h3 { display: flex; align-items: baseline; gap: 10px; font-size: var(--fs-3); font-weight: 700; }
+.con .con-camera h3 > small, .con .con-camera h4 > small { display: inline; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-camera-said > .con-camera-line { margin-top: 8px; }
+.con .con-camera-said > ul { margin-top: 8px; border-top: 1px solid var(--line); }
+.con-camera-said li { border-bottom: 1px solid var(--line); }
+.con .con-camera-check { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; justify-content: stretch; gap: 2px 12px; width: 100%; min-height: var(--tap-2); margin: 0; padding: 7px 10px; border: 0; border-radius: 0; background: none; font-weight: 400; text-align: left; white-space: normal; }
+.con button.con-camera-check:hover { background: var(--paper-2); }
+.con button.con-camera-check[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.con-camera-sure { color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.con-camera-text { grid-column: 1 / -1; color: var(--ink); font-size: var(--fs-2); line-height: 1.5; }
+.con-camera-line { display: grid; justify-items: start; gap: 4px; }
+.con .con-camera-times { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: var(--fs-1); }
+.con-camera-times > div { display: flex; gap: 6px; }
+.con-camera-times dt { color: var(--muted); }
+.con-camera-times dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.con .con-camera h4 { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-2); font-weight: 700; }
+.con-camera-shown > div { display: grid; grid-template-columns: repeat(3, 168px); gap: 8px; margin-top: 8px; }
+.con .con-camera-shown button { display: grid; grid-template-rows: auto auto; justify-content: stretch; align-items: start; gap: 4px; width: 100%; padding: 0 0 4px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: var(--fs-1); font-weight: 400; font-variant-numeric: tabular-nums; }
+.con .con-camera-shown button:hover { color: var(--accent-ink); }
+.con .con-camera-shown button[aria-pressed="true"] { color: var(--accent-ink); font-weight: 700; }
+.con-camera-shown button[aria-pressed="true"] .con-camera-still { outline: 3px solid var(--accent); outline-offset: 1px; }
+.con-camera-act { display: grid; align-content: start; gap: 10px; }
+.con .con-camera-act p { display: grid; gap: 2px; font-size: var(--fs-1); }
+.con .con-camera-act p:focus-visible { outline-offset: 5px; }
+.con-camera-act p b { font-size: var(--fs-2); }
+.con-camera-act p span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.con-camera-closes, .con-camera-more, .con-camera-closing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.con .con-camera-closes .fm-primary { min-height: var(--tap-2); }
+.con-camera-closing { color: var(--ink); font-size: var(--fs-2); font-weight: 600; }
+.con .con-camera-error { color: var(--warn); font-size: var(--fs-2); }
+.con .con-camera-none { padding: 8px 20px 20px; color: var(--muted); font-size: var(--fs-2); }
+.con .con-camera-note { color: var(--muted); font-size: var(--fs-1); }
+
+/* Recent recordings and questions, on the same column line as the picture and the list. */
+.con-camera-recent { grid-area: recent; min-width: 0; }
+.con .con-camera-recent ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px 10px; padding: 0 20px 18px; }
+.con .con-camera-recent button { display: grid; align-content: start; justify-content: stretch; gap: 1px; width: 100%; padding: 0 0 4px; border: 0; border-radius: 0; background: none; color: var(--ink); font-size: var(--fs-1); font-weight: 400; text-align: left; }
+.con-camera-recent .con-camera-still { margin-bottom: 5px; }
+.con-camera-recent button > time { font-weight: 600; }
+.con-camera-kept { color: var(--muted); }
+.con-camera-recent button:hover .con-camera-still { outline: 2px solid var(--muted); }
+.con-camera-recent button[aria-pressed="true"] .con-camera-still { outline: 3px solid var(--accent); outline-offset: 1px; }
+.con .con-camera-recent button[aria-pressed="true"] > time { color: var(--accent-ink); font-weight: 700; }
+.con-camera-ask { grid-area: ask; min-width: 0; border-left: 1px solid var(--line-strong); }
+/* Example stills have no recordings, so the questions take the row. */
+.con-camera-one.is-still { grid-template-areas: "screen list" "reading reading" "ask ask"; }
+.is-still .con-camera-ask { border-left: 0; }
+.con .is-still .con-camera-ask > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+.con-camera-ask > ul > li { padding: 0 20px; border-top: 1px solid var(--line); }
+.con .con-camera-question { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-content: stretch; gap: 14px; width: calc(100% + 40px); min-height: 48px; margin: 0 -20px; padding: 8px 20px; border: 0; border-radius: 0; background: none; font-size: var(--fs-2); font-weight: 400; text-align: left; white-space: normal; }
+.con .con-camera-question:hover { background: var(--paper-2); }
+.con-camera-question b { color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+.con-camera-told { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
+.con-camera-told > .fm-icon { width: 18px; height: 18px; color: var(--muted); transform: rotate(90deg); }
+.con-camera-question[aria-expanded="true"] .con-camera-told > .fm-icon { transform: rotate(-90deg); }
+.con .con-camera-question[aria-disabled="true"] { background: none; cursor: default; }
+.con-camera-question[aria-disabled="true"] b { color: var(--muted); }
+.con-camera-replied { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: start; gap: 4px 12px; padding: 4px 0 14px; }
+.con .con-camera-replied > .con-camera-thumb { display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.con-camera-replied > .con-camera-more { grid-column: 2; gap: 0 18px; min-height: 0; }
+.con .con-camera-ask p.con-camera-error { padding: 0 0 8px; }
+.con-camera-answer { display: grid; justify-items: start; gap: 4px; font-size: var(--fs-2); line-height: 1.5; }
+.con .con-camera-answer small { display: block; color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------- records */
+.con-camera-records, .con-camera-compare, .con-camera-lessons, .con-camera-unlinked { border-top: 1px solid var(--line-strong); }
+.con-camera-one + .con-camera-records { margin-top: 0; }
+.con-camera-records > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 58px; padding: 6px 20px 6px 0; }
+.con-camera-records > header .con-sub { padding-block: 0; }
+.con-camera-records > header > .con-btn { margin-left: auto; }
+.con .con-camera-records > .con-camera-error { padding: 0 20px 18px; }
+.con .con-camera-records .con-table th[scope="row"] { padding-block: 0; }
+.con .con-camera-row { display: grid; grid-template-columns: 80px 18px minmax(0, 1fr); align-items: center; justify-content: stretch; gap: 10px; width: 100%; min-width: 260px; min-height: 58px; padding: 6px 0; border: 0; border-radius: 0; background: none; font-size: var(--fs-2); font-weight: 700; text-align: left; white-space: normal; }
+.con-camera-thumb { display: block; }
+.con-camera-thumb.is-none { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--paper-3); color: var(--muted); }
+.con-camera-row .con-camera-box { border-width: 1.5px; }
+.con .con-camera-row .con-camera-sum { display: none; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+/* The row opens downwards: the mark stands at its right end, and on a phone inside its one cell. */
+.con-camera-row > .fm-icon { display: none; }
+.con-camera-last { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+:is(.con-camera-row, .con-camera-last) > .fm-icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.con-camera-row[aria-expanded="true"] > .fm-icon, tr.is-open .con-camera-last > .fm-icon { transform: rotate(90deg); }
+/* A number and the time after it are two things. */
+.con-camera-records :is(th, td).is-num + * { padding-left: 32px; }
+.con-camera-records tr.is-open > * { border-bottom-color: transparent; background: var(--paper-2); }
+.con .con-camera-opened > td { padding: 4px 20px 20px; background: var(--paper-2); }
+/* The row above carries them already; on a phone, where it is one cell, they stand here. */
+.con .con-camera-opened :is(.con-camera-facts, .con-camera-closes, .con-camera-closing) { display: none; }
+.con-camera-detail { display: grid; grid-template-columns: minmax(0, 1.5fr) auto minmax(220px, 0.8fr); gap: 16px 32px; }
+.con-camera-detail > div { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.con .con-camera-detail p { font-size: var(--fs-2); line-height: 1.55; }
+.con-camera-frames { display: grid; grid-template-columns: repeat(3, minmax(0, 190px)); gap: 8px; }
+.con-camera-seen { display: block; max-width: 100%; height: auto; }
+.con-camera-seen text { fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.con-camera-seen .con-chart-grid { stroke: var(--line-strong); }
+.con-camera-tick { fill: var(--ink); }
+.con-camera-history li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: var(--fs-1); }
+.con-camera-history time { color: var(--muted); }
+.con .con-camera-phases ol { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); font-size: var(--fs-1); }
+.con-camera-phases .is-done { color: var(--ok-ink); }
+.con-camera-phases .is-now { color: var(--ink); font-weight: 700; }
+.con-camera-brief ul { display: grid; gap: 3px; font-size: var(--fs-2); }
+.con-camera-still.is-clip { max-width: 520px; }
+
+/* --------------------------------------------------------- two cameras */
+.con-camera-compared { display: grid; grid-template-columns: 320px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.con-camera-topics li { border-bottom: 1px solid var(--line); }
+.con .con-camera-topics button { display: grid; justify-items: start; justify-content: stretch; align-content: center; gap: 3px; width: 100%; min-height: 72px; padding: 10px 20px; border: 0; border-radius: 0; background: none; font-size: var(--fs-2); font-weight: 600; line-height: 1.4; text-align: left; white-space: normal; }
+.con .con-camera-topics button:hover { background: var(--paper-2); }
+.con .con-camera-topics button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); font-weight: 700; }
+.con .con-camera-topics small { display: block; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-camera-topic { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 14px 20px 20px; border-left: 1px solid var(--line-strong); }
+.con-camera-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; }
+.con-camera-verdict strong { font-size: var(--fs-4); font-weight: 700; line-height: 1.3; }
+.con-camera-verdict > span { color: var(--muted); font-size: var(--fs-1); }
+.con .con-camera-verdict > button { min-height: var(--tap-2); margin-left: auto; }
+.con .con-camera-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+.con-camera-views > li { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.con .con-camera-view { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; }
+.con button.con-camera-view:hover .con-camera-still { outline: 2px solid var(--accent); }
+/* On a phone the place and the tag go under the name instead of squeezing it. */
+.con .con-camera-views h4 { flex-wrap: wrap; gap: 2px 8px; font-size: var(--fs-3); }
+.con-camera-views h4 > * { white-space: nowrap; }
+.con-camera-zoomed { position: absolute; right: 0; bottom: 0; width: 34%; border: 2px solid var(--bar); background: var(--bar); }
+.con-camera-zoomed .con-camera-plate { position: absolute; left: 0; bottom: 0; }
+.con-camera-score { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-camera-score i { width: 120px; height: 6px; background: var(--paper-3); }
+.con-camera-score b { display: block; height: 100%; background: var(--research); }
+.con .con-camera-pick { display: flex; align-items: center; gap: 10px; font-size: var(--fs-2); }
+
+/* ------------------------------------------------- clips, plain records */
+.con-camera-lessons li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; padding: 12px 20px; border-top: 1px solid var(--line); }
+.con .con-camera-lessons p { font-size: var(--fs-2); }
+.con .con-camera-lessons p.con-camera-note { font-size: var(--fs-1); }
+.con-camera-lesson { grid-column: 1 / -1; }
+.con .con-camera-lesson video { display: block; width: min(100%, 720px); border-radius: 0; }
+.con-camera-unlinked li { display: flex; gap: 14px; padding: 10px 20px; border-top: 1px solid var(--line); }
+.con-camera-unlinked li span { color: var(--muted); }
+.con .con-camera-source { padding: 14px 20px 20px; border-top: 1px solid var(--line); }
+
+/* The bed's own camera, in the panel beside the plan. */
+.con .con-camera-bed { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: start; justify-content: stretch; gap: 12px; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); font-weight: 400; text-align: left; white-space: normal; }
+.con .con-camera-bed:hover { border-color: var(--muted); }
+.con-camera-bed .con-camera-pic { height: 100%; min-height: 96px; }
+.con-camera-bed .con-camera-about { padding: 9px 10px 10px 0; }
+.con-camera-bed .con-camera-text { font-size: var(--fs-1); }
+.con .con-camera-bed time { display: inline; color: inherit; font-size: inherit; }
+
+/* ------------------------------------------------------------- narrower */
+/* The body is measured, not the window: an open advisor narrows it just as a small screen does. */
+@container camera (max-width: 1180px) {
+  /* The strip is two lines tall here: the picture gives way so the ways to close a record stay in sight. */
+  .con-camera-one { --pic: max(520px, min(100cqw - 344px, (100cqh - 300px) * 16 / 9)); }
+  .con-camera-reading { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .con-camera-said { grid-row: 1 / 3; }
+  .con-camera-said:last-child, .con-camera-said:nth-last-child(2) { grid-row: auto; }
+  .con-camera-shown > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .con-camera-shown + .con-camera-act { padding-top: 0; }
+  .con-camera-act { display: flex; flex-wrap: wrap; gap: 8px; }
+  .con .con-camera-act p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; flex: 1 0 100%; }
+  .con-camera-detail { grid-template-columns: minmax(0, 1fr) auto; }
+  .con-camera-history { grid-column: 1 / -1; }
+  .con-camera-compared { grid-template-columns: 240px minmax(0, 1fr); }
+}
+@container camera (max-width: 860px) {
+  .con .con-camera-wall { grid-auto-rows: auto; height: auto; }
+  .con .con-camera-tile { grid-template-rows: auto auto; height: auto; }
+  .con-camera-tile .con-camera-pic { aspect-ratio: 16 / 9; }
+  .con-camera-strip { grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; padding: 8px 14px; }
+  .con-camera-strip .con-camera-when { grid-row: 2; grid-column: 1 / -1; }
+  .con-camera-waiting { height: 320px; }
+
+  .con-camera-one { grid-template: none; grid-template-columns: minmax(0, 1fr); grid-template-areas: "screen" "list" "reading" "recent" "ask"; }
+  .con-camera-one.is-still { grid-template-areas: "screen" "list" "reading" "ask"; }
+  .con .con-camera-list { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; height: auto; min-height: 0; border-left: 0; }
+  .con-camera-list > li:nth-child(odd):not(:last-child) { border-right: 1px solid var(--line); }
+  .con-camera-list > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  .con .con-camera-list button { grid-template-columns: minmax(0, 1fr); padding: 10px 14px; }
+  .con-camera-list :is(.con-camera-thumb, .con-camera-when) { display: none; }
+  .con-camera-reading { grid-template: none; grid-template-columns: minmax(0, 1fr); }
+  .con-camera-said { grid-row: auto; }
+  .con-camera-reading > div + div { border-top: 1px solid var(--line); border-left: 0; }
+  .con-camera-ask { border-top: 1px solid var(--line-strong); border-left: 0; }
+
+  /* One cell a row: what, where, how often and when; the rest and the buttons are inside. */
+  .con-camera-records thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .con-camera-records .con-table, .con-camera-records tbody, .con-camera-records tbody tr, .con-camera-records tbody :is(th, td) { display: block; }
+  .con-camera-records tbody tr:not(.con-camera-opened) > td { display: none; }
+  .con .con-camera-records .con-table tbody th[scope="row"] { padding: 0 20px; }
+  .con .con-camera-row { grid-template-columns: 96px 18px minmax(0, 1fr) 18px; min-width: 0; min-height: 70px; }
+  .con-camera-row > .fm-icon { display: block; }
+  .con .con-camera-row .con-camera-sum { display: grid; }
+  .con .con-camera-opened :is(.con-camera-facts, .con-camera-closes, .con-camera-closing) { display: flex; }
+  .con .con-camera-facts { flex-wrap: wrap; gap: 2px 12px; margin-bottom: 12px; font-size: var(--fs-1); }
+  .con-camera-facts span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .con-camera-detail { grid-template-columns: minmax(0, 1fr); }
+  .con-camera-frames { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .con-camera-compared { grid-template-columns: minmax(0, 1fr); }
+  .con-camera-topic { border-left: 0; border-top: 1px solid var(--line-strong); }
+  .con .con-camera-topics button { min-height: 56px; }
+  .con-camera-lessons li { grid-template-columns: minmax(0, 1fr); }
+}
+@container camera (max-width: 599px) {
+  .con .con-camera-wall { grid-template-columns: minmax(0, 1fr); }
+  .con .con-camera .con-sub, .con .con-camera .con-camera-none { padding-inline: 16px; }
+  .con-camera-reading > div { padding-inline: 16px; }
+  /* A strip to slide along; the third one, half in sight, says so. */
+  .con .con-camera-recent ol { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 144px; justify-content: start; padding: 3px 16px 16px; overflow-x: auto; overscroll-behavior-x: contain; }
+  .con-camera-ask > ul > li { padding-inline: 16px; }
+  .con .con-camera-question { width: calc(100% + 32px); margin-inline: -16px; padding-inline: 16px; }
+  .con-camera-replied { grid-template-columns: 112px minmax(0, 1fr); }
+  .con-camera-records > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 8px 16px; }
+  .con .con-camera-records > header .con-sub { padding-inline: 0; }
+  .con-camera-records > header > .con-seg { grid-row: 2; grid-column: 1 / -1; }
+  .con .con-camera-records > header > .con-seg button { flex: 1 1 0; justify-content: center; }
+  .con .con-camera-records > .con-camera-error { padding-inline: 16px; }
+  .con .con-camera-records .con-table tbody th[scope="row"] { padding: 0 16px; }
+  .con .con-camera-opened > td { padding: 4px 16px 18px; }
+  .con .con-camera-topics button { padding-inline: 16px; }
+  .con-camera-topic { padding: 12px 16px 18px; }
+  .con .con-camera-verdict > button { flex: 1 0 100%; }
+  .con .con-camera-views { gap: 16px 10px; }
+  /* No room for a name on so small a picture; it stands under it. */
+  .con-camera-views .con-camera-box > b { display: none; }
+  .con-camera-lessons li, .con-camera-unlinked li { padding-inline: 16px; }
+  .con .con-camera-source { padding-inline: 16px; }
+}
+@media (max-width: 899px) {
+  .con .con-camera :is(.con-btn, .con-link, .fm-primary, .con-seg button, .con-camera-check) { min-height: var(--tap-2); }
+}
+@media (max-width: 599px) {
+  /* The tools fill their own line instead of hanging at its right end. */
+  .con-camera .con-head-tools { flex: 1 0 100%; }
+  .con-camera .con-head-tools > * { flex: 1 1 auto; }
+  .con .con-camera .con-head-tools button { flex: 1 1 auto; justify-content: center; }
+}

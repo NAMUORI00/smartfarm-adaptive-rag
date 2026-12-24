@@ -23,7 +23,7 @@ export function observationProblem(metrics: Metric[], now = Date.now()) {
 export function observationIssue(m: Metric, connected: boolean, now = Date.now()) {
   if (!connected) return L("마지막 수신값", "Last received value");
   if (!m.observedAt || !Number.isFinite(Date.parse(m.observedAt))) return L("수신 시각 없음", "No receive time");
-  if (now - Date.parse(m.observedAt) > ((m as Metric & {staleAfterSeconds?: number}).staleAfterSeconds ?? 300) * 1000) return L("관측 지연", "Reading delayed");
+  if (now - Date.parse(m.observedAt) > ((m as Metric & {staleAfterSeconds?: number}).staleAfterSeconds ?? 300) * 1000) return L("수신 지연", "Reading delayed");
   if (m.quality && m.quality !== "good") return L("센서 품질 확인", "Check sensor quality");
   return "";
 }
@@ -87,7 +87,9 @@ export function deviceRevision(
     snapshot.operationalControlAllowed,
     snapshot.alerts
       .filter((a) => a.status !== "resolved" && (!device?.zoneId || !a.zoneId || a.zoneId === device.zoneId))
-      .map((a) => a.occurrenceId),
+      .map((a) => a.occurrenceId)
+      // The same alerts in another order are the same state.
+      .sort(),
   ]);
 }
 export function manualDraft(

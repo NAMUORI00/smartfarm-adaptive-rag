@@ -3,12 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f1f2ee" />
-    <meta name="description" content="고추냉이 시설재배 운영 콘솔" />
-    <title>스마트팜 운영 콘솔</title>
+    <meta name="theme-color" content="#2e363b" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>스마트팜 AI 운영 지원 시스템</title>
+    <meta name="description" content="고추냉이 시설재배의 센서, 설비, 작물, 카메라를 한 화면에서 살피고, 근거를 밝힌 AI 답변을 읽고, 사람이 허용한 조작만 설비로 보냅니다." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="스마트팜 AI 운영 지원 시스템" />
+    <meta property="og:description" content="고추냉이 시설재배의 센서, 설비, 작물, 카메라를 한 화면에서 살피고, 근거를 밝힌 AI 답변과 사람이 허용한 조작으로 농장을 돌봅니다." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // The person's own brightness and language, before anything is drawn.
+      (function () {
+        var root = document.documentElement, theme = null, lang = null;
+        try { theme = localStorage.getItem("farmer.theme"); lang = localStorage.getItem("farmer.lang"); } catch (e) { /* storage unavailable */ }
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        root.dataset.fmTheme = theme;
+        root.style.colorScheme = theme;
+        root.lang = lang === "en" ? "en" : "ko";
+      })();
+    </script>
+    <style>
+      /* What stands until the first screen's own file is here: the bar and one line. */
+      body { margin: 0; }
+      .boot { font: 400 14px/1.5 "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+      .boot i { display: block; height: 56px; background: #2e363b; }
+      .boot p { margin: 0; padding: 20px; color: #4c5860; }
+      html[data-fm-theme="dark"] { background: #14181b; }
+      html[data-fm-theme="dark"] .boot p { color: #a9b5bb; }
+      html[lang="ko"] .boot [lang="en"], html[lang="en"] .boot [lang="ko"] { display: none; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status"><i></i><p><span lang="ko">불러오는 중입니다.</span><span lang="en">Loading.</span></p></div></div>
+    <noscript>이 화면은 자바스크립트를 켜야 볼 수 있습니다. JavaScript is required to view this page.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

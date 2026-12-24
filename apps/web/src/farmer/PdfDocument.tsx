@@ -3,9 +3,10 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { TextItem, TextStyle } from "pdfjs-dist/types/src/display/api";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { bring, scrollRootOf, useHeldPlace } from "./console/library-dom";
 import { L } from "./i18n";
 import { findInPieces, locateInPieces, mainRun, rangeParts } from "./original-view";
-import type { PieceRange } from "./original-view";
+import type { PiecePoint, PieceRange } from "./original-view";
 import type { Highlight, Jump } from "./original-types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -43,8 +44,17 @@ function openPdf(bytes: ArrayBuffer) {
   return task;
 }
 
+const ruler = document.createElement("canvas").getContext("2d");
+if (ruler) ruler.font = "100px sans-serif";
+/** How far along its line a character stands, 0 to 1. Measured in a like font: a space and a Hangul syllable are not one width. */
+function along(line: string, count: number): number {
+  const whole = ruler ? ruler.measureText(line).width : 0;
+  return ruler && whole ? ruler.measureText(line.slice(0, count)).width / whole : count / Math.max(1, line.length);
+}
+
 type Box = { left: number; top: number; width: number; height: number; kind: "cited" | "quote" | "find" | "hit" };
 type Match = { page: number; range: PieceRange };
+const before = (a: PiecePoint, b: PiecePoint) => a.piece < b.piece || (a.piece === b.piece && a.offset < b.offset);
 type PageText = { items: TextItem[]; styles: Record<string, TextStyle> };
 
 /**
@@ -53,7 +63,7 @@ type PageText = { items: TextItem[]; styles: Record<string, TextStyle> };
  * light. The passages the AI used are boxed where the page prints them; words
  * looked for are found on every page and boxed too.
  */
-export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, hit, onFound, onPage, onMarked }: {
+export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, hit, onFound, onPage, onMarked, onFail }: {
   bytes: ArrayBuffer;
   highlights: Highlight[];
   /** The page to open at. */
@@ -62,12 +72,13 @@ export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, h
   zoom: number;
   query: string;
   hit: number;
-  onFound?: (count: number) => void;
+  onFound?: (count: number, inQuote?: number | null) => void;
   onPage?: (page: number) => void;
   onMarked?: (located: boolean[]) => void;
+  /** The file cannot be read as a PDF. */
+  onFail: () => void;
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
-  const [error, setError] = useState("");
   const [ratio, setRatio] = useState(1.414);
   const [width, setWidth] = useState(0);
   const [matches, setMatches] = useState<Match[]>([]);
@@ -77,7 +88,7 @@ export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, h
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const texts = useRef(new Map<number, Promise<PageText>>());
-  const id = useRef(`fm-pdf-${Math.random().toString(36).slice(2, 8)}`).current;
+  const id = useRef(`con-library-pdf-${Math.random().toString(36).slice(2, 8)}`).current;
 
   useEffect(() => {
     let live = true;
@@ -90,17 +101,18 @@ export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, h
         setRatio(base.height / base.width);
         setPdf(doc);
       })
-      .catch((e) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
+      .catch(() => { if (live) onFail(); });
     // The parsed file stays kept for the next view (see openPdf); only this view's work stops.
     return () => { live = false; };
-  }, [bytes]);
+  }, [bytes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = holder.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setWidth(Math.floor(el.clientWidth)));
+    // Behind another tab it has no width: the pages stay as they are.
+    const measure = () => { if (el.clientWidth) { setWidth(Math.floor(el.clientWidth)); setRoot(scrollRootOf(el)); } };
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
-    setRoot(scrollRootOf(el.parentElement));
-    setWidth(Math.floor(el.clientWidth));
+    measure();
     return () => observer.disconnect();
   }, []);
 
@@ -112,7 +124,7 @@ export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, h
     }
     return texts.current.get(page)!;
   }, [pdf]);
-  const toPage = (page: number) => document.getElementById(`${id}-${page}`)?.scrollIntoView({ block: "start" });
+  const toPage = (page: number) => bring(document.getElementById(`${id}-${page}`), "start");
 
   // Which passages the original holds: each looked for on its page, or on every page when its page is not known.
   const highlightKey = highlights.map((h) => `${h.kind}:${h.page ?? ""}:${h.text.slice(0, 32)}`).join("|");
@@ -136,20 +148,27 @@ export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, h
     return () => { live = false; };
   }, [pdf, highlightKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Words looked for, on every page in order.
+  // Words looked for, on every page in order; opened at a sentence, the ones in it are where stepping starts.
   useEffect(() => {
     if (!pdf) return;
     const wanted = query.trim();
     if (!wanted) { setMatches([]); onFound?.(0); return; }
     let live = true;
+    const quote = highlights.find((h) => h.kind === "quote");
     void (async () => {
       const found: Match[] = [];
+      let inQuote: number | null = null;
       for (let page = 1; page <= pdf.numPages && found.length < 500; page += 1) {
         const { items } = await textOf(page);
         if (!live) return;
-        for (const range of findInPieces(items.map((i) => i.str), wanted)) found.push({ page, range });
+        const pieces = items.map((i) => i.str);
+        const ranges = findInPieces(pieces, wanted);
+        const said: PieceRange | null = quote && inQuote === null && (!quote.page || quote.page === page) ? locateInPieces(pieces, quote.text) : null;
+        const at: number = said ? ranges.findIndex((r) => !before(r.start, said.start) && before(r.start, said.end)) : -1;
+        if (at >= 0) inQuote = found.length + at;
+        for (const range of ranges) found.push({ page, range });
       }
-      if (live) { setMatches(found); onFound?.(found.length); }
+      if (live) { setMatches(found); onFound?.(found.length, inQuote); }
     })().catch(() => undefined);
     return () => { live = false; };
   }, [pdf, query]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -172,15 +191,15 @@ export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, h
       const page = Number(seen[0]?.target.getAttribute("data-page"));
       if (page) onPage(page);
     }, { root, rootMargin: "-20% 0px -70% 0px" });
-    holder.current?.querySelectorAll(".fm-pdfsheet").forEach((el) => observer.observe(el));
+    holder.current?.querySelectorAll(".con-library-sheet").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [pdf, width, root]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sheetWidth = Math.max(240, Math.floor(width * zoom));
+  useHeldPlace(holder, sheetWidth);
   return (
-    <div className="fm-pdfdoc" ref={holder}>
-      {error && <p role="alert">{L(`원본 PDF를 열지 못했습니다. ${error}`, `Could not open the original PDF. ${error}`)}</p>}
-      {!pdf && !error && <p className="fm-hint" role="status">{L("원본 PDF를 펼치는 중…", "Opening the original PDF…")}</p>}
+    <div className="con-library-pdf" ref={holder}>
+      {!pdf && <p className="con-empty" role="status">{L("원본 PDF를 펼치는 중", "Opening the original PDF")}</p>}
       {pdf && width > 0 && Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((page) => (
         <PdfSheet
           key={page}
@@ -198,14 +217,6 @@ export function PdfDocument({ bytes, highlights, focusPage, jump, zoom, query, h
       ))}
     </div>
   );
-}
-
-/** The nearest box that scrolls (overflow auto or scroll), or null when the window does. */
-function scrollRootOf(el: HTMLElement | null): HTMLElement | null {
-  for (let node = el; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
-    if (/(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY)) return node;
-  }
-  return null;
 }
 
 /** One printed page: a placeholder of its size until it is near, then the page with its boxes. */
@@ -226,7 +237,8 @@ function PdfSheet({ id, pdf, page, width, ratio, highlights, matches, reveal, ro
   const revealed = useRef<number | null>(null);
   const [near, setNear] = useState(false);
   const [drawn, setDrawn] = useState(false);
-  const [height, setHeight] = useState(Math.round(width * ratio));
+  // Its height for its width: that of the first page until it is drawn.
+  const [shape, setShape] = useState(ratio);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const sheet = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -259,16 +271,14 @@ function PdfSheet({ id, pdf, page, width, ratio, highlights, matches, reveal, ro
       const el = canvas.current;
       el.width = Math.floor(viewport.width * ratioPx);
       el.height = Math.floor(viewport.height * ratioPx);
-      el.style.width = `${Math.floor(viewport.width)}px`;
-      el.style.height = `${Math.floor(viewport.height)}px`;
-      setHeight(Math.floor(viewport.height));
+      setShape(base.height / base.width);
       task = p.render({ canvas: el, viewport, transform: ratioPx === 1 ? undefined : [ratioPx, 0, 0, ratioPx, 0, 0] });
       const done = await task.promise.then(() => true, () => false);
       if (live && done) setDrawn(true);
       const { items, styles } = await textOf(page);
       if (!live) return;
       const pieces = items.map((i) => i.str);
-      // A piece of a text item is boxed by its share of the item's width.
+      // A piece of a text item is boxed by where its first and last letters stand in the item.
       const boxOf = (piece: number, from: number, to: number, kind: Box["kind"]): Box => {
         const item = items[piece];
         const t = pdfjs.Util.transform(viewport.transform, item.transform);
@@ -277,8 +287,8 @@ function PdfSheet({ id, pdf, page, width, ratio, highlights, matches, reveal, ro
         const ascent = style?.ascent && style.ascent > 0.5 ? style.ascent : 0.9;
         const descent = style?.descent && style.descent < 0 ? style.descent : -0.2;
         const full = item.width * viewport.scale;
-        const share = item.str.length ? full / item.str.length : full;
-        return { left: t[4] + share * from, top: t[5] - size * ascent, width: share * (to - from), height: size * (ascent - descent), kind };
+        const start = along(item.str, from) * full;
+        return { left: t[4] + start, top: t[5] - size * ascent, width: along(item.str, to) * full - start, height: size * (ascent - descent), kind };
       };
       const out: Box[] = [];
       for (const h of highlights) {
@@ -290,12 +300,19 @@ function PdfSheet({ id, pdf, page, width, ratio, highlights, matches, reveal, ro
     })().catch(() => undefined);
     return () => { live = false; task?.cancel(); };
   }, [near, width, pdf, page, highlightKey, matchKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The current found word comes into view once boxed; the passage opened at, at its body: the
+  // The current found word comes into view once boxed, and once only: its page drawn again, when the reader comes
+  // near it, does not pull the reader back. The passage opened at comes into view at its body: the
   // largest run of its lines (it can also cover a chapter banner above and a running head at the foot).
   // A long passage starts just under the top of the view, a short one sits in the middle.
+  const brought = useRef(false);
+  useEffect(() => { brought.current = false; }, [matchKey]);
   useEffect(() => {
-    const hitBox = sheet.current?.querySelector<HTMLElement>(".fm-pdf-box.is-hit");
-    if (hitBox) { hitBox.scrollIntoView({ block: "center" }); return; }
+    const hitBox = sheet.current?.querySelector<HTMLElement>(".con-library-box.is-hit");
+    if (hitBox) {
+      if (!brought.current) bring(hitBox, "center");
+      brought.current = true;
+      return;
+    }
     if (reveal === null || revealed.current === reveal || !boxes.length) return;
     const quoted = boxes.filter((b) => b.kind === "quote");
     const pool = quoted.length ? quoted : boxes.filter((b) => b.kind === "cited");
@@ -304,16 +321,16 @@ function PdfSheet({ id, pdf, page, width, ratio, highlights, matches, reveal, ro
     if (run && target) {
       revealed.current = reveal;
       const view = root?.clientHeight ?? window.innerHeight;
-      target.scrollIntoView({ block: run.bottom - run.top > view * 0.4 ? "start" : "center" });
+      bring(target, run.bottom - run.top > view * 0.4 ? "start" : "center");
     }
   }, [boxes, reveal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div id={id} className={`fm-pdfsheet ${drawn ? "" : "is-waiting"}`} data-page={page} ref={sheet} style={{ width, height }}>
-      <canvas ref={canvas} aria-label={L(`원본 ${page}쪽`, `Original page ${page}`)} />
-      {!drawn && <span className="fm-pdfsheet-wait" aria-hidden="true">{L(`${page}쪽을 그리는 중…`, `Drawing page ${page}…`)}</span>}
-      {near && boxes.map((b, i) => <span key={i} data-box={i} className={`fm-pdf-box is-${b.kind}`} style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />)}
-      <span className="fm-pdfsheet-no" aria-hidden="true">{page}</span>
+    <div id={id} className={`con-library-sheet ${drawn ? "" : "is-waiting"}`} data-page={page} ref={sheet} style={{ width, height: Math.floor(width * shape) }}>
+      <canvas ref={canvas} role="img" aria-label={L(`원본 ${page}쪽`, `Original page ${page}`)} />
+      {!drawn && <span className="con-library-sheet-wait" aria-hidden="true">{L(`${page}쪽을 그리는 중`, `Drawing page ${page}`)}</span>}
+      {near && boxes.map((b, i) => <span key={i} data-box={i} className={`con-library-box is-${b.kind}`} style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />)}
+      <span className="con-library-sheet-no" aria-hidden="true">{page}</span>
     </div>
   );
 }

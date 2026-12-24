@@ -145,6 +145,36 @@ export function rangeParts(pieces: string[], found: PieceRange): { piece: number
   return out;
 }
 
+/** An address as a browser reads it: spaces and control characters around it go, and line breaks and tabs inside it too ("java\nscript:" is one word). */
+const address = (raw: string | null | undefined) => (raw ?? "").replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$|[\t\n\r]/g, "");
+/** An address that runs something, or draws a page of its own, instead of naming a file. */
+export const runsScript = (raw: string | null | undefined) => /^(?:javascript|vbscript|data:text\/html)/i.test(address(raw));
+
+/**
+ * What a link of an original does here: it moves to a place in the same
+ * document, opens a web address in a tab of its own, or does nothing. An
+ * original is someone else's file, so nothing else its links name is followed:
+ * a script, a file on the writer's computer, an address relative to a place
+ * that is not known.
+ */
+export function linkWay(raw: string | null | undefined, base: string | null = null): { inside: string } | { outside: string } | null {
+  const href = address(raw);
+  if (href.startsWith("#")) return { inside: href };
+  if (!href) return null;
+  try {
+    const url = new URL(href, base ?? undefined);
+    if (!/^https?:$/.test(url.protocol)) return null;
+    const whole = url.href, own = base ? new URL(base) : null;
+    if (own) own.hash = "";
+    return own && url.hash && whole.slice(0, -url.hash.length) === own.href ? { inside: url.hash } : { outside: whole };
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a part set into a Word document is a web page's text: other kinds (a saved mail page, RTF) would only show their own code. */
+export const isWebPart = (text: string | null | undefined) => !!text && !/^\s*(?:MIME-Version:|From:|\{\\rtf)/i.test(text) && /<(?:html|body|p|div|table|span|ul|ol|h[1-6]|br)\b/i.test(text);
+
 const LATIN1 = new TextDecoder("latin1");
 
 /**

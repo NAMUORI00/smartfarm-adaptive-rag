@@ -1,0 +1,173 @@
+/* The first screen: readings, the drawing, and what happened last. */
+.con-overview { display: grid; grid-template-rows: max-content max-content minmax(430px, 1fr) max-content; flex: 1 1 auto; container-type: inline-size; min-height: 0; overflow: auto; scroll-padding-block: 12px; background: var(--paper); }
+.con-overview > .con-stagebox { position: relative; min-height: 0; border-block: 1px solid var(--line); background: var(--stage); }
+.con-stagebox > .con-plan { position: absolute; inset: 0; }
+
+/* Zone readings. Every row is as tall as a value with its range under it, with or without values, so the drawing below never moves. */
+.con-readouts { --edge: 20px; padding: 0 var(--edge); }
+.con-readouts table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.con-readouts caption { padding: 9px 0 6px; text-align: left; color: var(--muted); font-size: var(--fs-1); }
+.con .con-readouts caption h2 { display: inline; margin: 0 8px 0 0; color: var(--ink); font-size: var(--fs-3); font-weight: 700; }
+.con-readouts caption span + span { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--line-strong); }
+.con-readouts th, .con-readouts td { padding: 4px 10px 5px; border-top: 1px solid var(--line); text-align: right; vertical-align: top; white-space: nowrap; }
+.con-readouts tbody td { height: 52px; }
+.con-readouts thead th { padding: 0; vertical-align: bottom; }
+.con-readouts th:first-child, .con-readouts td:first-child { padding-left: 0; text-align: left; }
+.con-readouts th:last-child, .con-readouts td:last-child { padding-right: 0; }
+/* A zone's name stands on two lines when it is long: the column takes what that needs (--name), never less than a short one. */
+.con-readouts thead td:first-child { width: max(76px, var(--name, 0px)); }
+/* A head cell is one button, so the whole of it can be pressed. */
+.con .con-readouts th button { display: block; width: 100%; min-height: var(--tap-2); padding: 12px 10px 6px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: var(--fs-1); font-weight: 600; line-height: 1.25; text-align: right; white-space: normal; }
+.con .con-readouts th:last-child button { padding-right: 0; }
+.con .con-readouts th button:hover { background: none; color: var(--accent-ink); }
+.con-readouts th button:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.con .con-readouts th small { display: inline; color: var(--muted); font-size: var(--fs-1); font-weight: 400; line-height: inherit; white-space: nowrap; }
+.con .con-readouts th .con-readout-zone { min-height: max(44px, var(--tap-2)); margin: 0; padding: 0; color: var(--ink); font-size: var(--fs-3); font-weight: 700; text-align: left; overflow-wrap: anywhere; text-wrap: balance; }
+.con-readouts tbody th { padding-block: 0; vertical-align: middle; }
+.con-readouts tr.is-selected > *, .con-readouts th.is-selected { background: var(--accent-soft); }
+/* The chosen row runs to both edges of the screen, as a chosen row of any other list does. */
+.con-readouts tr.is-selected > :first-child { box-shadow: calc(-1 * var(--edge)) 0 0 var(--accent-soft); }
+.con-readouts tr.is-selected > :last-child { box-shadow: var(--edge) 0 0 var(--accent-soft); }
+.con-readout-line { display: flex; align-items: baseline; justify-content: flex-end; gap: 7px; }
+.con-readout-line strong { font-size: var(--fs-4); font-weight: 700; line-height: 25px; letter-spacing: -0.01em; }
+.con .con-readout-line small { color: var(--muted); font-size: var(--fs-1); }
+.con-readouts td.is-suspect { background: var(--warn-soft); }
+.con-readouts td.is-attention strong { color: var(--warn); }
+.con-readout-doubt { display: block; color: var(--warn); font-size: var(--fs-2); font-style: normal; font-weight: 700; line-height: 25px; }
+.con-readout-doubt > span { white-space: pre; }
+.con-readout-under { display: block; color: var(--muted); font-size: var(--fs-1); font-style: normal; line-height: 17px; }
+.con-readout-under.is-flag { color: var(--warn); font-weight: 600; }
+.con-readouts.is-stale strong, .con-readouts td.is-stale strong { color: var(--muted); font-weight: 600; }
+.con-readouts td.is-none { color: var(--muted); line-height: 25px; }
+
+/* The farm's own range as a rule, the value as a tick on it. */
+.con-rule { position: relative; display: block; width: 72px; height: 9px; margin: 4px 0 4px auto; }
+.con-rule::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; height: 1px; background: var(--line-strong); }
+.con-rule i { position: absolute; top: 3px; height: 3px; background: var(--lamp-ok); }
+.con-rule b { position: absolute; top: 0; width: 3px; height: 9px; margin-left: -1.5px; outline: 1px solid var(--paper); background: var(--ink); }
+.con-rule.is-outside b { background: var(--lamp-warn); }
+
+.con-readouts-key { display: inline-flex; align-items: center; gap: 7px; }
+.con-readouts caption .con-readouts-key { float: right; margin: 0; padding: 0; border: 0; }
+.con-readouts-key i { width: 22px; height: 3px; background: var(--lamp-ok); }
+
+/* Tools over the drawing */
+.con-plan-tools { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; min-height: 50px; padding: 4px 20px; border-top: 1px solid var(--line); }
+.con-layers { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; }
+.con .con-layers label { display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap-2); margin: 0; color: var(--ink); font-size: var(--fs-2); font-weight: 400; cursor: pointer; }
+.con .con-layers input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.con-key { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--line); list-style: none; color: var(--muted); font-size: var(--fs-1); }
+.con-key li { display: inline-flex; align-items: center; gap: 6px; }
+.con-key i { width: 13px; height: 13px; border: 1px solid var(--stage-line); background: var(--stage-fill); }
+.con-key .is-run { border-color: var(--stage-run); background: var(--stage-run); }
+.con-key .is-check { border-color: var(--lamp-warn); background: var(--stage-warn-fill); }
+.con-key .is-crop { width: 24px; border: 0; border-right: 10px solid var(--stage-on); background: var(--stage-crop); }
+.con .con-wall-btn { margin-left: auto; }
+/* The English names are longer: closer together they still share one line with the way to the wall screen. */
+@container (max-width: 1080px) {
+  .con-plan-tools:lang(en) { column-gap: 12px; }
+  .con-layers:lang(en) { column-gap: 11px; }
+  .con-key:lang(en) { gap: 8px; padding-left: 12px; }
+  .con-key:lang(en) li { gap: 5px; }
+}
+/* Without room for one line the key goes under the switches, and is never lost. */
+@container (max-width: 1010px) {
+  .con-key { order: 1; flex: 1 1 100%; min-height: 28px; padding: 0 0 6px; border: 0; }
+}
+@container (max-width: 700px) {
+  .con-plan-tools { column-gap: 12px; }
+  .con-layers { column-gap: 11px; }
+}
+/* Beside two open columns: the key shares its row with the way to the wall screen. */
+@container (max-width: 640px) {
+  .con-key { order: 0; flex: 1 1 auto; padding: 0; }
+}
+/* Narrow columns: every head is two lines, the first word and the rest with its unit. */
+@container (max-width: 860px) {
+  .con-readouts:not(.is-turned) th, .con-readouts:not(.is-turned) td { padding-inline: 4px; }
+  .con-readouts:not(.is-turned) thead th { padding-inline: 0; }
+  .con-readouts:not(.is-turned) :is(th, td):first-child { padding-left: 0; }
+  .con-readouts:not(.is-turned) :is(th, td):last-child { padding-right: 0; }
+  .con .con-readouts:not(.is-turned) thead th button { padding: 6px 4px; }
+  .con .con-readouts:not(.is-turned) thead th:last-child button { padding-right: 0; }
+  .con-readouts:not(.is-turned) thead th button > span:first-child { display: block; }
+  .con-readouts:not(.is-turned) thead td:first-child { width: max(60px, min(var(--name, 0px), 92px)); }
+  .con-readouts:not(.is-turned) .con-readout-doubt > span { display: none; }
+}
+/* Just wide enough for heads of one line: the longest English ones need a tighter cell. */
+@container (min-width: 860.02px) and (max-width: 940px) {
+  .con-readouts:not(.is-turned):lang(en) tbody td:not(:last-child) { padding-inline: 7px; }
+  .con .con-readouts:not(.is-turned):lang(en) thead th:not(:last-child) button { padding-inline: 7px; }
+  .con-readouts:not(.is-turned):lang(en) thead th[data-key^="supply_ec"] { width: 112px; }
+}
+/* The narrowest column: the longest Korean head still takes two lines, like the rest. */
+@container (max-width: 600px) {
+  .con-readouts:not(.is-turned):lang(ko) thead td:first-child { width: max(56px, min(var(--name, 0px), 72px)); }
+  .con-readouts:not(.is-turned):lang(ko) thead th[data-key="substrate_moisture_pct"] { width: 74px; }
+}
+
+/* Recent events */
+.con-events { padding: 0 20px 6px; }
+.con-events > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.con-events > header > span { color: var(--muted); font-size: var(--fs-1); }
+.con .con-events h2 { margin: 0; font-size: var(--fs-3); font-weight: 700; }
+.con .con-events > header .con-link { min-width: max(44px, var(--tap-2)); justify-content: flex-end; text-align: right; }
+.con-events ol { margin: 0; padding: 0; list-style: none; }
+.con-events li { min-height: 41px; border-top: 1px solid var(--line); }
+.con .con-events li button { display: grid; grid-template-columns: 92px 88px 116px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; width: calc(100% + 16px); min-height: 40px; margin: 0 -8px; padding: 0 8px; border-radius: 0; background: none; font-size: var(--fs-2); font-weight: 400; text-align: left; }
+.con .con-events li button:lang(en) { grid-template-columns: 92px 98px 106px minmax(0, 1fr) auto; }
+.con .con-events li button:hover { background: var(--paper-2); }
+.con-events time { display: inline; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.con-events-kind { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.con-events-kind .fm-icon { width: 16px; height: 16px; flex-basis: 16px; }
+.con-events-where, .con-events-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.con-events-text { font-weight: 600; }
+.con-events-result { font-weight: 600; white-space: nowrap; }
+.con-events-result.is-danger { color: var(--danger); }
+.con-events-result.is-attention { color: var(--warn); }
+.con-events-result.is-ok { color: var(--ok-ink); }
+.con-events-result.is-info, .con-events-result.is-plain { color: var(--muted); font-weight: 400; }
+.con .con-events-none { padding: 12px 0 16px; color: var(--muted); }
+/* A narrow column: a long record takes a second line, it is not cut. */
+@container (max-width: 760px) {
+  .con-events-text { white-space: normal; }
+}
+
+/* A lower window shows two of the records whole, not a third cut in half. */
+@media (min-width: 1280px) and (max-height: 920px) {
+  .con-events li:nth-child(n+3) { display: none; }
+}
+@media (max-width: 1279px) {
+  .con-readout-line small { display: none; }
+  .con-rule { width: 100%; max-width: 60px; }
+  .con-overview { grid-template-rows: max-content max-content minmax(640px, 1fr) max-content; }
+}
+@media (max-width: 899px) {
+  .con-overview { display: block; height: auto; overflow: visible; }
+  /* What the briefing usually takes once every part of it has come. */
+  .con .fm-brief-panel.is-filling { min-height: 614px; }
+  .con-readouts { --edge: 16px; }
+  .con-plan-tools, .con-events { padding-inline: 16px; }
+  .con-events { padding-bottom: 20px; }
+  .con-events-text { white-space: normal; }
+  .con .con-events li button { min-height: var(--tap-2); }
+}
+/* A phone: a row per reading, and each record on two lines. */
+@media (max-width: 599px) {
+  .con-readouts-out { display: none; }
+  .con-readouts caption span + span { margin-left: 6px; padding-left: 10px; }
+  .con-readouts.is-turned table { table-layout: auto; }
+  .con-readouts.is-turned thead td { width: auto; }
+  .con-readouts.is-turned tbody th { padding: 0; text-align: left; }
+  .con-readouts.is-turned tbody td { width: 104px; height: 57px; padding: 7px 10px; vertical-align: middle; }
+  .con-readouts.is-turned tbody td:last-child { padding-right: 0; }
+  .con .con-readouts.is-turned tbody th button { min-height: 56px; padding: 4px 8px 4px 0; color: var(--ink); font-size: var(--fs-2); text-align: left; }
+  .con .con-readouts.is-turned thead th button { min-height: var(--tap-2); padding: 0 10px; text-align: right; }
+  .con .con-readouts.is-turned thead th:last-child button { padding-right: 0; }
+  .con .con-readouts-more { display: block; width: 100%; min-height: var(--tap-2); padding: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--accent-ink); font-weight: 600; text-align: left; }
+  .con-events li { min-height: 57px; }
+  .con .con-events li button, .con .con-events li button:lang(en) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 10px; min-height: 56px; padding: 8px; }
+  .con-events-kind { display: none; }
+  .con-events-where { color: var(--muted); }
+  .con-events-text { grid-row: 2; grid-column: 1 / -1; white-space: normal; }
+}

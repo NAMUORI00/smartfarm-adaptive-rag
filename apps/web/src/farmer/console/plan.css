@@ -1,0 +1,150 @@
+/* The house plan. Grey is normal; a planted tier is green, a thing to look at
+   is amber, a thing to act on is red. Machines: a filled plate runs, an
+   outlined one is stopped. */
+.con-plan { position: relative; min-width: 0; min-height: 0; overflow: auto; background: var(--stage); }
+.con-plan > svg { display: block; font-family: inherit; }
+.con-plan text { font-size: 13px; fill: var(--stage-ink); letter-spacing: -0.01em; user-select: none; }
+.con-plan .con-plan-name { fill: var(--stage-muted); font-weight: 400; }
+.con-plan .con-plan-value { font-size: var(--fs-2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.con-plan-hit { fill: transparent; }
+.con-plan-icon { fill: none; stroke: var(--stage-muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.con-plan [role="button"] { cursor: pointer; outline: none; }
+
+/* Floor and walls */
+.con-pz-floor { fill: var(--stage-floor); }
+.con-pz { cursor: pointer; }
+.con-pz-border { stroke: var(--stage-muted); stroke-width: 1; stroke-dasharray: 14 4 3 4; }
+.con-pz-edge { fill: none; stroke: var(--accent); stroke-width: 2; }
+.con-wall { fill: none; stroke: var(--stage-ink); stroke-width: 1; }
+.con-wall + .con-wall { stroke-width: 1.5; }
+/* On the dark floor a white wall would be the brightest thing on the screen. */
+.con[data-theme="dark"] .con-wall { stroke: var(--stage-muted); }
+.con-door-gap { fill: var(--stage); }
+.con-door { fill: none; stroke: var(--stage-ink); stroke-width: 1.5; }
+.con-pz-name { fill: var(--stage-run); }
+.con-plan .con-pz-plate text { fill: var(--stage-on-run); font-weight: 700; }
+.con-pz-alarm.is-danger { fill: var(--lamp-danger); }
+.con-pz-alarm.is-attention { fill: var(--lamp-warn); }
+.con-plan .con-pz-plate text.con-pz-alarm-text.is-danger { fill: var(--on-lamp-danger); }
+.con-plan .con-pz-plate text.con-pz-alarm-text.is-attention { fill: var(--on-lamp-warn); }
+.con-pz-hold { fill: var(--stage-warn-fill); stroke: var(--warn-line); }
+.con-plan .con-pz-plate text.con-pz-hold-text { fill: var(--stage-warn); }
+.con-pz-plate:hover .con-pz-name, .con-pz-plate:focus-visible .con-pz-name { fill: var(--accent); }
+
+/* Racks */
+.con-pb-rack { fill: var(--stage-fill); }
+.con-pb-frame { fill: none; stroke: var(--stage-muted); stroke-width: 1; }
+.con-pb.is-empty .con-pb-frame { stroke: var(--stage-line); }
+.con-pb-head { stroke: var(--stage-line); stroke-width: 1; }
+.con-pb-shelf { stroke: var(--grid); stroke-width: 1; }
+.con-pb-bed { fill: var(--stage-on); }
+.con-pb-crop { fill: var(--stage-crop); }
+.con-plan .con-pb-num { font-size: var(--fs-2); font-weight: 700; }
+.con-plan .con-pb.is-empty .con-pb-num { fill: var(--stage-muted); font-weight: 600; }
+.con-plan .con-pb-tier { fill: var(--stage-muted); }
+.con-plan .con-pb-words { font-weight: 600; }
+.con-pb-tag.is-warn rect { fill: var(--stage-warn-fill); stroke: var(--warn-line); }
+.con-plan .con-pb-tag.is-warn text { fill: var(--stage-warn); font-weight: 700; }
+.con-pb-tag.is-info rect { fill: var(--stage-fill-2); }
+.con-plan .con-pb-tag text { font-weight: 600; }
+.con-pb:hover .con-pb-frame { stroke: var(--accent); stroke-width: 2; }
+.con-pb.is-served .con-pb-frame { stroke: var(--stage-ink); stroke-width: 2; }
+.con-pb.is-selected .con-pb-frame, .con-pb:focus-visible .con-pb-frame { stroke: var(--accent); stroke-width: 3; }
+.con-plan-icon.is-water { stroke: var(--accent); }
+.con-plan-icon.is-harvest-warn { stroke: var(--stage-warn); }
+
+/* Devices */
+.con-pd-plate { fill: var(--stage-fill); stroke: var(--stage-line); stroke-width: 1; }
+.con-pd.is-on .con-pd-plate { fill: var(--stage-run); stroke: var(--stage-run); }
+.con-pd.is-on .con-plan-icon { stroke: var(--stage-on-run); }
+.con-pd-level { fill: var(--stage-line); }
+.con-pd.is-on .con-pd-level { fill: var(--stage-on-run); }
+.con-pd.is-attention .con-pd-plate { fill: var(--stage-warn-fill); stroke: var(--lamp-warn); stroke-width: 1.5; }
+.con-pd.is-attention .con-plan-icon { stroke: var(--stage-warn); }
+.con-plan .con-pd.is-attention .con-plan-value { fill: var(--stage-warn); }
+.con-pd-lamp { fill: var(--lamp-warn); stroke: var(--stage-floor); stroke-width: 1.5; }
+.con-pd-diff rect { fill: var(--lamp-warn); stroke: var(--stage-floor); stroke-width: 1.5; }
+.con-plan .con-pd-diff text { fill: var(--on-lamp-warn); font-size: var(--fs-2); font-weight: 700; }
+.con-pd:hover .con-pd-plate { stroke: var(--accent); stroke-width: 2; }
+.con-pd.is-selected .con-pd-plate, .con-pd:focus-visible .con-pd-plate { stroke: var(--accent); stroke-width: 3; }
+.con-pd.is-settling .con-pd-plate { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; animation: con-march 0.8s linear infinite; }
+.con-pd.is-row:hover .con-plan-hit { fill: var(--stage-fill-2); }
+.con-shade-track { fill: none; stroke: var(--stage-line); stroke-width: 1; }
+.con-shade { fill: url(#con-hatch); }
+.con-hatch-bg { fill: var(--stage-fill-2); }
+.con-hatch-line { fill: var(--stage-run); }
+
+/* Plant rooms */
+.con-room { fill: var(--stage-floor); stroke: var(--stage-ink); stroke-width: 1; }
+.con-plan .con-room-head text { font-weight: 700; }
+.con-plan .con-room-head.is-manual text { font-weight: 600; }
+.con-room-head:hover text, .con-room-head:focus-visible text { fill: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+.con-room-line { stroke: var(--grid); stroke-width: 1; }
+.con-duct { fill: none; stroke: var(--stage-line); stroke-width: 1; }
+.con-duct-flow { fill: none; stroke: var(--stage-run); stroke-width: 2; stroke-dasharray: 7 6; animation: con-flow 0.9s linear infinite; }
+.con-tank-track { fill: var(--stage-fill-2); }
+.con-tank-level { fill: var(--stage-muted); }
+
+/* Cameras */
+.con-pcam-plate { fill: var(--stage-floor); stroke: var(--stage-muted); stroke-width: 1; }
+.con-pcam-way { fill: var(--stage-muted); }
+/* No picture: struck through. A picture the AI could not read: a question mark. The AI held back: an empty mark where a filled one would ask for a look. */
+.con-pcam-unread rect { fill: var(--stage-floor); stroke: var(--stage-muted); stroke-width: 1; }
+.con-plan .con-pcam-unread text { font-weight: 700; }
+.con-pcam-cut { stroke: var(--stage-ink); stroke-width: 1.5; }
+.con-pcam.is-off .con-pcam-plate { stroke-dasharray: 3 3; }
+.con-pcam-held { fill: var(--stage-floor); stroke: var(--stage-ink); stroke-width: 1; }
+.con-pcam-fov { fill: var(--accent); opacity: 0.14; pointer-events: none; }
+.con-pcam:hover .con-pcam-plate { stroke: var(--accent); stroke-width: 2; }
+.con-pcam:focus-visible .con-pcam-plate { stroke: var(--accent); stroke-width: 3; }
+/* The outline would go round all that the camera sees; the plate alone is marked. */
+.con .con-plan .con-pcam:focus-visible { outline: none; }
+
+/* The day's order */
+.con-route { fill: none; stroke: var(--stage-ink); stroke-width: 2; stroke-dasharray: 0.1 5.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.con-pin-plate { fill: var(--stage-run); stroke: var(--stage-floor); stroke-width: 2; }
+.con-pin.is-danger .con-pin-plate { fill: var(--lamp-danger); }
+.con-pin.is-attention .con-pin-plate { fill: var(--lamp-warn); }
+.con-pin.is-harvest .con-pin-plate { fill: var(--stage-ok); }
+.con-plan .con-pin text { fill: var(--stage-on-run); font-weight: 700; }
+.con-plan .con-pin.is-danger text { fill: var(--on-lamp-danger); }
+.con-plan .con-pin.is-attention text { fill: var(--on-lamp-warn); }
+.con-pin:hover .con-pin-plate, .con-pin.is-active .con-pin-plate, .con-pin:focus-visible .con-pin-plate { stroke: var(--accent); }
+
+/* Readings stopped: the last state stays, and nothing pretends to be live. */
+.con-plan.is-stale .con-pd, .con-plan.is-stale .con-tank { opacity: 0.55; }
+
+/* The card beside a pointed thing */
+.con-plan-card { position: absolute; z-index: 12; padding: 12px 14px; border: 1px solid var(--stage-ink); background: var(--paper); color: var(--ink); font-size: var(--fs-1); pointer-events: none; }
+.con-plan-card header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.con-plan-card header strong { font-size: var(--fs-3); }
+.con-plan-card header span { color: var(--muted); }
+.con .con-plan-card p { margin: 0 0 8px; line-height: 1.5; }
+.con-plan-card table { width: 100%; border-collapse: collapse; }
+.con-plan-card th, .con-plan-card td { padding: 5px 0; border-top: 1px solid var(--line); color: var(--faint); text-align: left; font-weight: 400; }
+.con-plan-card th { width: 1%; padding-right: 12px; white-space: nowrap; }
+.con-plan-card td:last-child { text-align: right; }
+.con-plan-card .is-planted > * { color: var(--ink); }
+.con-plan-card .is-planted td { font-weight: 600; }
+.con-plan-card dl { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--ink); }
+.con-plan-card dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.con-plan-card dt { color: var(--muted); }
+.con-plan-card dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.con-plan-card .is-attention dd { color: var(--warn); }
+.con-plan-card .is-danger dd { color: var(--danger); }
+.con-plan-card-state { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.con-plan-card-state.is-attention { color: var(--warn); }
+.con .con-plan-card small { display: block; margin-top: 6px; color: var(--muted); font-size: var(--fs-1); }
+
+/* Motion: only what turns, burns or drips in the house, and only while it does. */
+.con-plan .is-spin, .con-plan .is-chill, .con-plan .is-heat, .con-plan .is-drop { transform-box: fill-box; transform-origin: center; }
+.con-plan .is-spin { animation: con-spin 2s linear infinite; }
+.con-plan .is-chill { animation: con-breathe 2.4s ease-in-out infinite; }
+.con-plan .is-heat { transform-origin: 50% 90%; animation: con-flicker 1.1s ease-in-out infinite; }
+.con-plan .is-drop { animation: con-drip 1.2s ease-in infinite; }
+@keyframes con-spin { to { transform: rotate(360deg); } }
+@keyframes con-breathe { 50% { transform: scale(0.88); } }
+@keyframes con-flicker { 0%, 100% { transform: scaleY(1); } 40% { transform: scaleY(1.08); } 70% { transform: scaleY(0.94); } }
+@keyframes con-drip { 0% { transform: translateY(-2px); } 70%, 100% { transform: translateY(2px); } }
+@keyframes con-flow { to { stroke-dashoffset: -13; } }
+@keyframes con-march { to { stroke-dashoffset: -9; } }

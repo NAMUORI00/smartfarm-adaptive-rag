@@ -1,4 +1,5 @@
 import type { Alert } from "../types";
+import { farmDay } from "./formats.ts";
 import { L } from "./i18n.ts";
 
 /**
@@ -63,8 +64,7 @@ export function suggestedQuestions(ctx: SuggestionContext, count = 3): Suggestio
 /** Days from today (Asia/Seoul) to a YYYY-MM-DD date; null when absent. */
 export function daysUntil(date: string | null | undefined, now = Date.now()): number | null {
   if (!date) return null;
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
-  const a = Date.parse(`${date}T00:00:00Z`), b = Date.parse(`${today}T00:00:00Z`);
+  const a = Date.parse(`${date}T00:00:00Z`), b = Date.parse(`${farmDay(now)}T00:00:00Z`);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
   return Math.round((a - b) / 86400000);
 }

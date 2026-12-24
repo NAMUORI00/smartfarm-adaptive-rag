@@ -27,10 +27,10 @@ test("a doubtful air reading holds the air devices, not the chiller or the pump"
   assert.equal(controlHold("ventilation_fan", zone, [], true, now)?.metric?.key, "air_temperature_c");
   // A device with no reading of its own is judged by the whole zone; no readings at all hold everything.
   assert.equal(controlHold("something_else", zone, [], true, now)?.metric?.key, "air_temperature_c");
-  assert.deepEqual(controlHold("root_zone_chiller", [], [], true, now), { metric: null, issue: "관측 없음" });
+  assert.deepEqual(controlHold("root_zone_chiller", [], [], true, now), { metric: null, issue: "측정값 없음" });
   // A late root-zone reading does hold the chiller.
   const late = [metric("root_zone_temperature_c", "근권 온도", { observedAt: new Date(now - 20 * 60_000).toISOString() })];
-  assert.equal(controlHold("root_zone_chiller", late, [], true, now)?.issue, "관측 지연");
+  assert.equal(controlHold("root_zone_chiller", late, [], true, now)?.issue, "수신 지연");
 });
 
 test("a room-temperature sensor alert pauses every device of its zone, as the server does", () => {
@@ -48,8 +48,8 @@ test("a room-temperature sensor alert pauses every device of its zone, as the se
 test("a request the device has not yet carried out settles for a moment, then reads as a difference", () => {
   const asked = { desiredValue: true, effectiveValue: false, reportedValue: false, health: "normal" as const };
   assert.equal(deviceGap(asked), true);
-  assert.deepEqual(deviceProgress(asked, now - 3_000, now), { state: "settling", want: "켜짐", got: "꺼짐" });
-  assert.deepEqual(deviceProgress(asked, now - SETTLE_MS - 1, now), { state: "differs", want: "켜짐", got: "꺼짐" });
+  assert.deepEqual(deviceProgress(asked, now - 3_000, now), { state: "settling", want: "가동", got: "정지" });
+  assert.deepEqual(deviceProgress(asked, now - SETTLE_MS - 1, now), { state: "differs", want: "가동", got: "정지" });
   // A small percentage gap that lasts is noise; a large one is a difference; a fault is shown as a fault.
   assert.equal(deviceProgress({ desiredValue: 40, effectiveValue: 35, health: "normal" }, now - SETTLE_MS - 1, now), null);
   assert.deepEqual(deviceProgress({ desiredValue: 100, effectiveValue: 25, health: "normal" }, now - SETTLE_MS - 1, now), { state: "differs", want: "100%", got: "25%" });
@@ -79,7 +79,7 @@ test("the hold reason reads in English", () => {
   try {
     const hold = controlHold("heater", [metric("air_temperature_c", "재배실 온도", { quality: "suspect" })], [], true, now);
     assert.equal(hold?.issue, "Check sensor quality");
-    assert.deepEqual(deviceProgress({ desiredValue: true, effectiveValue: false, health: "normal" }, now, now), { state: "settling", want: "on", got: "off" });
+    assert.deepEqual(deviceProgress({ desiredValue: true, effectiveValue: false, health: "normal" }, now, now), { state: "settling", want: "running", got: "stopped" });
   } finally {
     setLang("ko");
   }

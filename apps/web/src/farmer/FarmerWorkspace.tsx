@@ -1,143 +1,158 @@
+// Any screen may be printed, not only the shift sheet.
+import "./console/print.css";
 import { assetUrl } from "./asset-url";
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { FarmPlan, FarmPlanList, PlanReadouts, planZones } from "./FarmPlan";
-import { DeskTabs, DeviceTable, EventLog, TrendBoard, logRows } from "./ConsoleTabs";
-import type { DeskTab } from "./ConsoleTabs";
-import { RecentWork } from "./RecentWork";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FarmPlanList, planZones } from "./FarmPlan";
+import { deviceName, machineCount } from "./console/device-words";
+import { quietCameras } from "./console/camera-quiet";
+import { marksOn, useDayList } from "./console/day-list";
+import { markedIds } from "./console/day-marks";
+import { unreadList, worstOf } from "./console/record-state";
+import { cameraRecordsText, camerasText, sourceText } from "./console/settings-words";
+import type { RecordStates } from "./console/record-state";
+import { UrgentNotice, useUrgentAlerts } from "./console/brief-notice";
+import { numbered, planPins, useJobNumbers } from "./console/brief-numbers";
+import { briefShown, keepMark, markBrief, readMark, standAgain } from "./console/brief-return";
+import type { BriefMark } from "./console/brief-return";
+import { addTold, calling, joinedTo, occurrences, readTold, untold, urgentNames, urgentTitle } from "./console/brief-urgent";
+import { canCheck, checkId, checkLine, doneCount } from "./console/field-check";
+import { useFieldChecks } from "./console/FieldCheck";
+import { Guard } from "./console/Guard";
+import { Waiting } from "./console/Waiting";
+import { PanelTabs, PlaceBar } from "./console/PlacePanel";
+import { byHarvest, harvestState } from "./console/harvest";
+import { pressOf, shortcutFor } from "./console/shortcuts";
+import type { ShortcutAction } from "./console/shortcuts";
+import { LOG_FROM, logRows } from "./console/log-rows";
+import type { LogRow } from "./console/log-rows";
+import { sections, TabBar, TopBar } from "./console/Shell";
+import { HousePlan } from "./console/Plan";
+import type { PlanLayers } from "./console/Plan";
+import { PlanTools } from "./console/PlanTools";
+import { NudgeNote, WorkPanel } from "./console/WorkPanel";
+import type { PanelTab } from "./console/WorkPanel";
+import type { ConsoleCommand, ConsoleGo, ConsoleScreenProps } from "./console/types";
+import { Readouts } from "./console/Readouts";
+import { RecentEvents } from "./console/RecentEvents";
+import { formatRoute, isLostHash, parseRoute, reportBack } from "./console/route";
+import type { ConsolePlace, ConsoleRoute, ConsoleView } from "./console/route";
+import { questionName } from "./console/chat-past";
 import { FarmIcon } from "./FarmIcon";
-import { RepairControl } from "./RepairControl";
-import { DeviceControl } from "./DeviceControl";
 import { OperatingPanel } from "./OperatingPanel";
-import { CropEditor } from "./CultivationForm";
-import { pendingControls, rememberControl, forgetControl } from "./pending-controls";
+import { controlInFlight, forgetControl, pendingControls, pendingItemId, rememberControl, sendControl, unconfirmedControls } from "./pending-controls";
+import type { PendingControl } from "./pending-controls";
+import { replaying } from "./replaying";
 import type { FarmRuntime } from "./useFarmRuntime";
 import { usePatrolEvents } from "./usePatrolEvents";
 import { useCameraFeeds } from "./useCameraFeeds";
-import { BedCamera } from "./CameraFeeds";
 import { eventText, eventTitle, feedHeadline, feedTitle, feedTone, openCameraEvents } from "./camera-feeds";
-import { buildTodos, shortAlertTitle } from "./todo-engine";
-import type { TodoItem } from "./todo-engine";
-import { ChatPanel } from "./ChatPanel";
-import { BalancePanel, KeyTile, ReadingRow, StabilityLine } from "./SensorReadings";
-import { Steps } from "./Steps";
-import { keyReadings, otherProblemReadings, relatedDeviceTargets, sparklineSamples } from "./sensor-links";
+import { shortAlertTitle } from "./todo-engine";
 import { cameraSummary, openPatrolCount } from "./camera-state";
-import { deviceLevel, stageCues } from "./stage-cues";
-import type { Cue } from "./stage-cues";
-import type { DeviceSpec } from "./FarmMap";
-import { writeLastSeen } from "./since-summary";
+import { deviceSpec, PLANTS_DRAWN, stageCues } from "./stage-cues";
+import type { Cue, DeviceSpec } from "./stage-cues";
+import { writeLastSeen, sinceSummary } from "./since-summary";
 import { daysUntil, suggestedQuestions } from "./suggestions";
-import { ModuleMap } from "./ModuleMap";
-import { ModuleTag } from "./ModuleTag";
-import { HarvestTimeline } from "./HarvestTimeline";
-import { backendText, josa, L, place, term } from "./i18n";
-import { controlHold, deviceReach } from "./control-gate";
+import { backendText, getLang, L, place, term } from "./i18n";
+import { deviceReach } from "./control-gate";
 import { progressText, trackProgress } from "./device-progress";
-const FarmMap = lazy(() =>
-  import("./FarmMap").then((m) => ({ default: m.FarmMap })),
-);
-const CameraView = lazy(() =>
+const Climate = later(() => import("./console/Climate"));
+const Equipment = later(() => import("./console/Equipment"));
+const Crops = later(() => import("./console/Crops"));
+const EventBook = later(() => import("./console/EventBook"));
+const Wall = later(() => import("./console/Wall"));
+const Finder = later(() => import("./console/Finder"));
+const ShortcutHelp = later(() => import("./console/ShortcutHelp"));
+// The first screen needs none of these; the ones a single press opens are fetched right after it.
+const reportFile = once(() => import("./ReportAssist"));
+const ChatPanel = later(() => import("./ChatPanel").then((m) => ({ default: m.ChatPanel })));
+const DocReader = later(() => import("./DocReader").then((m) => ({ default: m.DocReader })));
+const HandoverNote = later(() => reportFile().then((m) => ({ default: m.HandoverNote })));
+const WeeklyReport = later(() => reportFile().then((m) => ({ default: m.WeeklyReport })));
+const Tutorial = later(() => import("./Tutorial").then((m) => ({ default: m.Tutorial })));
+const Settings = later(() => import("./Settings").then((m) => ({ default: m.Settings })));
+const ModuleMap = later(() => import("./ModuleMap").then((m) => ({ default: m.ModuleMap })));
+// Fetched soon after the first screen: the alerts must open even when the line has just dropped.
+const AlarmDesk = later(() => import("./console/AlarmDesk"));
+const FarmModel = later(() => import("./FarmModel").then((m) => ({ default: m.FarmModel })));
+const FarmBench = later(() => import("./FarmBench").then((m) => ({ default: m.FarmBench })));
+// The 3D is fetched when a pointer or the keyboard comes to what opens it, so it is there by the press.
+const modelAhead = fetchAhead(FarmModel.load), benchAhead = fetchAhead(FarmBench.load);
+const towardPlace = (e: { target: EventTarget }) => { if ((e.target as Element).closest?.('[data-item^="bed:"], [data-item^="device:"]')) benchAhead(); };
+const CameraView = later(() =>
   import("./CameraView").then((m) => ({ default: m.CameraView })),
 );
 // The library is its own page: its list and reader load when it is opened.
-const Library = lazy(() =>
+const Library = later(() =>
   import("./Library").then((m) => ({ default: m.Library })),
 );
 import { advisorTurnAt, cycleAt, selectedBed } from "../farm-spatial";
-import type { FarmSelection } from "../farm-spatial";
+import type { FarmLayout, FarmSelection } from "../farm-spatial";
 import type {
+  Actuator,
+  Alert,
+  Approval,
   ControlDraft,
   Farm,
   KnowledgeDocument,
-  OperationCase,
 } from "../types";
-import {
-  createControlProposal,
-  getKnowledge,
-  getOperationCaseCsv,
-} from "../api";
+import { createControlProposal, getApprovals, getKnowledge, acknowledgeOperationCase } from "../api";
+import { controlRequestKey } from "../control-request-key";
 import { controlDraftCanBeReviewed } from "../control-progress";
 import { actuatorForControl } from "../operator-ui";
-import { operationalStateText, controlStateText, controlValueText } from "./control-labels";
 import {
   incidentContextForTarget,
-  operationCaseProgress,
-  operationCaseSummary,
-  operationCaseStatusLabel,
 } from "../operation-cases";
-import { shortStamp, stamp as formatSensorUpdateTime } from "./time-format";
-import { Prefs, setTheme, usePrefs } from "./Prefs";
-import { TOUR_KEY, Tutorial } from "./Tutorial";
+import { kept, readIds, TOUR_KEY, visit } from "./storage";
+import { shortStamp, stamp } from "./time-format";
+import { farmDay } from "./formats";
+import { toClipboard } from "./clipboard";
+import { setTheme, usePrefs } from "./Prefs";
 import { cameraCounts, cameraFinding, cameraLabel, loadDemoCameras } from "./demo-cameras";
-import { buildBrief, farmWords } from "./ai-brief";
+import { buildBrief, isPutAway, mendedItems, placeAndTitle, townName } from "./ai-brief";
 import type { BriefItem } from "./ai-brief";
-import { AiBrief, AiMark } from "./AiBrief";
+import { AiBrief, WorkPlanList } from "./AiBrief";
+import { useInSteps } from "./in-steps";
+import { Coming, later } from "./later";
+import { once } from "./once";
 import { useAlertAdvice } from "./useAlertAdvice";
-import { acknowledgeOperationCase } from "../api";
 import { diseaseWatch as fetchDiseaseWatch, getAiPrivacy, harvestGuide, saveFarmLocation, setAiPrivacy, weatherForecast } from "./assist-api";
 import { notifySupport, showNotification } from "./notify";
 import type { NotifySupport } from "./notify";
 import { growthDisplay, growthText, guideMonths, plantScale } from "./growth-display";
 import type { DiseaseWatch, WeatherForecast } from "./assist-api";
-import { WorkPlanList } from "./AiBrief";
-import { ControlPreviewBox, EffectChart, seriesForTarget } from "./ControlAssist";
-import { HarvestGuideBox, MetricReferenceBox } from "./ReferenceAssist";
+import { briefOrder, deviceStateText as deviceWords, nextHarvest, placedWhat } from "./console/brief-lines";
+import { capital, linkWord } from "./console/log-words";
+import { firstAlert, incidentName, incidents, incidentsText, openIncidents } from "./console/incidents";
+import type { Incident } from "./console/incidents";
+import { changeFailure, changeSaid } from "./console/work-change";
+import { placeText, savePlace } from "./console/work-form";
+import { changeGate, gateText } from "./console/work-gate";
+import { machineText } from "./console/work-health";
+import { endOf, endsToTell, givenUpText, lookUp, lookupText, refusedAgain, settled } from "./console/work-recheck";
+import { replyKind } from "./console/work-reply";
 import type { LibraryFocus } from "./Library";
-import { DocReader } from "./DocReader";
 import type { ReaderTarget } from "./DocReader";
-import { Settings } from "./Settings";
-import { SpeakRecord } from "./CaptureAssist";
-import { HandoverNote, WeeklyReport } from "./ReportAssist";
-import { workPlan } from "./report-lines";
+import { cameraWorkDone, workPlan, workText } from "./report-lines";
+import { outcomeWord, recordTitle } from "./console/camera-model";
 import { RefNote } from "./RefNote";
-import { sinceSummary } from "./since-summary";
-import type { PlanPin } from "./FarmPlan";
 import type { DemoCameraManifest } from "./demo-cameras";
+import { fetchAhead } from "./fetch-ahead";
+import { reducedMotion, useStill } from "./motion";
 import {
   controlProvenance,
   deviceRevision,
   latestObservedAt,
-  manualDraft,
-  observationIssue,
   observationProblem,
-  plannedHarvests,
   relevantObservationKey,
-  selectionKey,
 } from "./workspace-state";
-type Task =
-  | "state"
-  | "devices"
-  | "crop"
-  | "records"
-  | "advisor"
-  | null;
-/** Four work steps stay visible; settings live in the header menu. */
-const TABS = [
-  { id: "state", icon: "sensor" },
-  { id: "devices", icon: "controls" },
-  { id: "crop", icon: "harvest" },
-  { id: "records", icon: "records" },
-] as const;
-/** Labels are read at render time so a language change takes effect. */
-function tabLabel(id: (typeof TABS)[number]["id"]) {
-  return id === "state" ? L("상태", "Status")
-    : id === "devices" ? L("설비", "Equipment")
-    : id === "crop" ? L("재배·수확", "Harvest")
-    : L("기록", "Records");
-}
-function controlSteps(): readonly string[] {
-  return [
-    L("관측 확인", "Check readings"),
-    L("변경 내용 확인", "Review change"),
-    L("변경 허용", "Allow change"),
-    L("장치 응답", "Device reply"),
-    L("회복 확인", "Confirm recovery"),
-  ];
-}
+type Task = PanelTab | "advisor" | null;
+/** Opening an address is not a press: until the first one the reader has not been anywhere, and nothing takes the keyboard. */
+let pressed = false;
+for (const kind of ["pointerdown", "keydown"]) window.addEventListener(kind, () => { pressed = true; }, { capture: true, once: true });
 /** The settings line under the farm location: the place, and tomorrow's forecast when it came. */
 function forecastNote(weather: WeatherForecast | null): string {
   if (!weather || !weather.configured) return L("위치를 정하면 내일 예보와 재배실 기준을 비교해 알립니다.", "With a location, tomorrow's forecast is compared with the room's range.");
-  const where = weather.location?.label ?? ("label" in weather ? weather.label : "");
+  const where = townName(weather.location?.label ?? ("label" in weather ? weather.label : ""));
   if (!("days" in weather) || !weather.available) return L(`현재: ${where}. 예보를 받지 못했습니다.`, `Now: ${where}. The forecast could not be fetched.`);
   const day = weather.days[1] ?? weather.days[0];
   const hi = day?.t_max, lo = day?.t_min, rain = day?.precip_mm;
@@ -150,7 +165,6 @@ function forecastNote(weather: WeatherForecast | null): string {
   return parts ? L(`현재: ${where}. ${when} ${parts}`, `Now: ${where}. ${when}: ${parts}`) : L(`현재: ${where}`, `Now: ${where}`);
 }
 
-/** "오늘 11:43" / "9월 9일 14:00" — enough for a morning check, no full timestamp. */
 /** Viewport class, same breakpoints as farmer.css: the plan becomes a list on phones, and on tablets whenever the panel is open. */
 function useMedia(query: string) {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
@@ -161,6 +175,16 @@ function useMedia(query: string) {
     return () => media.removeEventListener("change", update);
   }, []);
   return narrow;
+}
+/** Why something did not arrive. The server words it in Korean; an English screen says it in its own words. */
+function faultText(error: string): string {
+  const said = backendText(error);
+  return getLang() === "en" && /[가-힣]/.test(said) ? L("", "The farm's server is not answering as it should.") : said;
+}
+/** Why something was not done, in the reader's language. What cannot be said in it is not shown half-foreign. */
+function refusalText(e: unknown): string {
+  const said = backendText(e instanceof Error ? e.message : String(e));
+  return /[가-힣]/.test(said) === (getLang() === "ko") ? said : L("서버가 받아들이지 않았습니다.", "The farm's server did not accept it.");
 }
 const defaultFarm: Farm = {
   id: "farm-wasabi-a",
@@ -206,42 +230,38 @@ export function FarmerWorkspace({
   const { selection, setSelection } = r;
   const farm: Farm = { ...defaultFarm, ...r.layout?.farm };
   const [task, setTask] = useState<Task>(null),
-    [focus, setFocus] = useState(Boolean(selection)),
-    [contrast, setContrast] = useState(() => localStorage.getItem("farmer.contrast") === "true");
+    [contrast, setContrast] = useState(() => kept.get("farmer.contrast") === "true");
   const [visited, setVisited] = useState<Task[]>([]);
-  const initializedZone = useRef(false);
   const [zoneFocus, setZoneFocus] = useState<string | null>(null);
-  const [controlNote, setControlNote] = useState("");
-  useEffect(() => {localStorage.setItem("farmer.contrast",String(contrast));},[contrast]);
+  useEffect(() => { kept.set("farmer.contrast", String(contrast)); }, [contrast]);
+  // The alert desk is fetched ahead: it has to open even when the connection is what failed.
+  useEffect(() => { void AlarmDesk.load().catch(() => undefined); }, []);
+  // What a key opens has no time to wait for its file: fetched once the first screen stands.
+  useEffect(() => {
+    const id = window.setTimeout(() => { for (const part of [ChatPanel, WeeklyReport, HandoverNote, DocReader, Finder, ShortcutHelp]) void part.load().catch(() => undefined); }, 2500);
+    return () => window.clearTimeout(id);
+  }, []);
   const [question, setQuestion] = useState(""),
     [message, setMessage] = useState(""),
     [sources, setSources] = useState<KnowledgeDocument[]>([]),
     [sourceIds, setSourceIds] = useState<string[]>([]);
-  const [pending, setPending] = useState<{
-      draft: ControlDraft;
-      revision: string;
-      requestId: string;
-      uncertain?: boolean;
-      context?: { alertId: string; occurrenceId: string } | null;
-    } | null>(null),
+  const [pending, setPending] = useState<PendingControl | null>(null),
     [executing, setExecuting] = useState(false),
+    /** A question to put again once the newest reading of the farm is on screen, and what to say with it. */
+    [again, setAgain] = useState<{ asked: PendingControl; text: string } | null>(null),
     [sourceLoading, setSourceLoading] = useState(false);
   useEffect(() => {
-    const saved = JSON.stringify(pendingControls(r.farmId)[0] ?? null);
-    if (saved) {
-      try {
-        const v = JSON.parse(saved);
-        if (v?.requestId && v.draft?.target)
-          setPending({ ...v, uncertain: true });
-      } catch {
-        sessionStorage.removeItem("farmer.pendingControl");
-      }
-    }
-  }, []);
+    // Left while a change was on its way and come back to: its answer is still awaited, not unknown.
+    const flying = pendingControls(r.farmId).find((p) => controlInFlight(p.requestId));
+    if (flying) { setPending({ ...flying, uncertain: false }); void follow(flying, controlInFlight<Approval>(flying.requestId)!); return; }
+    const saved = unconfirmedControls(r.farmId)[0];
+    if (saved) setPending({ ...saved, uncertain: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const executionLock = useRef(false),
+    /** The place whose panel is on screen now: an answer can come after the person has walked on. */
+    boxPlace = useRef<{ zone: string | null; device: string | null }>({ zone: null, device: null }),
     reviewed = useRef(""),
-    panelRef = useRef<HTMLDivElement>(null),
-    returnFocus = useRef<HTMLElement | null>(null);
+    panelRef = useRef<HTMLDivElement>(null);
   const bed = selectedBed(r.layout, selection),
     cycle = cycleAt(r.cycles, selection),
     snapshot = r.snapshot;
@@ -276,8 +296,11 @@ export function FarmerWorkspace({
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r.cycles, guidePeriod]);
-  const zoneLabel = (id?: string | null) =>
-    place(r.layout?.zones.find((z) => z.id === id)?.label ?? L("농장", "Farm"));
+  /** A zone's name. Until the layout comes its id tells it ("zone-b"); without a zone it is the farm. */
+  const zoneLabel = (id?: string | null) => {
+    const letter = id?.match(/^zone-([a-z])$/)?.[1].toUpperCase();
+    return place(r.layout?.zones.find((z) => z.id === id)?.label ?? (letter ? `${letter}구역` : L("농장", "Farm")));
+  };
   const metrics =
     snapshot?.metrics.filter(
       (m) => !selectedZone || !m.zoneId || m.zoneId === selectedZone,
@@ -288,39 +311,36 @@ export function FarmerWorkspace({
       (a, b) =>
         ({critical:3,warning:2,info:1}[b.severity] - {critical:3,warning:2,info:1}[a.severity]) || Number(b.kind === "sensor_health")-Number(a.kind === "sensor_health") || Date.parse(a.occurredAt ?? "")-Date.parse(b.occurredAt ?? ""),
     );
-  // The first screen is the whole farm; a zone or bed is chosen by the farmer
-  // (or by "오늘의 농장"), never pre-selected.
-  useEffect(() => {
-    if (!initializedZone.current && r.layout?.zones.length) initializedZone.current = true;
-  }, [r.layout]);
-  // Plan first; a bed opens the single-bed workbench; "지도로" returns to the plan
-  // with the bed still chosen. The 3D scene mounts on first use and then stays.
-  const [planMode, setPlanMode] = useState(true);
-  const [mapLoaded, setMapLoaded] = useState(false);
+  // The first screen is the whole farm; a zone or a bed is chosen by the farmer, never for them.
   // One device alone on the workbench (actuator key `zone:target`).
   const [deviceStage, setDeviceStage] = useState<string | null>(null);
-  const stage: "overview" | "zone" | "bed" | "device" = deviceStage && !planMode ? "device" : selection && !planMode ? "bed" : selectedZone ? "zone" : "overview";
+  const stage: "overview" | "zone" | "bed" | "device" = deviceStage ? "device" : selection ? "bed" : selectedZone ? "zone" : "overview";
+  // A bed or a device is shown in 3D, or on the plan where it stands. On a phone the panel comes
+  // first and the 3D opens only when it is asked for: the screen is narrow, and a drawing that turns under the finger would stop the page from being scrolled.
+  const [flat, setFlat] = useState(false);
+  const [phoneStage, setPhoneStage] = useState(false);
   const { theme, resolved, lang, setLang } = usePrefs();
+  const { still } = useStill();
   // "연구 모듈 표시": tags on the exact spots the research code runs. Off by default so a farmer sees a clean screen.
-  const [showModules, setShowModules] = useState(() => { try { return localStorage.getItem("farmer.showModules") === "true"; } catch { return false; } });
-  useEffect(() => { try { localStorage.setItem("farmer.showModules", String(showModules)); } catch { /* storage unavailable */ } }, [showModules]);
+  const [showModules, setShowModules] = useState(() => kept.get("farmer.showModules") === "true");
+  useEffect(() => { kept.set("farmer.showModules", String(showModules)); }, [showModules]);
   // First visit: a short tour over the real screen, once; "?" replays it.
-  const [tourSeen, setTourSeen] = useState(() => { try { return !!localStorage.getItem(TOUR_KEY); } catch { return true; } });
+  const [tourSeen, setTourSeen] = useState(() => !!kept.get(TOUR_KEY));
   const [tourOpen, setTourOpen] = useState(false);
   // "Since you last looked" is kept for the next visit, written when the tab goes away.
   useEffect(() => {
-    const save = () => { if (document.visibilityState === "hidden") writeLastSeen(r.farmId); };
+    const leave = () => writeLastSeen(r.farmId);
+    const save = () => { if (document.visibilityState === "hidden") leave(); };
     document.addEventListener("visibilitychange", save);
-    window.addEventListener("pagehide", () => writeLastSeen(r.farmId));
-    return () => { document.removeEventListener("visibilitychange", save); writeLastSeen(r.farmId); };
+    window.addEventListener("pagehide", leave);
+    return () => { document.removeEventListener("visibilitychange", save); window.removeEventListener("pagehide", leave); leave(); };
   }, [r.farmId]);
   const zoneAlerts = alerts.filter(
     (a) => !selectedZone || !a.zoneId || a.zoneId === selectedZone,
   );
   const turn = selection
       ? advisorTurnAt(r.turns, selection, cycle?.id)
-      : [...r.turns].reverse().find((t) => t.status === "complete" && !t.queryContext?.bedId && (selectedZone ? t.queryContext?.zoneScopeMode === "focused" && t.queryContext.selectedZoneIds.includes(selectedZone) : t.queryContext?.zoneScopeMode === "all")),
-    activeCases = r.cases.filter((c) => c.status !== "resolved");
+      : [...r.turns].reverse().find((t) => t.status === "complete" && !t.queryContext?.bedId && (selectedZone ? t.queryContext?.zoneScopeMode === "focused" && t.queryContext.selectedZoneIds.includes(selectedZone) : t.queryContext?.zoneScopeMode === "all"));
   const superseded = new Set(r.turns.map((t) => t.stateReview?.previous_response_id).filter(Boolean));
   // An answer opened from the library (one that used a guide): kept in the thread and brought into view.
   const [focusAnswer, setFocusAnswer] = useState<string | null>(null);
@@ -340,7 +360,7 @@ export function FarmerWorkspace({
         ? "attention"
         : "ok";
   const zoneStatus = !r.connected
-    ? L("연결 확인 필요", "Check connection")
+    ? L("수신 끊김", "Disconnected")
     : zoneAlerts[0]
       ? term(shortAlertTitle(zoneAlerts[0].title))
       : observationProblem(metrics)
@@ -373,45 +393,29 @@ export function FarmerWorkspace({
     const key = `${turn.responseId}:${obsKey}`;
     if (reviewed.current === key) return;
     reviewed.current = key;
-    void r.recheck(turn.responseId).catch((e) => setMessage(String(e.message)));
+    void r.recheck(turn.responseId).catch((e) => setMessage(`${L("답을 지금 값으로 다시 확인하지 못했습니다.", "The answer could not be checked against the values now.")} ${refusalText(e)}`));
   }, [turn?.responseId, obsKey, r.busy]);
 
   useEffect(() => {
-    panelRef.current?.scrollTo({top:0});
+    panelToTop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedZone, selection?.bedId, selection?.tier]);
-  // Popovers (다른 할 일, 메뉴) are <details>; close them on outside click or Escape
-  // so they never sit over the panel tabs.
-  useEffect(() => {
-    const closeAll = (except?: Element | null) => {
-      document.querySelectorAll<HTMLDetailsElement>(".fm-today-list[open], .fm-menu[open], .fm-since[open], .fm-more[open]").forEach((d) => {
-        if (!except || !d.contains(except)) d.removeAttribute("open");
-      });
-    };
-    const onPointer = (e: PointerEvent) => closeAll(e.target as Element);
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeAll(); };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
-  // Whole farm by default; picking a bed narrows the scene to that bed alone.
-  const [compactMap, setCompactMap] = useState(false);
   // A tier picked on the chosen bed: the 3D moves in to that tier alone.
   const [tierZoom, setTierZoom] = useState(false);
-  const [mapHidden, setMapHidden] = useState(false);
   const narrow = useMedia("(max-width: 899px)");
-  // Turning into phone width with a bed open (rotation, narrowing the window)
-  // lands the way a tap does on a phone: panel first, 3D folded.
-  useEffect(() => {
-    if (narrow && selection) setMapHidden(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [narrow]);
-  const tablet = useMedia("(max-width: 1279px)");
+  const phone = useMedia("(max-width: 599px)");
+  // Room for the advisor beside another section: an answer being read stays open when the library or the settings are.
+  const wide = useMedia("(min-width: 1280px)");
   const [chatOpen, setChatOpen] = useState(false);
-  // Centre column: the 3D farm or the camera screens. The list and the work panel stay put.
-  const [view, setView] = useState<"map" | "camera" | "research" | "report" | "library" | "settings">(initialView);
+  // What went wrong with a question is said beside the question, not over the drawing as well.
+  const [chatError, setChatError] = useState("");
+  // The section on screen (console/Shell.tsx names them); a zone, a bed or a device opens inside "map".
+  // What the address asked for when the console opened. A section is on from the first moment; a zone, a bed or a
+  // device is looked up in the layout first.
+  const [asked] = useState(() => (start || initialView !== "map" || typeof window === "undefined" ? null : parseRoute(window.location.hash)));
+  const [view, setView] = useState<ConsoleView>(asked?.view ?? initialView);
+  // What the open section remembers in its address: chosen readings, filters, a period.
+  const [params, setParams] = useState<Record<string, string>>(asked && !(asked.place && asked.view === "map") ? asked.params : {});
   // The evidence reader: a cited passage shown inside its document, beside the chat on a wide screen.
   const [reader, setReader] = useState<ReaderTarget | null>(null);
   // The library opens at a document when the reader points there.
@@ -419,25 +423,22 @@ export function FarmerWorkspace({
   useEffect(() => {
     // A visitor sent to a particular place from the first page is not stopped by the tour.
     if (start || tourSeen || tourOpen || view !== "map" || stage !== "overview" || !r.layout || !snapshot) return;
+    void Tutorial.load().catch(() => undefined);
     // Wait a moment so the drawing is laid out before the tour measures it.
     const id = window.setTimeout(() => setTourOpen(true), 800);
     return () => window.clearTimeout(id);
   }, [tourSeen, tourOpen, view, stage, r.layout, snapshot]);
-  const [cameraFocus, setCameraFocus] = useState<string | null>(null);
+  const [cameraFocus, setCameraFocus] = useState<string | null>(asked?.view === "camera" ? asked.params.c ?? null : null);
   const [demoCameras, setDemoCameras] = useState<DemoCameraManifest | null>(null);
   useEffect(() => { void loadDemoCameras().then(setDemoCameras); }, []);
   // The brief column: what to look at first, today's work in walking order, or the shift handover.
   const [briefTab, setBriefTab] = useState<"brief" | "work" | "handover">("brief");
-  // The desk's views over the drawing: the plan now, the trends, every device, the log.
-  const [deskTab, setDeskTab] = useState<DeskTab>("now");
   const [handoverHours, setHandoverHours] = useState<12 | 24>(12);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-  const dayStore = (name: string) => `farmer.${name}.${r.farmId}.${today}`;
-  const readDay = (name: string): string[] => { try { return JSON.parse(localStorage.getItem(dayStore(name)) ?? "[]"); } catch { return []; } };
-  const [workDone, setWorkDone] = useState<string[]>(() => readDay("workDone"));
-  const [hiddenToday, setHiddenToday] = useState<string[]>(() => readDay("briefHidden"));
-  useEffect(() => { try { localStorage.setItem(dayStore("workDone"), JSON.stringify(workDone)); localStorage.setItem(dayStore("briefHidden"), JSON.stringify(hiddenToday)); } catch { /* storage unavailable */ } });
+  const today = farmDay();
+  const doneToday = useDayList(r.farmId, "workDone", today), putAwayToday = useDayList(r.farmId, "briefHidden", today);
   const [acking, setAcking] = useState<string[]>([]);
+  /** The bubbles closed in this visit, by what they were about. */
+  const [dismissed, setDismissed] = useState<string[]>(() => readIds(visit.get("farmer.nudgeDismissed")));
   // Reference helpers the brief reads: sensor records against guide conditions, and the forecast.
   const [disease, setDisease] = useState<DiseaseWatch | null>(null);
   const [weather, setWeather] = useState<WeatherForecast | null>(null);
@@ -453,9 +454,12 @@ export function FarmerWorkspace({
   }, [r.farmId]);
   // Farm-only records may go to the outside AI only with this consent (settings).
   const [privateRemote, setPrivateRemote] = useState(false);
-  useEffect(() => { void getAiPrivacy(r.farmId).then((p) => setPrivateRemote(p.allow_private_remote)).catch(() => undefined); }, [r.farmId]);
+  // Not known is not "off": the settings say so and ask again.
+  const [consentLost, setConsentLost] = useState(false);
+  const readConsent = () => { void getAiPrivacy(r.farmId).then((p) => { setPrivateRemote(p.allow_private_remote); setConsentLost(false); }).catch(() => setConsentLost(true)); };
+  useEffect(readConsent, [r.farmId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Browser notifications for a new top item while the tab is in the background (opt-in, this device only).
-  const [notify, setNotify] = useState(() => { try { return localStorage.getItem("farmer.notify") === "true"; } catch { return false; } });
+  const [notify, setNotify] = useState(() => kept.get("farmer.notify") === "true");
   // No notifications in this browser, or refused for this site: the switch says so instead of turning off silently.
   const [notifyState, setNotifyState] = useState<NotifySupport>(() => notifySupport());
   const [sending, setSending] = useState<string | null>(null);
@@ -470,63 +474,65 @@ export function FarmerWorkspace({
   // `zone:target#nonce` — a fresh nonce re-opens the same device from a reading row.
   const [deviceFocus, setDeviceFocus] = useState<string | null>(null);
   const patrol = usePatrolEvents(r.farmId);
+  // Which of the farm's lists have come: one that did not is never counted, copied or printed as none.
+  const records: RecordStates = { ...r.lists, crops: r.cyclesState, camera: patrol.read };
   const patrolOpen = openPatrolCount(patrol.events);
   // The cameras the server receives and reads; a record they raise is fetched as soon as it is counted.
   const feeds = useCameraFeeds(r.farmId);
+  // A camera without a picture raises no record: it is named by itself. Without the list nobody knows, which is not "all well".
+  const quiet = quietCameras(feeds.live ?? []), feedsLost = !feeds.list && !!feeds.error && !feeds.error.includes("(404)");
   const feedRecords = (feeds.live ?? []).reduce((n, c) => n + c.open_events, 0);
   useEffect(() => { if (feedRecords) void patrol.reload(); }, [feedRecords]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chatTrigger = useRef<HTMLButtonElement>(null);
+  // What opened the advisor gets the focus back when it closes.
+  const chatOpener = useRef<HTMLElement | null>(null);
   const chatRef = useRef<HTMLElement>(null);
-  const tab = (task ?? "state") as Exclude<Task, null>;
-  const unconfirmed = pendingControls(r.farmId);
-  function closeChat() { setChatOpen(false); setFocusAnswer(null); chatTrigger.current?.focus(); }
-  function showPlan() {
-    setPlanMode(true);
-    setDeviceStage(null);
-    setView("map");
-    setMapHidden(false);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(".fm-plan [role='button']")?.focus());
+  const tab: PanelTab = task === null || task === "advisor" ? "state" : task;
+  // One whose end the farm's list already tells is not without an answer any more; the effect after recheck() puts it away.
+  const unanswered = unconfirmedControls(r.farmId), unconfirmed = unanswered.filter((p) => !endOf(r.approvals, p.requestId));
+  function closeChat() {
+    setChatOpen(false); setFocusAnswer(null);
+    const opener = chatOpener.current;
+    requestAnimationFrame(() => (opener?.isConnected ? opener : document.querySelector<HTMLElement>(".con-chat-btn, .con-chat-tab"))?.focus());
+  }
+  /** The top of the column: its own body scrolls, or on a phone the whole column does. */
+  function panelToTop() {
+    panelRef.current?.scrollTo({ top: 0 });
+    panelRef.current?.closest(".con-panel")?.scrollTo({ top: 0 });
   }
   function open(next: Task) {
     if (next === "advisor") {
+      if (!chatOpen) chatOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setChatOpen(true);
+      // On a phone a source left open would hide the answer that is being asked for.
+      if (narrow) setReader(null);
       setVisited(v => v.includes("advisor") ? v : [...v, "advisor"]);
       requestAnimationFrame(() => chatRef.current?.focus());
       return;
     }
-    returnFocus.current = document.activeElement as HTMLElement;
-    if (view === "map" && selection && next && ["state", "devices", "crop"].includes(next))
-      setFocus(true);
     setTask(next);
     if (next) setVisited(v => v.includes(next) ? v : [...v, next]);
-    panelRef.current?.scrollTo({top:0});
+    panelToTop();
     setMessage("");
     requestAnimationFrame(() => {
       const target =
         document.querySelector<HTMLElement>(`[data-tab="${next ?? "state"}"]`) ??
         panelRef.current;
-      target?.focus({preventScroll:true});
+      if (pressed) target?.focus({ preventScroll: true });
     });
   }
-  function close() {
-    if (executing) return;
-    setTask(null);
-    returnFocus.current?.focus();
+  /** To the farm drawing from another section, whose filters and choices do not come along in the address. */
+  function leaveSection() {
+    // On a phone the advisor and a source fill the screen: the place opened under them comes into view.
+    if (narrow) { setChatOpen(false); setReader(null); }
+    if (view !== "map") setParams({});
+    setView("map");
   }
   function choose(s: FarmSelection, zoomTier = false) {
     setTierZoom(zoomTier || (s.bedId === selection?.bedId && tierZoom));
     setZoneFocus(null);
     setSelection(s);
     setDeviceStage(null);
-    setFocus(true);
-    setCompactMap(true);
-    setPlanMode(false);
-    setMapLoaded(true);
-    setView("map");
-    if (narrow) {
-      setMapHidden(true);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>(".fm-panel")?.scrollIntoView({ block: "start" }));
-    }
+    leaveSection();
     setSourceIds([]);
     setQuestion("");
     setMessage("");
@@ -536,143 +542,189 @@ export function FarmerWorkspace({
   function chooseDevice(zoneId: string, key?: string) {
     setSelection(null);
     setZoneFocus(zoneId);
-    setFocus(true);
     setMessage("");
-    if (!key) {
-      setDeviceStage(null);
-      setCompactMap(false);
-      open("devices");
-      return;
-    }
-    setDeviceStage(key);
-    setDeviceFocus(`${key}#${Date.now()}`);
-    setCompactMap(true);
-    setPlanMode(false);
-    setMapLoaded(true);
-    setView("map");
+    leaveSection();
+    setDeviceStage(key ?? null);
+    if (key) setDeviceFocus(`${key}#${Date.now()}`);
     open("devices");
-    if (narrow) {
-      setMapHidden(true);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>(".fm-panel")?.scrollIntoView({ block: "start" }));
+  }
+  /** Puts the question for a change, against the farm as it is now. One put again keeps its number: should an earlier sending still arrive, the farm takes the two as one. */
+  function putQuestion(draft: ControlDraft, before?: PendingControl, text = "") {
+    if (!snapshot) return;
+    if (!controlDraftCanBeReviewed(draft, alerts.map((a) => a.occurrenceId))) {
+      setPending(null);
+      return setMessage([text, L("상태가 변경되었습니다. 다시 확인한 뒤 조절하세요.", "The status has changed. Check again before adjusting.")].filter(Boolean).join(" "));
     }
+    // One still on record without its machine's answer goes on as it was asked, or the farm would refuse it as another request.
+    const onRecord = !!before && unconfirmed.some((p) => p.requestId === before.requestId);
+    setPending({
+      draft,
+      revision: deviceRevision(actuatorForControl(snapshot.actuators, draft.target, draft.zoneId), snapshot),
+      requestId: before?.requestId ?? crypto.randomUUID(),
+      context: onRecord ? before.context : draft.origin === "manual" ? incidentContextForTarget(snapshot.incidents, draft.target, draft.zoneId) : null,
+      onRecord: onRecord || undefined,
+      earlier: before?.earlier || before?.uncertain || undefined,
+      round: before && (before.round ?? 0) + 1,
+    });
+    setMessage(text);
+  }
+  useEffect(() => { if (again) { setAgain(null); putQuestion(again.asked.draft, again.asked, again.text); } }, [again]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** True while an answer is awaited. One change at a time: the one that waits keeps its box, and no other takes its place. */
+  function awaiting(): boolean {
+    if (executionLock.current) setMessage(L("앞선 변경의 응답을 기다리고 있습니다. 끝나면 다시 누르세요.", "Waiting for the reply to the last change. Press again once it has come."));
+    return executionLock.current;
   }
   function review(draft: ControlDraft) {
     setChatOpen(false);
-    setMessage("");
-    const unresolved = JSON.stringify(pendingControls(r.farmId).find(p=>p.draft.target===draft.target&&p.draft.zoneId===draft.zoneId) ?? null);
-    if (unresolved !== "null") {
-      try {
-        setPending({ ...JSON.parse(unresolved), uncertain: true });
-        setMessage(L("이전 요청의 반영 여부부터 확인하세요.", "First check whether the previous request was applied."));
-        return;
-      } catch {
-        sessionStorage.removeItem("farmer.pendingControl");
-      }
+    if (awaiting()) return;
+    const unresolved = unconfirmed.find((p) => p.draft.target === draft.target && p.draft.zoneId === draft.zoneId);
+    if (unresolved) {
+      setPending({ ...unresolved, uncertain: true });
+      return setMessage(L("이전 요청의 반영 여부부터 확인하세요.", "First check whether the previous request was applied."));
     }
-    if (!snapshot) return;
-    if (
-      !controlDraftCanBeReviewed(
-        draft,
-        alerts.map((a) => a.occurrenceId),
-      )
-    )
-      return setMessage(L("상태가 변경되었습니다. 다시 확인한 뒤 조절하세요.", "The status has changed. Check again before adjusting."));
-    const d = actuatorForControl(
-      snapshot.actuators,
-      draft.target,
-      draft.zoneId,
-    );
-    setPending({
-      draft,
-      revision: deviceRevision(d, snapshot),
-      requestId: crypto.randomUUID(),
-      context:
-        draft.origin === "manual"
-          ? incidentContextForTarget(
-              snapshot.incidents,
-              draft.target,
-              draft.zoneId,
-            )
-          : null,
-    });
+    putQuestion(draft);
   }
-  async function execute() {
-    if (!pending || !snapshot || executionLock.current) return;
-    const d = actuatorForControl(
-      snapshot.actuators,
-      pending.draft.target,
-      pending.draft.zoneId,
-    );
-    if (
-      !r.connected ||
-      !snapshot.operationalControlAllowed ||
-      !pending.draft.zoneId ||
-      d?.health === "offline"
-    ) {
-      setMessage(L("연결과 장치 상태를 먼저 확인하세요.", "Check the connection and device status first."));
-      return;
-    }
-    if (
-      !pending.uncertain &&
-      pending.revision !== deviceRevision(d, snapshot)
-    ) {
+  /** A change proposed away from its machine, in an answer or the briefing: the machine's place opens first, so that the question is seen. */
+  function reviewAt(draft: ControlDraft) {
+    setReader(null);
+    if (!awaiting() && draft.zoneId && !(panelShown && selectedZone === draft.zoneId)) selectZone(draft.zoneId);
+    review(draft);
+  }
+  /** Sends the change a person has just allowed. One whose answer never came is not sent from here: recheck() looks it up. */
+  function execute() {
+    if (!pending || pending.uncertain || !snapshot || executionLock.current) return;
+    const { draft: v, context } = pending, d = actuatorForControl(snapshot.actuators, v.target, v.zoneId);
+    // The box asks the same at every reading; this is the moment of the press.
+    const gate = changeGate(d, snapshot, r.connected);
+    if (gate) return setMessage(gateText(gate, zoneLabel(v.zoneId ?? "")));
+    if (pending.revision !== deviceRevision(d, snapshot)) {
       setPending(null);
-      setMessage(
-        L("장치나 경보 상태가 바뀌었습니다. 변경 내용을 다시 확인하세요.", "Device or alert status changed. Review the change again."),
-      );
-      return;
+      return setMessage(L("장치나 경보 상태가 바뀌었습니다. 변경 내용을 다시 확인하세요.", "Device or alert status changed. Review the change again."));
     }
-    rememberControl(r.farmId, pending);
+    const sent = { ...pending, sentAt: Date.now(), dropped: false, refused: undefined };
+    rememberControl(r.farmId, sent);
+    void follow(sent, sendControl(sent.requestId, () => createControlProposal(r.farmId, {
+      requestId: sent.requestId,
+      action: v.action,
+      target: v.target,
+      zoneId: v.zoneId!,
+      value: v.value,
+      rationale: v.rationale,
+      ...controlProvenance(v),
+      contextAlertId: context?.alertId,
+      contextAlertOccurrenceId: context?.occurrenceId,
+    })));
+  }
+  /** The box of one change only. Another that has taken its place meanwhile is left as it is. */
+  const setBox = (of: PendingControl, next: PendingControl | null) => setPending((p) => (p?.requestId === of.requestId ? next : p));
+  /** Changes whose end has been said. The farm's list tells it as well, and may do so to a screen drawn a moment before. */
+  const told = useRef(new Set<string>());
+  /** What is said of a change where its machine is not on screen names the machine. */
+  const named = (of: PendingControl, text: string) => {
+    const { zone, device } = boxPlace.current, { target, zoneId } = of.draft;
+    if (zone === zoneId && (!device || device === `${zoneId}:${target}`)) return text;
+    const name = deviceName(target, L("설비", "Equipment")), at = zoneLabel(zoneId ?? "");
+    return L(`${at} ${name}: ${text}`, `${name}, ${at}: ${text}`);
+  };
+  /** Waits for the answer to a change that was sent, and says it. */
+  async function follow(sent: PendingControl, reply: Promise<Approval>) {
+    if (executionLock.current) return;
     executionLock.current = true;
     setExecuting(true);
     setMessage("");
     try {
-      const v = pending.draft;
-      const context = pending.context;
-      const result = await createControlProposal(r.farmId, {
-        requestId: pending.requestId,
-        action: v.action,
-        target: v.target,
-        zoneId: v.zoneId!,
-        value: v.value,
-        rationale: v.rationale,
-        ...controlProvenance(v),
-        contextAlertId: context?.alertId,
-        contextAlertOccurrenceId: context?.occurrenceId,
-      });
-      forgetControl(r.farmId, pending);
-      setPending(null);
-      setMessage(
-        result.verification?.outcome === "resolved"
-          ? L("장치 반영과 환경 회복을 확인했습니다.", "Device change and environment recovery confirmed.")
-          : result.executionStatus === "applied_to_simulator"
-            ? L("장치가 응답했습니다. 환경 변화는 계속 확인합니다.", "The device replied. Environment changes are still being watched.")
-            : (result.failureReason ?? L("장치 반영 여부를 확인해야 합니다.", "Check whether the device applied the change.")),
-      );
-      await Promise.all([r.refreshRecords(), r.refreshLive()]);
+      const result = await reply;
+      forgetControl(r.farmId, sent);
+      setBox(sent, null);
+      told.current.add(sent.requestId);
+      setMessage(named(sent, changeSaid(result, replaying())));
     } catch (e) {
-      const status = (e as { status?: number }).status;
-      if (status && status >= 400 && status < 500)
-        forgetControl(r.farmId, pending);
-      setPending((p) =>
-        status && status >= 400 && status < 500
-          ? null
-          : p
-            ? { ...p, uncertain: true }
-            : p,
-      );
-      setMessage(
-        `${status && status >= 400 && status < 500 ? L("변경하지 않았습니다", "Not changed") : L("반영 여부 확인 중", "Checking whether it was applied")}. ${e instanceof Error ? (e.message.includes("already has the requested state") ? L("이미 선택한 상태입니다. 새 명령은 만들지 않았습니다.", "Already in the selected state. No new command was created.") : /abort|fetch|network/i.test(e.message) ? L("응답을 받지 못했습니다. 같은 요청의 결과를 다시 확인하세요.", "No response received. Check the result of the same request again.") : e.message) : L("응답을 받지 못했습니다.", "No response received.")}`,
-      );
-      await r.refreshRecords();
+      const said = replyKind(e), no = `${L("변경하지 않았습니다", "Not changed")}. ${changeFailure(e)}`;
+      if (said === "refused") {
+        // A "no" to one sent before is about this sending only: how the earlier one ended is read from the records.
+        const found = sent.onRecord || sent.earlier ? await lookUp({ dropped: true }, await controlRequestKey(sent.requestId), () => getApprovals(r.farmId)) : null;
+        const still = refusedAgain(found?.kind);
+        if (still) {
+          // This sending is over, so nothing of it is left to wait for.
+          const kept = { ...sent, uncertain: true, dropped: true, refused: found?.kind === "open" };
+          rememberControl(r.farmId, kept);
+          setBox(sent, kept);
+        } else { forgetControl(r.farmId, sent); setBox(sent, null); }
+        if (found?.kind === "ended") told.current.add(sent.requestId);
+        setMessage(named(sent, still ?? (found?.kind === "ended" ? changeSaid(found.record, replaying()) : no)));
+      } else if (said === "busy") {
+        // Not taken: the question stays open, to be allowed again.
+        if (!sent.onRecord) forgetControl(r.farmId, sent);
+        setMessage(named(sent, sent.onRecord || sent.earlier ? changeFailure(e) : no));
+      } else {
+        // The line gave way at once: the request most likely never left. A late or broken answer means the farm may be at work on it.
+        const unknown = { ...sent, uncertain: true, dropped: e instanceof TypeError && Date.now() - (sent.sentAt ?? 0) < 3000 };
+        rememberControl(r.farmId, unknown);
+        setBox(sent, unknown);
+        setMessage(named(sent, changeFailure(e)));
+      }
     } finally {
       executionLock.current = false;
       setExecuting(false);
     }
+    await Promise.all([r.refreshRecords(), r.refreshLive()]);
   }
+  /** Looks for a change without an answer in the farm's records. It never sends: what is not there goes back to being a question. */
+  async function recheck() {
+    if (!pending?.uncertain || executionLock.current) return;
+    const asked = pending;
+    executionLock.current = true;
+    setExecuting(true);
+    try {
+      const found = await lookUp(asked, await controlRequestKey(asked.requestId), () => getApprovals(r.farmId));
+      if (found.kind === "ended") {
+        forgetControl(r.farmId, asked);
+        setBox(asked, null);
+        told.current.add(asked.requestId);
+        setMessage(named(asked, changeSaid(found.record, replaying())));
+        void r.refreshRecords();
+      } else if (found.kind === "absent" || found.kind === "open") {
+        if (found.kind === "absent") forgetControl(r.farmId, asked);
+        await r.refreshLive();
+        setAgain({ asked, text: lookupText(found.kind) });
+      } else setMessage(named(asked, lookupText(found.kind)));
+    } catch (e) { setMessage(named(asked, changeFailure(e))); }
+    finally {
+      executionLock.current = false;
+      setExecuting(false);
+    }
+  }
+  // A change whose answer was lost closes by itself once the farm's own list tells how it ended. It is found by its number; nothing is sent for that.
+  const lookedFor = pending && !executing && !unanswered.some((p) => p.requestId === pending.requestId) ? [...unanswered, pending] : unanswered;
+  useEffect(() => {
+    let off = false;
+    void settled(lookedFor, r.approvals, controlRequestKey).then((found) => {
+      if (off || executionLock.current || !found.length) return;
+      const { close, say } = endsToTell(found, pending?.requestId ?? null, told.current);
+      for (const f of close) { forgetControl(r.farmId, f.asked); setBox(f.asked, null); told.current.add(f.asked.requestId); }
+      if (!say.length) return;
+      // Beside its own box, or where the box just was, the change needs no name.
+      const plain = pending && changeSaid(say[0].record, replaying());
+      if (plain && named(say[0].asked, plain) === plain) return setMessage(plain);
+      const text = say.map(({ asked: { draft }, record }) => {
+        const name = deviceName(draft.target, L("설비", "Equipment")), zone = zoneLabel(draft.zoneId ?? "");
+        return `${L(`응답을 받지 못했던 ${zone} ${name} 변경의 결과를 기록에서 찾았습니다.`, `The change that got no reply (${name}, ${zone}) was found in the records.`)} ${changeSaid(record, replaying())}`;
+      }).join(" ");
+      // "Not known yet" is over; how another change just ended is not.
+      const over = [changeFailure(null), lookupText("early"), lookupText("unread"), refusedAgain("open")!, refusedAgain("unread")!];
+      setMessage((was) => (was && !over.some((o) => was.endsWith(o)) ? `${was} ${text}` : text));
+    });
+    return () => { off = true; };
+  }, [r.approvals, lookedFor.map((p) => p.requestId).join(), executing]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The list came after all: nothing is left to say about the answer that was not in it.
+  useEffect(() => { if (!r.unreadAnswer) setChatError(""); }, [r.unreadAnswer]);
+  /** One question at a time: a second press in the same moment must not take the first one's place on the sheet. */
+  const asking = useRef(false);
   async function ask(q: string, zoneOverride?: string | null, at?: FarmSelection) {
-    if (!q.trim()) return false;
+    if (!q.trim() || asking.current) return false;
+    asking.current = true;
     setMessage("");
+    setChatError("");
     // The question shows in the chat at once, before the answer arrives.
     setSending(q);
     const zone = zoneOverride === undefined ? selectedZone ?? null : zoneOverride;
@@ -680,11 +732,11 @@ export function FarmerWorkspace({
       await r.ask(q, at ?? (zoneOverride === undefined ? selection : null), zone, at ? cycleAt(r.cycles, at)?.id : zoneOverride === undefined ? cycle?.id : undefined, sourceIds);
       return true;
     } catch (e) {
-      setMessage(
-        e instanceof Error ? e.message : L("자문을 확인하지 못했습니다.", "Could not get advice."),
-      );
-      return false;
+      setChatError(e instanceof Error ? e.message : L("답을 받지 못했습니다.", "No answer came back."));
+      // Saved and only not read yet: the question does not go back into the box, where it would be sent once more.
+      return !!(e as { saved?: boolean }).saved;
     } finally {
+      asking.current = false;
       setSending(null);
     }
   }
@@ -692,33 +744,21 @@ export function FarmerWorkspace({
     setSourceLoading(true);
     const result = await getKnowledge(r.farmId);
     setSources(result.data);
-    if (result.error) setMessage(result.error);
+    if (result.error) setMessage(`${L("재배 자료 목록을 받지 못했습니다.", "The list of guides did not arrive.")} ${refusalText(result.error)}`);
     setSourceLoading(false);
   }
-  useEffect(()=>{if(message||pending) panelRef.current?.scrollTo({top:0});},[message,pending]);
+  // A question opens at the top. What is said inside it afterwards comes up beside the button that was pressed, so nothing moves then.
+  useEffect(() => { if (message || pending) panelToTop(); }, [pending ? `${pending.requestId}:${pending.round ?? 0}` : message]); // eslint-disable-line react-hooks/exhaustive-deps
   // A device opened from an alert, cue or reading must be on screen, not below the fold.
   useEffect(() => {
     if (!deviceFocus) return;
-    const id = window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>(".fm-equipment[data-focused]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+    const id = window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>("[data-focused]")?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }), 60);
     return () => window.clearTimeout(id);
   }, [deviceFocus]);
-  // One ordered list reads every channel: connection, alerts, unconfirmed controls,
-  // observations, patrol records, stale advice, running cases, harvest dates.
+  const [putAway, setPutAway] = useState("");
+  useEffect(() => { if (!r.error) setPutAway(""); }, [r.error]);
   // Before the first reply nothing has failed yet: say "connecting", not "connection lost".
-  const connecting = !snapshot && !r.error;
-  const todos = buildTodos({
-    connected: r.connected,
-    connecting,
-    alerts,
-    observationProblem: observationProblem(snapshot?.metrics ?? []),
-    pendingControls: unconfirmed.length,
-    activeCases: activeCases.length,
-    patrolOpen,
-    adviceStale: !!turn?.stateReview && ["stale", "needs_confirmation"].includes(turn.stateReview.status),
-    plannedHarvests: plannedHarvests(r.cycles).length,
-    zoneLabel,
-  });
-  const todo = todos[0];
+  const connecting = !snapshot && !r.unreached;
   // Example cameras on the plan.
   const planCameras = (demoCameras?.cameras ?? []).map((c) => {
     const feed = feeds.live?.find((f) => f.id === c.id);
@@ -729,14 +769,22 @@ export function FarmerWorkspace({
     const head = feed ? feedHeadline(feed) : null;
     const note = head
       ? `${head.label}: ${head.text}`
-      : [finding ? L(finding.finding_ko ?? finding.answer_ko ?? "", finding.finding_en ?? finding.answer_en ?? "") : "", L(`판독 ${counts.answered}건, 판단 보류 ${counts.abstained}건`, `${counts.answered} answered, ${counts.abstained} held back`)].filter(Boolean).join(". ");
+      : [finding ? L(finding.finding_ko ?? finding.answer_ko ?? "", finding.finding_en ?? finding.answer_en ?? "") : "", L(`판독 ${counts.answered}건, 판단 보류 ${counts.abstained}건`, `${counts.answered} answered, ${counts.abstained} undecided`)].filter(Boolean).join(". ");
     return { id: c.id, label: L(`${cameraLabel(c)} (예시 카메라)`, `${cameraLabel(c)} (example camera)`), zoneId: c.zone_id, col: c.col, row: c.row, angle: c.angle, tone, note };
   });
   // The AI brief: every channel read together, ranked, pinned to its place.
   // Each device's request against its report: applying for a few seconds, or staying different.
   const progressSeen = useRef(new Map<string, number>());
   const progress = useMemo(() => trackProgress(snapshot?.actuators ?? [], progressSeen.current, Date.now()), [snapshot]);
-  const brief = buildBrief({
+  // A sensor that was in doubt within the last hour: since when its values can be believed again.
+  const mended = useMemo(() => incidents(snapshot?.alerts ?? [], r.cases).filter((i) => i.kind === "sensor_health" && !i.open && i.resolvedAt && Date.now() - Date.parse(i.resolvedAt) < 3600_000), [snapshot, r.cases]);
+  const mendedAt = (key: string, zoneId: string) => mended.find((i) => i.metric === key && i.zoneId === zoneId)?.resolvedAt ?? null;
+  // Alerts of one fault are one incident, seen once all of them are: the same count as on the alarm desk.
+  const standing = useMemo(() => openIncidents(incidents(snapshot?.alerts ?? [], r.cases)), [snapshot, r.cases]);
+  // While the first replies are still coming in, the order changes with each of them: nothing is numbered for good and nothing is news.
+  const readsDue = connecting || r.cyclesState === "loading" || r.recordsState === "loading" || (!feeds.list && !feeds.error);
+  const gathering = readsDue || patrol.status === "idle" || patrol.status === "loading";
+  const ranked = briefOrder(buildBrief({
     connected: r.connected || connecting,
     alerts,
     metrics: snapshot?.metrics ?? [],
@@ -755,39 +803,126 @@ export function FarmerWorkspace({
         title: eventTitle(e), text: eventText(e), ask: e.ask ?? null, synthetic: !!e.synthetic, createdAt: e.created_at,
       };
     }) : undefined,
+    quiet,
     turns: r.turns,
-    acknowledged: Object.fromEntries(r.cases.filter((c) => c.acknowledgedAt && c.status !== "resolved").map((c) => [c.alertId, c.acknowledgedAt!])),
-    hidden: hiddenToday,
+    acknowledged: Object.fromEntries(standing.flatMap((i) => (i.acknowledgedAt ? i.alerts.filter((a) => a.open).map((a) => [a.alertId, i.acknowledgedAt!]) : []))),
     diseaseWatch: disease,
     weather,
     settling: Object.keys(progress).filter((key) => progress[key].state === "settling"),
-  });
+  }));
+  // One job, one number, all day: in both lists, on the plan and on the wall.
+  const numbers = useJobNumbers(r.farmId, today, ranked.filter(numbered).map((i) => i.id), !gathering);
+  const allBrief = ranked.map((i) => (numbered(i) ? { ...i, no: numbers[i.id] } : i));
+  // Both lists go by what an item stands for, not by its name alone: an alert that opens again is not done.
+  const workDone = markedIds(doneToday.marks, allBrief), hiddenToday = markedIds(putAwayToday.marks, allBrief);
+  // What joins a marked fault is taken into its mark, and what is mended ends one: only while the farm is heard from.
+  const standsKey = allBrief.flatMap((i) => i.stands?.of ?? []).join("|"), mendedIds = r.connected ? mendedItems(snapshot?.actuators ?? []) : [];
+  useEffect(() => {
+    if (!r.connected) return;
+    doneToday.keepUp(allBrief, mendedIds); putAwayToday.keepUp(allBrief, mendedIds);
+    setDismissed((now) => { const more = joinedTo(now, allBrief.flatMap((i) => (i.stands ? [i.stands.of] : []))); if (!more.length) return now; const next = [...now, ...more]; visit.set("farmer.nudgeDismissed", JSON.stringify(next)); return next; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.connected, today, standsKey, mendedIds.join("|")]);
+  // Items put away for today leave the list; the brief keeps them at its end, where one can be brought back.
+  const brief = allBrief.filter((i) => !isPutAway(i, hiddenToday));
+  const comingHarvest = brief.length ? null : nextHarvest(r.cycles, (id) => place(r.layout?.beds.find((b) => b.id === id)?.label ?? id));
   // The AI alert analysis for the two alerts at the top; the server caches it per alert.
   const { advice, refresh: refreshAdvice } = useAlertAdvice(r.farmId, brief.filter((i) => i.alertId).slice(0, 2).map((i) => i.alertId!));
-  const stops = workPlan(brief, r.layout?.beds ?? [], r.layout?.zones.map((z) => z.id) ?? []);
-  const [hoverBrief, setHoverBrief] = useState<string | null>(null);
-  // Pins follow the open tab: the top three, or every stop of today's route in order.
-  const pins: PlanPin[] = briefTab === "work"
-    ? stops.flatMap((s, i) => s.anchor && !workDone.includes(s.id) ? [{ id: s.id, rank: i + 1, tone: s.item.tone, anchor: s.anchor, label: s.item.what }] : [])
-    : brief.slice(0, 3).flatMap((item, i) => item.anchor ? [{ id: item.id, rank: i + 1, tone: item.tone, anchor: item.anchor, label: item.what }] : []);
+  // Under the briefing of a phone stand the plan and the records: until every part of it has come once, it keeps the room they take.
+  const partsDue = readsDue
+    || brief.slice(0, 1).some((i) => i.alertId && (advice[i.alertId]?.status ?? "loading") === "loading");
+  const [filled, setFilled] = useState(false);
+  useEffect(() => { if (!partsDue) setFilled(true); }, [partsDue]);
+  // A place opened by its address: what stands above its readings comes a moment after them. Its column waits for that, a second at most.
+  const [steady, setSteady] = useState(!asked?.place);
   useEffect(() => {
-    // A new top item while the tab is hidden: one browser notification, if the farmer turned them on.
-    const top = brief[0];
-    if (!notify || !top || notifySupport() !== "granted" || !document.hidden) return;
-    const key = "farmer.notified";
-    try { if (localStorage.getItem(key) === top.id) return; localStorage.setItem(key, top.id); } catch { /* storage unavailable */ }
-    showNotification(L("우리 농장: 먼저 볼 곳", "Our farm: look here first"), `${top.what}. ${top.todo}`);
-  }, [notify, brief[0]?.id]);
+    if (steady || (readsDue && r.layoutState === "loading")) return;
+    const id = window.setTimeout(() => setSteady(true), readsDue ? 1000 : 0);
+    return () => window.clearTimeout(id);
+  }, [steady, readsDue, r.layoutState]);
+  const stops = workPlan(brief, r.layout?.beds ?? [], r.layout?.zones.map((z) => z.id) ?? [], planCameras);
+  const [hoverBrief, setHoverBrief] = useState<string | null>(null);
+  // The row of the briefing that opened the present place (`at`: where that is), and the one just come back to.
+  const leftBrief = useRef<{ mark: BriefMark; at: string | null } | null>(null);
+  const [returned, setReturned] = useState<BriefMark | null>(null);
+  /** What was noted at the sensor of an alert: whoever goes there next starts from it. */
+  const fieldChecks = useFieldChecks(r.farmId);
+  const notedOn = (item: BriefItem) => {
+    const incident = item.alertId ? standing.find((i) => canCheck(i) && i.alerts.some((a) => a.open && a.alertId === item.alertId)) : undefined;
+    const check = incident && fieldChecks.find((c) => c.id === checkId(incident));
+    return check && doneCount(check) ? checkLine(check) : null;
+  };
+  // What is announced goes by the occurrence, not by the item: the same alert opening again is news again.
+  const topOne = brief[0], topIncident = topOne?.alertId ? standing.find((i) => i.alerts.some((a) => a.alertId === topOne.alertId)) : undefined;
+  const news = !topOne ? null : topIncident ? firstAlert(topIncident).occurrenceId : `${topOne.id}@${topOne.since ?? ""}`;
+  // Every urgent alert nobody has seen is told, not only the one at the top: another may have stood there for days.
+  const urgent = calling(standing), urgentKey = [...urgent, ...(topIncident ? [topIncident] : [])].flatMap(occurrences).join("|");
+  /** An incident under the briefing's name for it. */
+  const calledItem = (i: Incident) => allBrief.find((b) => b.alertId && i.alerts.some((a) => a.open && a.alertId === b.alertId));
+  const calledName = (i: Incident) => { const item = calledItem(i), zone = i.zoneId ? zoneLabel(i.zoneId) : ""; return item ? placedWhat(item, zoneLabel) : L(`${zone} ${incidentName(i)}`.trim(), zone ? `${zone}: ${incidentName(i)}` : incidentName(i)); };
+  useEffect(() => {
+    // While the tab is hidden: one browser notification for what is new, if the farmer turned them on.
+    const top = brief[0], key = "farmer.notified";
+    if (!notify || gathering || notifySupport() !== "granted") return;
+    const told = readTold(kept.get(key)), fresh = untold(urgent, told);
+    const newTop = !!top && !!news && !told.includes(news) && !(topIncident && !untold([topIncident], told).length);
+    // Seen on the screen, it is not told again once the tab is hidden; nor when a rule that joined it is all that is left.
+    const now = [...[...urgent, ...(topIncident ? [topIncident] : [])].flatMap(occurrences), ...(news ? [news] : [])];
+    if (now.some((id) => !told.includes(id))) kept.set(key, JSON.stringify(addTold(told, now)));
+    if ((!fresh.length && !newTop) || !document.hidden) return;
+    if (fresh.length) {
+      const todo = fresh.length === 1 ? calledItem(fresh[0])?.todo : null;
+      // Under a name of its own, so the browser shows it anew instead of changing the last one in silence.
+      void showNotification(L(`우리 농장: ${urgentTitle(fresh.length)}`, `Our farm: ${urgentTitle(fresh.length).toLowerCase()}`), urgentNames(fresh.map(calledName)) + (todo ? `. ${todo}` : ""), `farmer-urgent-${occurrences(fresh[0])[0]}`);
+    } else if (top) void showNotification(L("우리 농장: 먼저 볼 곳", "Our farm: look here first"), `${placedWhat(top, zoneLabel)}. ${top.todo}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notify, gathering, news, urgentKey]);
+  const readAt = snapshot ? shortStamp(latestObservedAt(snapshot.metrics)) : "";
+  // The one line under the briefing's name: what it was made from and when, or why there is nothing yet.
   const watched = snapshot
-    ? L(
-        `${shortStamp(latestObservedAt(snapshot.metrics))} 기준, 센서 ${snapshot.metrics.length}개, 설비 ${snapshot.actuators.length}대${demoCameras ? `, 예시 카메라 ${demoCameras.cameras.length}대` : ""}`,
-        `As of ${shortStamp(latestObservedAt(snapshot.metrics))}: ${snapshot.metrics.length} sensors, ${snapshot.actuators.length} devices${demoCameras ? `, ${demoCameras.cameras.length} example cameras` : ""}`,
-      )
-    : L("농장 값을 받는 중", "Receiving farm data");
+    ? [
+        r.connected ? L(`${readAt} 기준`, `As of ${readAt}`) : L(`수신 끊김, ${readAt} 값`, `Disconnected, values from ${readAt}`),
+        L(`센서 ${snapshot.metrics.length}개`, `${snapshot.metrics.length} sensors`), L(`설비 ${machineCount(snapshot.actuators)}대`, `${machineCount(snapshot.actuators)} devices`),
+        ...(demoCameras ? [L(`예시 카메라 ${demoCameras.cameras.length}대`, `${demoCameras.cameras.length} example cameras`)] : []),
+      ].join(", ")
+    : connecting ? L("농장 값을 받는 중", "Receiving the farm's values") : L("농장 값을 받지 못했습니다", "No farm data received");
+  // Work comes from the crops and the cameras too: a list that did not come leaves it short, and says so.
+  const briefLacks = connecting ? "" : [unreadList(records, (["crops", "camera"] as const).filter((k) => records[k] === "failed")), feedsLost && L("카메라 상태 받지 못함", "camera status not received")].filter(Boolean).join(", ");
   const onMain = view === "map" && stage === "overview";
+  // The bar: each section with what waits there, and the line's state with the time of the last reading.
+  const deviceFlags = r.layout ? planZones({ layout: r.layout, snapshot, connected: r.connected, progress }).reduce((n, z) => n + z.devices.filter((d) => d.tone === "attention").length, 0) : 0;
+  const navItems = sections({ devices: deviceFlags, cameras: patrolOpen, quiet, alerts: standing.filter((i) => !i.acknowledged).length });
+  // The most serious open incident speaks for the alert button; the day's list may put something else first.
+  const worst = [...standing].sort((a, b) => Number(b.severity === "critical") - Number(a.severity === "critical"))[0];
+  const lastAt = snapshot ? latestObservedAt(snapshot.metrics) : null;
+  const liveText = linkWord(r.connected, connecting);
+  // The public demo plays a recording back, and its bar never calls that live.
+  const replay = typeof window === "undefined" ? undefined : window.__smartfarmReplay;
+  const live = {
+    state: r.connected && !replay ? "ok" as const : connecting || r.connected ? "wait" as const : "down" as const,
+    text: replay && r.connected ? L("기록 재생", "Replay") : liveText,
+    time: snapshot ? shortStamp(lastAt) : null,
+    title: !snapshot ? liveText : replay
+      ? L(`${stamp(replay.capturedAt)}에 기록한 데이터를 지금 시각에 맞춰 재생합니다`, `Plays back data recorded ${stamp(replay.capturedAt)}, moved to the present time`)
+      : L(`${stamp(lastAt)} 기준. 누르면 다시 받습니다`, `As of ${stamp(lastAt)}. Press to refresh`),
+  };
+  const [finderOpen, setFinderOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  // Single-key shortcuts can be turned off on this device: a letter pressed by accident then does nothing.
+  const keysOn = () => kept.get("farmer.shortcuts") !== "off";
+  // The first screen's drawing: what is on it, and whether it is the plan or the model.
+  const [layers, setLayers] = useState<PlanLayers>({ crops: true, devices: true, cameras: true, route: false });
+  /** Today's work is walked, so its order is drawn while it is open. The switch over the plan shows that, and can still change it. */
+  const openBriefTab = (tab: typeof briefTab) => {
+    if ((tab === "work") !== (briefTab === "work")) setLayers((now) => ({ ...now, route: tab === "work" }));
+    setBriefTab(tab);
+  };
+  // Pins follow the open tab: the first places to look at, or every stop of today's work. Its line has its stops under any tab.
+  const pins = connecting ? [] : planPins({ top: brief.slice(0, 3), stops, done: workDone, tab: briefTab === "work", route: layers.route });
+  const wholeModel = view === "map" && params.v === "3d";
+  const [alarmsOpen, setAlarmsOpen] = useState(false);
   // Away from the main page, the AI speaks up once per item it thinks was missed.
   const [nudgeReady, setNudgeReady] = useState("");
-  const [dismissed, setDismissed] = useState<string[]>(() => { try { return JSON.parse(sessionStorage.getItem("farmer.nudgeDismissed") ?? "[]"); } catch { return []; } });
   // Entered from the first page to see one case: no bubble covers that case while it is on screen.
   const onStartCase = !!start && (
     start.kind === "bed" ? view === "map" && stage === "bed" && selection?.bedId === start.bedId
@@ -800,35 +935,115 @@ export function FarmerWorkspace({
   // Only an urgent item elsewhere interrupts work on a bed, zone or device: a check in another
   // zone waits on the main page. The camera page keeps its frames and buttons clear, and
   // management pages (settings, library, report) are left alone.
-  const nudgeItem = !onMain && !onStartCase && !narrow && view === "map" && !reader ? brief.find((i) => i.tone === "danger" && !dismissed.includes(i.id) && !(!!i.anchor && i.anchor.zoneId === selectedZone)) ?? null : null;
-  const nudgeKey = nudgeItem?.id ?? "";
+  const bubbles = !onMain && !onStartCase && !narrow && view === "map" && !reader;
+  const alerted = useUrgentAlerts({ standing, ready: !!snapshot && r.recordsState !== "loading", shown: onMain || onStartCase || bubbles || view === "wall", seeing: alarmsOpen, home: onMain, nameOf: calledName });
+  // Closed for this occurrence. A list kept by an older version holds the names of the items.
+  const closed = (i: BriefItem) => [i.id, ...(i.stands?.of ?? [])].some((id) => dismissed.includes(id));
+  const nudgeItem = bubbles ? brief.find((i) => i.tone === "danger" && !i.acknowledgedAt && !closed(i) && !(!!i.anchor && i.anchor.zoneId === selectedZone) && !standing.some((s) => alerted.noticed(s) && calledItem(s)?.id === i.id)) ?? null : null;
+  const nudgeKey = nudgeItem ? nudgeItem.stands?.of[0] ?? nudgeItem.id : "";
   useEffect(() => {
-    if (!nudgeKey || dismissed.includes(nudgeKey)) return;
+    if (!nudgeKey) return;
     const id = window.setTimeout(() => setNudgeReady(nudgeKey), 2500);
     return () => window.clearTimeout(id);
   }, [nudgeKey, dismissed]);
   const nudge = nudgeItem && nudgeReady === nudgeKey ? nudgeItem : null;
   function dismissNudge() {
-    if (!nudgeKey) return;
-    const next = [...dismissed, nudgeKey];
+    if (!nudgeItem) return;
+    const next = [...dismissed, ...(nudgeItem.stands?.of ?? [nudgeItem.id])];
     setDismissed(next);
-    try { sessionStorage.setItem("farmer.nudgeDismissed", JSON.stringify(next)); } catch { /* storage unavailable */ }
+    visit.set("farmer.nudgeDismissed", JSON.stringify(next));
   }
   function startTour() { goMain(); setTourOpen(true); }
-  function goMain() {
-    setSelection(null); setZoneFocus(null); setTask(null); setFocus(false); setCompactMap(false); setChatOpen(false); setReader(null); setView("map"); showPlan();
+  /** Leaves the chosen place: the next section is about the whole house. */
+  function clearPlace() {
+    setSelection(null); setZoneFocus(null); setDeviceStage(null); setTask(null); setPhoneStage(false); setTierZoom(false); setReader(null); setMessage("");
+  }
+  /** The first screen, with the advisor left as it is. */
+  function showPlan() {
+    // Straight back from what a row of the briefing opened, or by the browser's Back: the briefing as it was left.
+    const mark = readMark(history.state) ?? leftBrief.current?.mark ?? null;
+    leftBrief.current = null;
+    if (mark) openBriefTab(mark.tab);
+    setReturned(mark);
+    clearPlace(); setParams({}); setView("map");
+  }
+  function goMain() { showPlan(); setChatOpen(false); }
+  /** One step back: a question about to be sent, a device's controls, a bed to its zone, a zone to the farm. */
+  function stepBack() {
+    if (pending) {
+      const seen = panelShown && pending.draft.zoneId === selectedZone;
+      // Put away, a change without an answer stays in the list of those. One that is not on screen does not use up the step.
+      if (!executing) setPending(null);
+      if (seen) return;
+    }
+    if (view === "equipment" && deviceStage) { clearPlace(); return; }
+    if (view === "report") { leaveReport(); return; }
+    if (view === "research") { openSection("settings"); return; }
+    if (view !== "map" || stage === "overview") return;
+    if (stage === "zone") showPlan(); else if (selectedZone) selectZone(selectedZone);
+  }
+  /** A section of the console, opened from the bar, the search or an address. */
+  function openSection(next: ConsoleView, nextParams: Record<string, string> = {}) {
+    if (next === "map") { goMain(); return; }
+    clearPlace();
+    if (narrow) setChatOpen(false);
+    setLibraryFocus(null);
+    setCameraFocus(null);
+    setParams(nextParams);
+    setView(next);
+    if (narrow) window.scrollTo(0, 0);
+  }
+  function leaveReport() { const back = reportBack(params); openSection(back.view, back.params); }
+  /** A bed opens on its lowest planted tier, so a bed planted only on tier 4 opens there. */
+  function openBed(bedId: string) {
+    const tier = selection?.bedId === bedId ? selection.tier : bedAt(bedId)?.tier;
+    if (tier !== undefined) choose({ bedId, tier });
+  }
+  /** An event opens the record it came from. */
+  function openEvent(row: LogRow) {
+    openSection("log", { k: row.kind, id: row.id });
+  }
+  /** What an address names, put on screen. Used on entry and by the browser's back and forward. */
+  function applyRoute(route: ConsoleRoute) {
+    const { t, ...asks } = route.params, at = route.place, elsewhere = L("주소에 적힌 구역, 베드, 설비를 이 농장에서 찾지 못했습니다.", "The zone, bed or device in the address is not in this farm.");
+    // The tab it was left on; without one, the tab its kind of place opens on.
+    const tabOf = (own: PanelTab, other: readonly PanelTab[]) => other.find((id) => id === t) ?? own;
+    if (route.view !== "map") {
+      openSection(route.view, asks);
+      if (route.view === "camera" && asks.c) setCameraFocus(asks.c);
+      if (at?.kind === "device" && r.layout?.devices.some((d) => d.key === at.key)) { pickDevice(at.key); open(tabOf("devices", ["state", "records"])); }
+      else if (at) setMessage(elsewhere);
+      return;
+    }
+    if (at?.kind === "zone" && r.layout?.zones.some((z) => z.id === at.zoneId)) { selectZone(at.zoneId); open(tabOf("state", ["devices", "crop", "records"])); }
+    else if (at?.kind === "bed" && bedAt(at.bedId)) {
+      choose(r.layout?.beds.some((b) => b.id === at.bedId && b.tiers.some((s) => s.tier === at.tier)) ? { bedId: at.bedId, tier: at.tier } : bedAt(at.bedId)!);
+      open(tabOf("state", ["devices", "crop", "records"]));
+    }
+    else if (at?.kind === "device" && r.layout?.devices.some((d) => d.key === at.key)) { chooseDevice(at.key.slice(0, at.key.indexOf(":")), at.key); open(tabOf("devices", ["state", "records"])); }
+    else { goMain(); setParams(asks); if (at) setMessage(elsewhere); }
+  }
+  /** A device's controls beside the equipment section, without leaving it. */
+  function pickDevice(key: string) {
+    const zoneId = r.layout?.devices.find((d) => d.key === key)?.zone_id ?? key.slice(0, key.indexOf(":"));
+    setSelection(null); setZoneFocus(zoneId); setDeviceStage(key); setDeviceFocus(`${key}#${Date.now()}`); setMessage("");
+    setTask("devices");
+    setVisited((v) => (v.includes("devices") ? v : [...v, "devices"]));
   }
   /** The library, opened at a page (and a sentence on it) when one is named. */
   function openLibrary(documentId?: string | null, quote?: string | null) {
-    setReader(null); setChatOpen(false); setLibraryFocus(documentId ? { documentId, quote: quote ?? null } : null); setView("library");
+    setReader(null); if (!wide) setChatOpen(false); setLibraryFocus(documentId ? { documentId, quote: quote ?? null } : null); setParams({}); setView("library");
   }
   /** From the library to the reading a guide sentence is about: the zone where it needs a look, else the first. */
   function openReadingFromLibrary(metricKey: string) {
     const rows = (snapshot?.metrics ?? []).filter((m) => m.key === metricKey && m.zoneId);
     const row = rows.find((m) => m.status !== "normal") ?? rows[0];
-    if (!row?.zoneId) return;
-    selectZone(row.zoneId);
-    const rowKey = `${metricKey}:${row.zoneId}`;
+    if (row?.zoneId) openReadingAt(metricKey, row.zoneId);
+  }
+  /** One reading's row in its zone's panel, unfolded. */
+  function openReadingAt(metricKey: string, zoneId: string) {
+    selectZone(zoneId);
+    const rowKey = `${metricKey}:${zoneId}`;
     setReadingsOpen(true);
     setExpandedReading(rowKey);
     requestAnimationFrame(() => document.getElementById(`fm-reading-${rowKey}`)?.scrollIntoView({ block: "center" }));
@@ -846,10 +1061,11 @@ export function FarmerWorkspace({
   function toggleNotify(next: boolean) {
     const apply = (on: boolean) => {
       setNotify(on);
-      try { localStorage.setItem("farmer.notify", String(on)); } catch { /* storage unavailable */ }
+      kept.set("farmer.notify", String(on));
       setNotifyState(notifySupport());
-      // One notice right away shows that this device receives them.
-      if (on) showNotification(L("우리 농장 알림", "Farm notifications"), L("이 기기에서 '먼저 볼 곳' 1순위가 바뀌면 알립니다.", "This device will be told when the top item changes."), "farmer-notify-on");
+      // One notice right away shows that this device receives them. Where none can be shown (Android without a service worker) the switch goes back and says so.
+      if (on) void showNotification(L("우리 농장 알림", "Farm notifications"), L("이 기기에서 긴급 경보가 새로 열리거나 '먼저 볼 곳' 1순위가 바뀌면 알립니다.", "This device will be told of a new urgent alert and of a new top item."), "farmer-notify-on")
+        .then((shown) => { if (!shown) { setNotify(false); kept.set("farmer.notify", "false"); setNotifyState("unsupported"); } });
     };
     if (!next) apply(false);
     else if (notifySupport() === "granted") apply(true);
@@ -857,10 +1073,10 @@ export function FarmerWorkspace({
     else apply(false);
   }
   function togglePrivateRemote(next: boolean) {
-    void setAiPrivacy(r.farmId, next).then((p) => setPrivateRemote(p.allow_private_remote)).catch((err) => setMessage(err instanceof Error ? err.message : String(err)));
+    void setAiPrivacy(r.farmId, next).then((p) => setPrivateRemote(p.allow_private_remote)).catch((err) => setMessage(refusalText(err)));
   }
   function selectZone(zoneId: string) {
-    setSelection(null); setDeviceStage(null); setZoneFocus(zoneId); setFocus(true); setCompactMap(false); setView("map"); setMessage(""); open("state");
+    setSelection(null); setDeviceStage(null); setZoneFocus(zoneId); leaveSection(); setMessage(""); open("state");
   }
   /** A bed with its first planted tier (or its lowest), for questions and harvest work. */
   function bedAt(bedId: string): FarmSelection | null {
@@ -888,15 +1104,85 @@ export function FarmerWorkspace({
       if (start.chat) requestAnimationFrame(() => open("advisor"));
     } else if (start.kind === "chat") open("advisor");
     else if (start.kind === "camera") {
+      openSection("camera");
       if (start.focus) setCameraFocus(start.focus);
-      setView("camera");
     }
-    else if (start.kind === "library") setView("library");
+    else if (start.kind === "library") openSection("library");
+    // One step from the first page to that place, so "back" returns to the first page.
+    settle();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start, r.layout]);
+  // The address follows the screen, so any screen can be shared, reloaded and walked back to.
+  const routePlace: ConsolePlace | null = view === "map"
+    ? stage === "device" ? { kind: "device", key: deviceStage! }
+      : stage === "bed" && selection ? { kind: "bed", bedId: selection.bedId, tier: selection.tier }
+      : stage === "zone" && selectedZone && !selection ? { kind: "zone", zoneId: selectedZone }
+      : null
+    : view === "equipment" && deviceStage ? { kind: "device", key: deviceStage } : null;
+  // An open place keeps its tab in the address, where it is not the one it opens on: "back" from the log returns to the records it was left at.
+  const address = formatRoute({ view, place: routePlace, params: routePlace && tab !== (routePlace.kind === "device" ? "devices" : "state") ? { ...params, t: tab } : params });
+  const addressReady = useRef(false);
+  const lastAddress = useRef("");
+  // An address that names a bed or a screen the farm does not have ends on the nearest one it has. The
+  // address bar then says where that is, in the same step of the history, so "back" never lands on it again.
+  const landing = useRef(false);
+  const [landings, setLandings] = useState(0);
+  function settle() { landing.current = true; setLandings((n) => n + 1); }
+  function land(route: ConsoleRoute) { applyRoute(route); settle(); sayLost(); }
+  /** The overview stands in for a screen the console does not have, and says so. */
+  function sayLost() { if (isLostHash(lastAddress.current)) setMessage(L("주소에 적힌 화면을 찾지 못해 현황을 열었습니다.", "The screen in the address was not found, so the overview is open.")); }
+  const [opened] = useState(address);
+  useLayoutEffect(() => {
+    if (addressReady.current || (asked?.place && !r.layout)) return;
+    lastAddress.current = window.location.hash;
+    addressReady.current = true;
+    // Whoever went somewhere else while the layout was on its way stays there.
+    if (asked?.place && address === opened) land(asked);
+    else { settle(); sayLost(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.layout]);
+  useEffect(() => {
+    // The step a landing makes is written below, once its screen is on.
+    if (!addressReady.current || landing.current || lastAddress.current === address) return;
+    // A new section or place is a step back can undo; a filter or another tier of the same bed is not.
+    // How a section is drawn ("v": racks or schedule, one camera or all) counts as another screen.
+    const step = (a: string) => `${a.split("?")[0].replace(/^(#dashboard\/bed\/[^/]+)\/.*$/, "$1")}|${/[?&]v=([^&]*)/.exec(a)?.[1] ?? ""}`;
+    const sameStep = step(lastAddress.current || address) === step(address);
+    lastAddress.current = address;
+    history[sameStep ? "replaceState" : "pushState"](null, "", address);
+  }, [address]);
+  useEffect(() => {
+    if (!landings || !landing.current) return;
+    landing.current = false;
+    if (lastAddress.current === address) return;
+    lastAddress.current = address;
+    history.replaceState(null, "", address);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landings]);
+  const landLatest = useRef(land);
+  landLatest.current = land;
+  useEffect(() => {
+    const onPop = () => {
+      const route = parseRoute(window.location.hash);
+      if (!route || window.location.hash === lastAddress.current) return;
+      lastAddress.current = window.location.hash;
+      landLatest.current(route);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  /** A row of the briefing opens its place. What it opened beside the overview, or nothing, leaves no mark. */
+  function leaveBrief(id: string, to: () => void) {
+    const mark = markBrief(id, briefTab);
+    leftBrief.current = { mark, at: null };
+    keepMark(mark);
+    to();
+    window.setTimeout(() => { if (briefShown()) { leftBrief.current = null; keepMark(null); } }, 0);
+  }
   /** The primary button of a brief item: go where the problem is, with the right tool open. */
   function runBrief(item: BriefItem) {
-    const a = item.anchor;
+    const a = item.anchor, incident = item.alertId ? standing.find((i) => calledItem(i)?.id === item.id) : null;
+    if (incident) alerted.close(incident);
     switch (item.go) {
       case "reconnect": void r.refresh(); return;
       case "ask": askBrief(item); return;
@@ -907,13 +1193,15 @@ export function FarmerWorkspace({
         return;
       case "zone": if (a) selectZone(a.zoneId); return;
       case "harvest": {
-        const at = a?.kind === "bed" ? bedAt(a.bedId) : null;
+        if (a?.kind !== "bed") return;
+        // The tier the item is about: the bed's most pressing harvest, not its lowest planted tier.
+        const due = r.cycles.filter((c) => c.bed_id === a.bedId && c.status === "growing" && c.planned_harvest_from).sort((x, y) => byHarvest(harvestState(x), harvestState(y)))[0];
+        const at = due ? { bedId: a.bedId, tier: due.tier } : bedAt(a.bedId);
         if (at) { choose(at); open("crop"); }
         return;
       }
       case "camera":
-        if (a?.kind === "camera") setCameraFocus(a.cameraId);
-        setView("camera");
+        go.camera(a?.kind === "camera" ? a.cameraId : null);
         return;
       case "advice": {
         const at = a?.kind === "bed" ? bedAt(a.bedId) : null;
@@ -923,42 +1211,60 @@ export function FarmerWorkspace({
       }
       case "pending": {
         if (a) selectZone(a.zoneId);
-        const first = unconfirmed[0];
-        if (first) setPending({ ...first, uncertain: true });
         open("records");
+        const asked = unconfirmed.find((p) => pendingItemId(p) === item.id) ?? unconfirmed[0];
+        if (asked && !awaiting()) setPending({ ...asked, uncertain: true });
         return;
       }
     }
   }
   /** "AI에게 묻기": the item's question, asked about the place it concerns. */
   function askBrief(item: BriefItem) {
-    if (!item.ask) return;
-    const at = item.askAt?.bedId ? bedAt(item.askAt.bedId) : null;
-    if (at) {
-      choose(at);
-      open("advisor");
-      void ask(item.ask, item.askAt?.zoneId ?? null, at);
-      return;
-    }
-    openChatWith(item.ask, item.askAt?.zoneId ?? null);
+    if (item.ask) void openChatWith(item.ask, item.askAt?.zoneId ?? null, item.askAt?.bedId);
   }
-  /** "확인함": the alert's case is marked seen on the server; it stays until values recover. */
-  async function ackBrief(item: BriefItem) {
-    const c = r.cases.find((x) => x.alertId === item.alertId && x.status !== "resolved");
-    if (!c || !item.alertId) { setMessage(L("이 경보의 처리 기록을 찾지 못했습니다. 잠시 후 다시 시도하세요.", "No handling record for this alert yet. Try again shortly.")); return; }
+  /** The same "seen" mark from the alert desk, where a failure is shown beside the alert. */
+  async function acknowledgeAlert(alert: Alert) {
+    const c = r.cases.find((x) => x.alertId === alert.id && x.status !== "resolved");
+    if (!c) throw new Error(L("이 경보의 처리 기록을 찾지 못했습니다. 잠시 후 다시 시도하세요.", "No handling record for this alert yet. Try again shortly."));
+    await acknowledgeOperationCase(r.farmId, c.incidentId);
+    await r.refreshRecords();
+  }
+  /** "확인함": the alert's case is marked seen on the server; it stays until values recover. What went wrong is said beside the button. */
+  async function ackBrief(item: BriefItem): Promise<string> {
+    const incident = standing.find((i) => i.alerts.some((a) => a.open && a.alertId === item.alertId));
+    const unseen = (incident?.alerts ?? []).flatMap((a) => (a.open && !a.acknowledged && a.case ? [a.case.incidentId] : []));
+    if (!unseen.length || !item.alertId) return L("이 경보의 처리 기록을 찾지 못했습니다. 잠시 후 다시 시도하세요.", "No handling record for this alert yet. Try again shortly.");
     setAcking((a) => [...a, item.alertId!]);
-    try { await acknowledgeOperationCase(r.farmId, c.incidentId); await r.refreshRecords(); }
-    catch (e) { setMessage(e instanceof Error ? e.message : L("확인 기록을 남기지 못했습니다.", "Could not record it.")); }
+    try { for (const id of unseen) await acknowledgeOperationCase(r.farmId, id); await r.refreshRecords(); return ""; }
+    catch (e) { return `${L("확인을 남기지 못했습니다.", "Could not mark it as seen.")} ${refusalText(e)}`; }
     finally { setAcking((a) => a.filter((x) => x !== item.alertId)); }
   }
-  function hideBrief(item: BriefItem) { setHiddenToday((h) => [...new Set([...h, item.id])]); }
-  function openChatWith(q: string, zoneId: string | null, bedId?: string | null) {
+  function hideBrief(item: BriefItem) { putAwayToday.put(item); }
+  /** A question pressed elsewhere while an answer was being written. It waits in the box, and goes from there to the place it is about. */
+  const waiting = useRef<{ written: string; question: string; zoneId: string | null; bedId?: string | null } | null>(null);
+  /** The short name of a question put forward, in the reader's language: the questions themselves are Korean. */
+  const questionLabel = (q: string) => suggestions.find((s) => s.question === q)?.label ?? (lang !== "ko" ? brief.find((i) => i.ask === q)?.what : undefined) ?? q;
+  async function openChatWith(q: string, zoneId: string | null, bedId?: string | null): Promise<boolean> {
+    if (r.busy) {
+      // The place stays too: moving it would take the sheet of the question that is out.
+      const written = (lang === "ko" ? q : questionLabel(q)).trim();
+      waiting.current = { written, question: q, zoneId, bedId };
+      setQuestion((now) => (now.trim() && now.trim() !== written ? `${now}\n${written}` : written));
+      open("advisor");
+      return false;
+    }
     const at = bedId ? bedAt(bedId) : null;
-    if (at) { choose(at); open("advisor"); void ask(q, zoneId, at); return; }
+    if (at) { choose(at); open("advisor"); return ask(q, zoneId, at); }
     // The answer shows for the place it is about, so move the context there first.
     if (zoneId && bed?.zone_id !== zoneId) { setSelection(null); setZoneFocus(zoneId); }
     open("advisor");
-    void ask(q, zoneId);
+    return ask(q, zoneId);
+  }
+  /** From the box. The question that waited there goes where it was meant to. */
+  function sendQuestion(q: string) {
+    const held = waiting.current;
+    waiting.current = null;
+    return held?.written === q ? openChatWith(held.question, held.zoneId, held.bedId) : ask(q);
   }
   // What the stage draws for the chosen place, from readings, alerts and device reports only.
   const cues = snapshot && selectedZone
@@ -968,35 +1274,12 @@ export function FarmerWorkspace({
     alerts.some((a) => a.kind === "sensor_health" && a.zoneId === zoneId) ||
     (snapshot?.metrics ?? []).some((m) => m.zoneId === zoneId && m.key === "air_temperature_c" && !!m.quality && m.quality !== "good");
   /** A device's state in one phrase; the temperature sensor reports its reading, not "on"/"completed". */
-  const deviceStateText = (d: { target?: string | null; health?: string; state: string; zoneId?: string | null }) =>
+  const deviceStateText = (d: Actuator) =>
     d.target === "air_temperature_sensor_reset"
-      ? sensorSuspect(d.zoneId) ? L("값 확인 필요", "Reading needs a check") : L("정상 수신", "Receiving normally")
-      : d.health === "fault" ? L("점검 필요", "Needs inspection") : operationalStateText(d.state);
+      ? !r.connected ? L("수신 끊김", "Disconnected") : sensorSuspect(d.zoneId) ? L("센서 확인", "Check sensor") : machineText(d.health, L("수신 중", "Receiving"))
+      : machineText(d.health, capital(deviceWords(d)));
   const stageDevice = deviceStage ? snapshot?.actuators.find((d) => `${d.zoneId}:${d.target ?? d.key}` === deviceStage) ?? null : null;
-  const stageDeviceLevel = stageDevice ? deviceLevel(stageDevice) : null;
-  // The page path in the top bar; its last item is the page title.
-  const crumbs: string[] =
-    view === "camera" ? [L("카메라 관제", "Camera monitoring")]
-    : view === "report" ? [L("주간 보고서", "Weekly report")]
-    : view === "library" ? [L("자료실", "Reference library")]
-    : view === "settings" ? [L("설정", "Settings")]
-    : view === "research" ? [L("시스템", "System"), L("연구 모듈 지도", "Research module map")]
-    : stage === "device" && stageDevice ? [L("종합 현황", "Overview"), zoneLabel(stageDevice.zoneId), term(stageDevice.label)]
-    : (stage === "bed" || (narrow && stage === "zone")) && bed && selection ? [L("종합 현황", "Overview"), zoneLabel(bed.zone_id), place(bed.label)]
-    : stage === "zone" && selectedZone ? [L("종합 현황", "Overview"), zoneLabel(selectedZone)]
-    : [L("종합 현황", "Overview")];
-  const stageDeviceSpec: DeviceSpec | null = stageDevice && stageDeviceLevel
-    ? {
-        key: deviceStage!,
-        target: stageDevice.target ?? null,
-        label: stageDevice.label,
-        on: stageDeviceLevel.on,
-        percent: stageDeviceLevel.percent,
-        tone: stageDevice.health === "fault" || stageDevice.health === "offline" || (stageDevice.target === "air_temperature_sensor_reset" && !!cues?.sensor && cues.sensor !== "ok") ? "attention" : "ok",
-        health: stageDevice.health === "fault" || stageDevice.health === "offline" ? "fault" : stageDevice.target === "air_temperature_sensor_reset" && !!cues?.sensor && cues.sensor !== "ok" ? "suspect" : "ok",
-        progress: progress[stageDevice.key]?.state ?? null,
-      }
-    : null;
+  const stageDeviceSpec: DeviceSpec | null = stageDevice ? deviceSpec(stageDevice, !!cues?.sensor && cues.sensor !== "ok", progress[stageDevice.key]?.state, snapshot?.metrics) : null;
   // Where a machine's work goes, under its 3D model: "근권에 찬 양액: B구역 베드 9개".
   const stageReach = stageDevice ? deviceReach(stageDevice.target) : null;
   const stageBeds = stageDevice ? r.layout?.devices.find((x) => x.key === stageDevice.key)?.affected_bed_ids.length ?? 0 : 0;
@@ -1024,46 +1307,7 @@ export function FarmerWorkspace({
       requestAnimationFrame(() => document.getElementById(`fm-reading-${rowKey}`)?.scrollIntoView({ block: "nearest" }));
       return;
     }
-    open("state");
-  }
-  function runTodo(item: TodoItem) {
-    switch (item.kind) {
-      case "reconnect":
-        void r.refresh();
-        return;
-      case "zone":
-        setSelection(null);
-        setDeviceStage(null);
-        setZoneFocus(item.zoneId ?? null);
-        setCompactMap(false);
-        setFocus(true);
-        setView("map");
-        open("state");
-        return;
-      case "state":
-        setView("map");
-        open("state");
-        return;
-      case "pending": {
-        const first = unconfirmed[0];
-        if (first) setPending({ ...first, uncertain: true });
-        open("records");
-        return;
-      }
-      case "camera":
-        setView("camera");
-        requestAnimationFrame(() => document.getElementById("fm-patrol")?.scrollIntoView({ block: "start" }));
-        return;
-      case "advisor":
-        open("advisor");
-        return;
-      case "records":
-        open("records");
-        return;
-      case "crop":
-        open("crop");
-        return;
-    }
+    open(cue.part === "device" ? "devices" : "state");
   }
   // A rechecked answer in the handover names the place it was asked about.
   const turnPlace = (t: { queryContext?: { bedId?: string | null; zoneScopeMode?: string; selectedZoneIds?: string[] } | null }) => {
@@ -1072,67 +1316,117 @@ export function FarmerWorkspace({
     const zone = t.queryContext?.zoneScopeMode === "focused" ? t.queryContext.selectedZoneIds?.[0] : null;
     return zone ? zoneLabel(zone) : null;
   };
+  const eventRows = logRows({ alerts: snapshot?.alerts ?? [], approvals: r.approvals, turns: r.turns, patrol: patrol.events, cases: r.cases, cycles: r.cycles }, zoneLabel, turnPlace, (q) => suggestions.find((s) => s.question === q)?.label ?? questionName(q));
+  // What every section of the console receives, and where each may send the reader.
+  const go: ConsoleGo = {
+    section: openSection,
+    zone: selectZone,
+    // An empty tier opens where a crop is registered.
+    bed: (bedId, tier) => {
+      if (tier === undefined) { openBed(bedId); return; }
+      choose({ bedId, tier });
+      if (r.cyclesState === "ready" && !cycleAt(r.cycles, { bedId, tier })) open("crop");
+    },
+    device: (key) => chooseDevice(key.slice(0, key.indexOf(":")), key),
+    harvest: (bedId, tier) => { choose({ bedId, tier }); open("crop"); },
+    controls: (key) => { if (view !== "equipment") openSection("equipment"); pickDevice(key); },
+    reading: openReadingAt,
+    camera: (id) => { openSection("camera", id ? { c: id } : {}); setCameraFocus(id ?? null); },
+    ask: (question, at) => openChatWith(question, at?.zoneId ?? null, at?.bedId ?? null),
+    answer: openAnswerFromLibrary,
+    library: openLibrary,
+    report: () => openSection("report", view === "log" ? { ...params, from: "log" } : {}),
+  };
+  // The readings name their own zones, so the table, the alerts, the trends and the log do without the layout.
+  const zonesOnly = useMemo<FarmLayout | null>(() => (r.layout || !snapshot ? null : {
+    farm_id: r.farmId, version: "", beds: [], cameras: [], devices: [],
+    zones: [...new Set(snapshot.metrics.flatMap((m) => m.zoneId ?? []))].sort().map((id) => ({ id, label: id.replace(/^zone-([a-z])$/, (_, letter: string) => `${letter.toUpperCase()}구역`), bed_ids: [] })),
+  }), [r.layout, r.farmId, snapshot]);
+  const ground = r.layout ?? zonesOnly;
+  const screenOf = (layout: FarmLayout): ConsoleScreenProps => ({
+    farmId: r.farmId, layout, snapshot, connected: r.connected, thresholds, connecting, cycles: r.cycles, cyclesState: r.cyclesState, records, trendsState: r.trendsState, refresh: r.refresh, plantScales,
+    approvals: r.approvals, cases: r.cases, turns: r.turns, cameraRecords: patrol.events, feeds: feeds.live, audit: r.audit, brief, openBrief: runBrief, progress, events: eventRows,
+    selectedDevice: deviceStage, narrow, zoneLabel: (id) => zoneLabel(id ?? null), params, setParams, go,
+  });
+  const screen = ground && screenOf(ground);
+  // Before the farm has answered, the search box still opens the screens and the commands.
+  const findable = screen ?? screenOf({ farm_id: r.farmId, version: "", beds: [], zones: [], cameras: [], devices: [] });
   const sinceIso = new Date(Date.now() - handoverHours * 3600 * 1000).toISOString();
-  const since = sinceSummary({ alerts: snapshot?.alerts ?? [], approvals: r.approvals, turns: r.turns, patrol: patrol.events }, sinceIso, zoneLabel, 12, turnPlace);
+  const since = sinceSummary({ alerts: snapshot?.alerts ?? [], approvals: r.approvals, turns: r.turns, patrol: patrol.events }, sinceIso, zoneLabel, 200, turnPlace);
   const remainingWork = stops.filter((s) => !workDone.includes(s.id)).length;
-  // With a panel open, the AI speaks at the top of the panel instead of over it.
-  const nudgeInline = view === "map" && stage !== "overview";
-  // The main page's right-hand column: the same frame as the bed and device panels.
+  // The first screen's right-hand column: the same frame as the bed and device panels.
   const briefPanel = onMain && (
-    <aside className={`fm-panel fm-brief-panel ${narrow ? "is-phone" : ""}`} aria-label={L("AI 브리핑", "AI brief")}>
-      <div className="fm-panel-head">
-        <div className="fm-panel-title">
-          <strong className="fm-brief-title"><AiMark title={L("AI가 고른 우선순위", "Ranked by the AI")} />{L("AI 브리핑", "AI brief")}</strong>
-          <p className="fm-panel-status">{watched}</p>
-        </div>
-      </div>
-      <div className="fm-tabs is-three" role="tablist" aria-label={L("AI 브리핑 보기", "AI brief views")}>
-        {([["brief", L("먼저 볼 곳", "Look first")], ["work", L("오늘 작업", "Today")], ["handover", L("인수인계", "Handover")]] as const).map(([id, text]) => (
-          <button key={id} id={`brief-tab-${id}`} role="tab" aria-selected={briefTab === id} aria-controls="brief-body" onClick={() => setBriefTab(id)}>
-            {text}{id === "work" && remainingWork > 0 ? <em className="fm-count">{remainingWork}</em> : null}
-          </button>
-        ))}
-      </div>
-      <div className="fm-panel-body" id="brief-body" role="tabpanel" aria-labelledby={`brief-tab-${briefTab}`}>
+    <aside className={`con-panel fm-brief-panel ${filled ? "" : "is-filling"}`} aria-label={L("AI 브리핑", "AI brief")}>
+      <header className="con-brief-head">
+        <h2>{L("AI 브리핑", "AI brief")}</h2>
+        {watched && <p>{watched}</p>}
+        {briefLacks && <p role="status">{L(`${briefLacks}, 관련 작업은 빠져 있습니다.`, `${capital(briefLacks)}, so their work is not listed.`)}</p>}
+      </header>
+      <PanelTabs
+        label={L("AI 브리핑 보기", "AI brief views")}
+        tabs={[
+          { id: "brief", text: L("먼저 볼 곳", "Look first") },
+          { id: "work", text: L("오늘 작업", "Today"), count: connecting ? 0 : remainingWork },
+          { id: "handover", text: L("인수인계", "Handover") },
+        ]}
+        tab={briefTab}
+        idOf={(id) => `brief-tab-${id}`}
+        controls={() => "brief-body"}
+        onTab={openBriefTab}
+      />
+      <div className="con-brief-body" id="brief-body" role="tabpanel" tabIndex={-1} aria-labelledby={`brief-tab-${briefTab}`}>
         {briefTab === "brief" && (
           <AiBrief
             headless
+            loading={connecting}
             items={brief}
             advice={advice}
             active={hoverBrief}
             watched=""
-            phone={narrow}
             onHover={setHoverBrief}
-            onGo={runBrief}
-            onAsk={askBrief}
-            onDraft={(draft) => { if (draft.zoneId) selectZone(draft.zoneId); review(draft); }}
+            onGo={(item) => leaveBrief(item.id, () => runBrief(item))}
+            onAsk={(item) => leaveBrief(item.id, () => askBrief(item))}
+            onDraft={(draft, item) => leaveBrief(item.id, () => reviewAt(draft))}
+            noted={notedOn}
+            back={returned?.id}
             zoneLabel={zoneLabel}
-            onAck={(item) => void ackBrief(item)}
+            onAck={ackBrief}
             onHide={hideBrief}
+            hiddenItems={allBrief.filter((i) => isPutAway(i, hiddenToday))}
+            onRestore={(id) => { const item = allBrief.find((i) => i.id === id); if (item) putAwayToday.take(item); }}
+            next={comingHarvest && { text: comingHarvest.text, onOpen: () => openSection("crops", { v: "schedule" }) }}
             onRefresh={refreshAdvice}
             acking={acking}
             onOpenSources={setReader}
           />
         )}
         {briefTab === "work" && (
-          <WorkPlanList phone={narrow} stops={stops} done={workDone} onToggle={(id) => setWorkDone((d) => d.includes(id) ? d.filter((x) => x !== id) : [...d, id])} onGo={runBrief} active={hoverBrief} onHover={setHoverBrief} />
+          <WorkPlanList saved={doneToday.saved} unread={briefLacks} closed={cameraWorkDone(patrol.events, Date.parse(`${today}T00:00:00+09:00`), Date.now()).map((e) => ({ id: e.id, text: placeAndTitle(e.zone_id ? place(zoneLabel(e.zone_id)) : "", recordTitle(e), L(" ", ": ")).trim(), state: outcomeWord(e.outcome), example: !!e.synthetic }))} loading={connecting} stops={stops} done={workDone} onToggle={(id) => { const item = stops.find((s) => s.id === id)?.item; if (!item) return; if (workDone.includes(id)) doneToday.take(item); else doneToday.put(item, workText({ zones: ground?.zones ?? [], beds: ground?.beds ?? [] }, item)); }} onGo={(item) => leaveBrief(item.id, () => runBrief(item))} active={hoverBrief} onHover={setHoverBrief} zoneLabel={zoneLabel} back={returned?.id}
+            forecast={{ weather, thresholds, actuators: snapshot?.actuators ?? [], zoneIds: r.layout?.zones.map((z) => z.id) ?? [], onAsk: (question) => openChatWith(question, null), onPlace: () => openSection("settings") }} />
         )}
-        {briefTab === "handover" && (
+        {briefTab === "handover" && <Coming fallback={<p className="con-brief-none" role="status">{L("인수인계를 여는 중", "Opening the handover")}</p>}>
           <HandoverNote
             farmId={r.farmId}
             since={since.items}
             items={brief}
-            open={brief.filter((i) => !i.acknowledgedAt)}
-            sinceLabel={L(`${formatSensorUpdateTime(sinceIso)} 이후`, `Since ${formatSensorUpdateTime(sinceIso)}`)}
+            sinceLabel={L(`${stamp(sinceIso)} 이후`, `Since ${stamp(sinceIso)}`)}
             hours={handoverHours}
             onHours={setHandoverHours}
+            loading={connecting}
+            records={records}
+            source={{
+              farmName: ground?.farm?.name ?? null, zones: ground?.zones ?? [], beds: ground?.beds ?? [], snapshot, connected: r.connected, thresholds,
+              cycles: r.cycles, approvals: r.approvals, cases: r.cases, patrol: patrol.events, quiet: feedsLost ? null : quiet, stops, weather,
+              // The tick of an older version has no hour, so it counts on its own day only.
+              done: [...marksOn(r.farmId, "workDone", farmDay(Date.now() - 86_400_000)).filter((m) => m.at), ...doneToday.marks],
+            }}
           />
-        )}
+        </Coming>}
       </div>
     </aside>
   );
   const locationForm = (
-              <form className="fm-location" onSubmit={(e) => {
+              <form className="con-settings-where" onSubmit={(e) => {
                 e.preventDefault();
                 // An empty field is not 0 (Number("") is 0, a point in the Atlantic).
                 const read = (v: string) => (v.trim() === "" ? NaN : Number(v));
@@ -1141,265 +1435,351 @@ export function FarmerWorkspace({
                   setMessage(L("위치 이름과 위도(-90~90), 경도(-180~180)를 확인해 주세요.", "Check the name, the latitude (-90 to 90) and the longitude (-180 to 180)."));
                   return;
                 }
-                void saveFarmLocation(r.farmId, { label: location.label.trim(), latitude: lat, longitude: lon })
-                  .then(() => weatherForecast(r.farmId).then(setWeather))
-                  .then(() => setMessage(L("농장 위치를 저장했습니다. 날씨 준비 알림에 씁니다.", "Farm location saved for weather alerts.")))
-                  .catch((err) => setMessage(err instanceof Error ? err.message : String(err)));
+                const at = { label: location.label.trim(), latitude: lat, longitude: lon };
+                void savePlace(() => saveFarmLocation(r.farmId, at), () => weatherForecast(r.farmId)).then((end) => {
+                  // The forecast on screen was the old place's.
+                  if (end.saved) setWeather(end.weather ?? { configured: true, available: false, location: at });
+                  setMessage(placeText(end, refusalText));
+                });
               }}>
-                <div className="fm-location-presets">
+                <div className="con-settings-places">
                   {([["제주", "Jeju", 33.45, 126.56], ["철원", "Cheorwon", 38.15, 127.31], ["평창", "Pyeongchang", 37.37, 128.39], ["봉화", "Bonghwa", 36.89, 128.73]] as const).map(([ko, en, la, lo]) => (
-                    <button type="button" key={ko} onClick={() => setLocation({ label: L(ko, en), latitude: String(la), longitude: String(lo) })}>{L(ko, en)}</button>
+                    <button type="button" className="con-btn" key={ko} onClick={() => setLocation({ label: L(ko, en), latitude: String(la), longitude: String(lo) })}>{L(ko, en)}</button>
                   ))}
                 </div>
-                <div className="fm-location-fields">
+                <div className="con-settings-fields">
                   <label>{L("이름", "Name")}<input value={location.label} onChange={(e) => setLocation((v) => ({ ...v, label: e.target.value }))} /></label>
                   <label>{L("위도", "Latitude")}<input inputMode="decimal" value={location.latitude} onChange={(e) => setLocation((v) => ({ ...v, latitude: e.target.value }))} /></label>
                   <label>{L("경도", "Longitude")}<input inputMode="decimal" value={location.longitude} onChange={(e) => setLocation((v) => ({ ...v, longitude: e.target.value }))} /></label>
                 </div>
-                <button className="fm-primary">{L("위치 저장", "Save location")}</button>
+                <button className="con-btn is-main">{L("위치 저장", "Save location")}</button>
                 <RefNote kind="weather" compact />
               </form>
   );
   const devTools = (
-              <details className="fm-dev-tools">
-                <summary>{L("개발과 검토 도구", "Developer & review tools")}</summary>
-                <label className="fm-inline-check">
+              <details className="con-settings-dev">
+                <summary>{L("개발과 검토 도구", "Developer and review tools")}</summary>
+                <label className="con-settings-line is-check">
                   <input type="checkbox" checked={showModules} onChange={(e) => setShowModules(e.target.checked)} />
-                  {L("화면에 연구 모듈 위치 표시", "Show research module locations on screen")}
+                  {L("화면에 모듈 위치 표시", "Show module locations on screen")}
                 </label>
-                <button className="fm-wide" onClick={() => setView("research")}>
-                  {L("연구 모듈 지도", "Research module map")} <span>›</span>
-                </button>
-                <button className="fm-wide" onClick={onLegacy}>
-                  {L("기존 운영 콘솔", "Legacy operations console")} <span>›</span>
-                </button>
-                <a className="fm-wide fm-link" href={assetUrl("/answer-review.html")}>
-                  {L("연구용 답변 비교", "Research answer comparison")} <span>›</span>
-                </a>
-                <p>
-                  {L("입력 출처", "Input source")}: {snapshot?.inputMode ?? L("미확인", "Unknown")},{" "}
-                  {snapshot?.dataOrigin ?? L("미확인", "Unknown")}
-                </p>
-                <p>{cameraSummary(r.layout).text}. {patrol.status === "error" ? L("관제 기록 연결 확인 필요", "Monitoring records: check connection") : L(`관제 기록 ${patrol.events.length}건`, `Monitoring records: ${patrol.events.length}`)}</p>
-                <button onClick={() => setView("camera")}>
-                  {L("카메라 화면에서 연결 다시 확인", "Recheck connection on the camera screen")}
-                </button>
+                <button type="button" className="con-settings-line" onClick={() => openSection("research")}>{L("연구 모듈 지도", "Research module map")}<FarmIcon name="chevron" /></button>
+                <button type="button" className="con-settings-line" data-legacy="" onClick={onLegacy}>{L("기존 운영 콘솔", "Legacy operations console")}<FarmIcon name="chevron" /></button>
+                <a className="con-settings-line" href={assetUrl("/answer-review.html")}>{L("연구용 답변 비교", "Research answer comparison")}<FarmIcon name="chevron" /></a>
               </details>
   );
-  const notice = (message || r.error) && (
-    <div className="fm-inline-notice" role="status">
-      <span>{message || r.error}</span>
-      <button
-        aria-label={L("안내 닫기", "Close notice")}
-        onClick={() => {
-          setMessage("");
-          if (r.error) void r.refresh();
-        }}
-      >
-        ×
-      </button>
+  // A fault is said until it clears or is put away. The page that has nothing to draw says it by itself.
+  const undrawn = !r.layout && (["map", "equipment", "crops", "wall"].includes(view) || (!ground && ["climate", "log"].includes(view)));
+  const lost = undrawn && !connecting;
+  const trouble = r.error && r.error !== putAway && !lost ? faultText(r.error) : "";
+  const waitingPage = (
+    <Waiting
+      failed={!connecting && (!snapshot || r.layoutState === "failed")}
+      only={snapshot ? "layout" : "all"}
+      reason={r.error}
+      onRetry={() => void r.refresh()}
+      onBack={snapshot && !onMain ? goMain : undefined}
+      onLibrary={() => openLibrary()}
+    />
+  );
+  const notice = (message || trouble) && (
+    <div className="con-notice" role="status">
+      <p>{message || trouble}</p>
+      {!message && <button type="button" className="con-btn" onClick={() => void r.refresh()}>{L("다시 받기", "Try again")}</button>}
+      <button type="button" className="con-btn is-icon" aria-label={L("안내 닫기", "Close notice")} onClick={() => (message ? setMessage("") : setPutAway(r.error))}><FarmIcon name="close" /></button>
     </div>
   );
+  // A bed or a device fills the work area; a zone stays on the first screen's drawing, except on a phone.
+  const solo = view === "map" && (stage === "bed" || stage === "device");
+  const placed = solo || (view === "map" && narrow && stage === "zone");
+  // The screen itself first: what is folded away, and on a phone lies further down, is drawn right behind it.
+  const step = useInSteps(3, { go: !!r.layout || r.layoutState === "failed" || r.unreached });
+  const panelShown = (view === "map" && stage !== "overview") || (view === "equipment" && stage === "device");
+  boxPlace.current = { zone: panelShown ? selectedZone ?? null : null, device: deviceStage };
+  // Without the farm's data a device in the address is still known by its kind, and there is nothing to stand in 3D.
+  const unknownDevice = stage === "device" && !stageDevice && !connecting;
+  const placeName = stage === "device" ? deviceName(deviceStage?.split(":")[1], stageDevice?.label ?? "") || label : stage === "bed" && bed ? place(bed.label) : label;
+  const screenName = navItems.find((i) => i.id === view)?.label
+    ?? ({ settings: L("설정", "Settings"), report: L("주간 보고서", "Weekly report"), research: L("연구 모듈 지도", "Research module map"), wall: L("벽걸이 화면", "Wall screen") } as Partial<Record<ConsoleView, string>>)[view] ?? "";
+  const farmName = term(r.layout?.farm?.name ?? r.layout?.name) || L("우리 농장", "Our farm");
+  const pageTitle = `${panelShown ? placeName : screenName} | ${farmName}`;
+  useEffect(() => { document.title = pageTitle; }, [pageTitle]);
+  // When the pressed button leaves with its screen, the keyboard goes on from the new screen's own start,
+  // and back on the overview from the thing that was opened there.
+  const spot = `${view}|${stage}|${selection?.bedId ?? ""}|${deviceStage ?? ""}|${selectedZone ?? ""}`;
+  const lastSpot = useRef(spot);
+  const shownItem = stage === "device" && deviceStage ? `device:${deviceStage}` : stage === "bed" && selection ? `bed:${selection.bedId}` : stage === "zone" && selectedZone ? `zone:${selectedZone}` : null;
+  const lastItem = useRef(shownItem);
+  // The way back to the briefing's row holds while the reader stays with the place it opened, its zone or its section.
+  const around = `${view}|${selectedZone ?? ""}`;
+  useEffect(() => {
+    const left = leftBrief.current;
+    if (!left || onMain) return;
+    if (left.at === null) left.at = around; else if (left.at !== around) leftBrief.current = null;
+  }, [around, onMain]);
+  useLayoutEffect(() => {
+    if (!returned || !onMain) return;
+    keepMark(null);
+    setReturned(null);
+    // Before the page is drawn, and before the keyboard is sent to the plan.
+    if (returned.tab === briefTab) standAgain(returned, pressed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returned, onMain]);
+  useEffect(() => {
+    if (lastSpot.current === spot) return;
+    lastSpot.current = spot;
+    const from = panelShown ? null : lastItem.current;
+    lastItem.current = shownItem;
+    if (!pressed) return;
+    // A screen opened for the first time is still being fetched then: try until its heading is there.
+    let tries = 0;
+    const id = window.setInterval(() => {
+      if (++tries > 40 || (document.activeElement && document.activeElement !== document.body)) return window.clearInterval(id);
+      const back = from && document.querySelector<HTMLElement>(`.fm-world [data-item="${CSS.escape(from)}"]`);
+      if (back) {
+        // A device from the folded part of the phone's list: the list is as it was left.
+        const fold = back.closest("details");
+        if (fold) fold.open = true;
+        back.focus({ preventScroll: true });
+        back.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const head = document.querySelector<HTMLElement>(panelShown ? ".con-panel:not([hidden]) [role='tab'][aria-selected='true']" : ".fm-world :is(h2, h3)");
+      if (!head) return;
+      if (!head.matches("button, a, [tabindex]")) head.tabIndex = -1;
+      head.focus({ preventScroll: true });
+    }, 120);
+    return () => window.clearInterval(id);
+  }, [spot, panelShown, shownItem]);
+  // One key, one thing (console/shortcuts.ts). A listener that never changes calls whatever the screen can do now.
+  const act = (a: ShortcutAction) => {
+    switch (a.do) {
+      case "find": setFinderOpen(true); return;
+      case "chat": if (view === "wall") { openSection("map"); open("advisor"); } else if (chatOpen) closeChat(); else open("advisor"); return;
+      case "refresh": void r.refresh(); return;
+      case "wall": openSection(view === "wall" ? "map" : "wall"); return;
+      case "theme": setTheme(resolved === "dark" ? "light" : "dark"); return;
+      case "help": setKeysOpen(true); return;
+      case "back": stepBack(); return;
+      case "section": if (a.view === "library") openLibrary(); else openSection(a.view); return;
+    }
+  };
+  const latest = useRef({ act, keysOn });
+  latest.current = { act, keysOn };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const a = shortcutFor(pressOf(e));
+      // Single keys can be turned off (settings); Ctrl K and Escape stay.
+      if (!a || (!latest.current.keysOn() && a.do !== "find" && a.do !== "back")) return;
+      if (a.do !== "back") e.preventDefault();
+      latest.current.act(a);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  /** The machines left on manual in one zone, longest first: the equipment screen under that filter. */
+  const listManual = (zoneId: string) => openSection("equipment", { f: "manual", z: zoneId });
+  /** Every screen has its own address, so another person can be sent to exactly this one. */
+  const copyAddress = () => void toClipboard(window.location.href).then((done) => setMessage(done
+    ? L("이 화면의 주소를 복사했습니다. 받은 사람도 같은 화면이 열립니다.", "This screen's address is copied. It opens the same screen for whoever gets it.")
+    : L("주소를 복사하지 못했습니다. 브라우저 주소창의 주소를 복사하세요.", "The address could not be copied. Copy it from the browser's address bar.")));
+  // What the search box can do besides going to a place.
+  const commands: ConsoleCommand[] = [
+    { id: "chat", label: L("AI 상담 열기", "Open the AI advisor"), keys: "A", run: () => open("advisor") },
+    ...(screen ? [{ id: "alarms", label: L("경보 보기", "See alerts"), run: () => setAlarmsOpen(true) }] : []),
+    { id: "handover", label: L("인수인계 쓰기", "Write the shift handover"), run: () => { goMain(); openBriefTab("handover"); } },
+    { id: "work", label: L("오늘 작업 보기", "See today's work"), run: () => { goMain(); openBriefTab("work"); } },
+    { id: "report", label: L("주간 보고서 보기", "See the weekly report"), run: () => openSection("report") },
+    { id: "wall", label: L("벽걸이 화면 열기", "Open the wall screen"), keys: "W", run: () => openSection("wall") },
+    { id: "address", label: L("이 화면의 주소 복사", "Copy this screen's address"), run: copyAddress },
+    { id: "refresh", label: L("값 새로 받기", "Refresh the readings"), keys: "R", run: () => void r.refresh() },
+    { id: "theme", label: resolved === "dark" ? L("밝은 화면으로 바꾸기", "Switch to the light screen") : L("어두운 화면으로 바꾸기", "Switch to the dark screen"), keys: "D", run: () => setTheme(resolved === "dark" ? "light" : "dark") },
+    { id: "lang", label: lang === "ko" ? L("영어로 바꾸기", "Switch to English") : L("한국어로 바꾸기", "Switch to Korean"), run: () => setLang(lang === "ko" ? "en" : "ko") },
+    { id: "settings", label: L("설정 열기", "Open settings"), run: () => openSection("settings") },
+    { id: "tour", label: L("사용법 다시 보기", "Show the tour again"), run: startTour },
+    { id: "keys", label: L("단축키 보기", "Keyboard shortcuts"), keys: "?", run: () => setKeysOpen(true) },
+    ...(onHome ? [{ id: "home", label: L("첫 화면으로", "Home page"), run: onHome }] : []),
+  ];
+  const housePlan = r.layout && (
+    <HousePlan
+      layout={r.layout}
+      snapshot={snapshot}
+      connected={r.connected}
+      selection={selection}
+      selectedZone={selectedZone}
+      selectedDevice={deviceStage}
+      progress={progress}
+      cycles={r.cycles}
+      cropsRead={r.cyclesState === "ready"}
+      plantScales={plantScales}
+      layers={{ ...layers, route: !solo && layers.route }}
+      onSelectBed={openBed}
+      onSelectZone={selectZone}
+      onSelectDevice={chooseDevice}
+      onSelectManual={listManual}
+      cameras={planCameras}
+      onSelectCamera={(id) => { openSection("camera", { c: id }); setCameraFocus(id); }}
+      pins={solo ? [] : pins}
+      activePin={hoverBrief}
+      onPinHover={setHoverBrief}
+      onPin={(id) => { const item = brief.find((i) => i.id === id); if (item) runBrief(item); }}
+    />
+  );
+  const modelWait = <p className="con-stage-wait" role="status">{L("3D 모형 준비 중", "Preparing the 3D model")}</p>;
+  // What the 3D stands on: whose readings, why the plants are this size, what the machine reaches, and a change on its way.
+  const stageNotes = stage === "bed" ? [
+    L(`센서: ${zoneLabel(selectedZone)} 공용`, `Sensors: shared in ${zoneLabel(selectedZone)}`),
+    ...(cycle ? [growthText(growthDisplay(cycle, Date.now(), guidePeriod[cropKey(cycle)]))] : []),
+    ...(cycle && cycle.initial_count > PLANTS_DRAWN ? [L(`${PLANTS_DRAWN}포기까지만 그려 남은 비율로 보여 줍니다`, `At most ${PLANTS_DRAWN} plants are drawn, in the share that remains`)] : []),
+  ] : stageReach ? [L(`${stageReach}: ${zoneLabel(selectedZone)} 베드 ${stageBeds}개`, `${stageReach}: ${stageBeds} ${stageBeds === 1 ? "bed" : "beds"} in ${zoneLabel(selectedZone)}`)] : [];
+  const stageProgress = stageDevice ? progress[stageDevice.key] : undefined;
+  // A report opened from the log is still a page of the log, on the bar too.
+  const barView = view === "report" ? reportBack(params).view : view;
   return (
-    <main
-      className={`farmer-workspace is-${stage} ${view !== "map" ? "is-camera" : ""} ${onMain && !narrow ? "has-brief" : ""} ${reader ? "has-reader" : ""} ${contrast ? "high-contrast" : ""} ${showModules ? "show-modules" : ""} ${chatOpen && onMain && !narrow ? "has-dock" : ""}`}
+    <div
+      className={`farmer-workspace con is-${stage} is-view-${view} ${placed || (narrow && view === "equipment" && stage === "device") ? "has-place" : ""} ${reader ? "has-reader" : ""} ${contrast ? "high-contrast" : ""} ${showModules ? "show-modules" : ""} ${chatOpen ? "has-chat" : ""} ${steady ? "" : "is-settling"}`}
       data-theme={resolved}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          if (pending && !executing && !pending.uncertain) setPending(null);
-          else close();
-        }
-      }}
+      data-still={still || undefined}
     >
-      <header className="fm-header">
-        {/* The first page (the service page with the drawn farm) is one tap away from anywhere. */}
-        {onHome && (
-          <button
-            className={`fm-icon-btn fm-home ${onMain ? "" : "is-sub"}`}
-            aria-label={L("첫 화면으로", "Home page")}
-            title={L("첫 화면으로", "Home page")}
-            onClick={onHome}
-          >
-            <FarmIcon name="home" />
-          </button>
-        )}
-        {!onMain && (
-          <button className="fm-icon-btn" aria-label={L("메인으로", "Back to main")} title={L("메인으로", "Back to main")} onClick={goMain}><FarmIcon name="back" /></button>
-        )}
-        <h1 className="fm-title">{onMain ? (term(r.layout?.farm?.name ?? r.layout?.name) || L("우리 농장", "Our farm")) : crumbs[crumbs.length - 1]}</h1>
-        <div className="fm-header-meta">
-          <OperatingPanel farmId={r.farmId} compact />
-          {alerts.length > 0 && (
-            <button className={`fm-alert-chip is-${todo.tone}`} onClick={() => runTodo(todo)} title={todo.title} aria-label={L(`경보 ${alerts.length}건: ${todo.title}`, `${alerts.length} alerts: ${todo.title}`)}>
-              <FarmIcon name="warning" /><span>{L("경보", "Alerts")}</span><b>{L(`${alerts.length}건`, String(alerts.length))}</b>
-            </button>
-          )}
-          {(() => {
-            const state = r.connected ? L("정상 수신", "Receiving") : connecting ? L("연결 중", "Connecting") : L("수신 끊김", "Disconnected");
-            const time = snapshot ? formatSensorUpdateTime(latestObservedAt(snapshot.metrics)) : null;
-            const short = snapshot ? shortStamp(latestObservedAt(snapshot.metrics)) : null;
-            // The connection says itself in words with the time of the last reading; a tap fetches again.
-            return (
-              <button
-                type="button"
-                className="fm-live-btn"
-                aria-label={L(`${state}${short ? `, ${short} 기준` : ""}. 누르면 다시 받습니다`, `${state}${short ? `, as of ${short}` : ""}. Tap to refresh`)}
-                title={time ? L(`${time} 기준. 누르면 다시 받습니다`, `As of ${time}. Tap to refresh`) : state}
-                onClick={() => void r.refresh()}
-              >
-                <span className={`fm-live is-${r.connected ? "ok" : connecting ? "info" : "warn"}`} aria-hidden="true" />
-                <span className="fm-live-text" aria-hidden="true"><b>{state}</b>{short && <span>{short}</span>}</span>
-              </button>
-            );
-          })()}
-          {/* On a phone the top bar has no room for the refresh button: the dot alone says the state. */}
-          <span className={`fm-live fm-live-phone is-${r.connected ? "ok" : connecting ? "info" : "warn"}`} role="img" aria-label={r.connected ? L("정상 수신", "Receiving") : connecting ? L("연결 중", "Connecting") : L("수신 끊김", "Disconnected")} />
-          <span className="fm-header-sep" aria-hidden="true" />
-          <button className="fm-icon-btn fm-help" aria-label={L("사용법", "How to use")} title={L("사용법", "How to use")} onClick={startTour}>
-            <FarmIcon name="help" />
-          </button>
-          <button className="fm-icon-btn" aria-label={L("카메라", "Cameras")} title={L("카메라", "Cameras")} aria-pressed={view === "camera"} onClick={() => setView(view === "camera" ? "map" : "camera")}>
-            <FarmIcon name="camera" />{patrolOpen > 0 && <em className="fm-count">{patrolOpen}</em>}
-          </button>
-          <button className="fm-icon-btn fm-lib-icon" aria-label={L("자료실", "Reference library")} title={L("자료실: AI 상담이 인용하는 재배 자료", "Library: the guides the AI advisor cites")} aria-pressed={view === "library"} onClick={() => (view === "library" ? goMain() : openLibrary())}>
-            <FarmIcon name="book" />
-          </button>
-          <button className="fm-icon-btn" aria-label={L("설정", "Settings")} title={L("설정", "Settings")} aria-pressed={view === "settings"} onClick={() => { setChatOpen(false); setReader(null); setView(view === "settings" ? "map" : "settings"); }}>
-            <FarmIcon name="settings" />
-          </button>
-          <span className="fm-header-sep" aria-hidden="true" />
-          <Prefs compact />
-        </div>
-      </header>
+      <button type="button" className="con-skip" onClick={() => { const world = document.querySelector<HTMLElement>(".fm-world"); (world && getComputedStyle(world).visibility !== "hidden" ? world : document.getElementById("farm-chat"))?.focus(); }}>{L("본문 바로 가기", "Skip to the content")}</button>
+      <TopBar
+        farmName={farmName}
+        items={navItems}
+        view={barView}
+        onView={(next) => (next === "library" ? openLibrary() : openSection(next))}
+        onHome={onHome}
+        onSearch={() => setFinderOpen(true)}
+        alarm={snapshot ? {
+          // Alerts of one fault count once, as on the alert desk and in the log.
+          count: standing.length,
+          tone: !standing.length ? "none" : worst?.severity === "critical" ? "danger" : "attention",
+          open: alarmsOpen,
+          title: worst ? `${worst.zoneId ? `${zoneLabel(worst.zoneId)}, ` : ""}${incidentsText([worst, ...standing.filter((i) => i !== worst)])}` : L("풀리지 않은 경보 없음", "No open alerts"),
+          onToggle: () => setAlarmsOpen((v) => !v),
+        } : null}
+        live={live}
+        onRefresh={() => void r.refresh()}
+        chatOpen={chatOpen}
+        onChat={() => (chatOpen ? closeChat() : open("advisor"))}
+        onHelp={startTour}
+        settingsOpen={barView === "settings" || barView === "research"}
+        onSettings={() => (view === "settings" ? goMain() : openSection("settings"))}
+      />
+      {alerted.spoken}
+      {alerted.names.length > 0 && view !== "wall" && !tourOpen && !alarmsOpen && (
+        <UrgentNotice names={alerted.names} onOpen={() => setAlarmsOpen(true)} onClose={() => { alerted.close(); document.querySelector<HTMLElement>(".con-alarm")?.focus({ preventScroll: true }); }} />
+      )}
 
-      <section
-        className={`fm-world ${view !== "map" ? "is-camera" : ""} ${view === "map" && mapHidden ? "is-hidden" : ""} ${view === "map" && (narrow ? stage === "overview" || stage === "zone" : tablet && stage === "zone") ? "is-list" : ""}`}
-        aria-label={L("우리 농장 보기", "Farm view")}
-      >
-        <div className="fm-map-stage" data-stage={stage}>
-          {mapHidden && (
-            <div className="fm-map-folded">
-              <button className="fm-map-reopen" onClick={() => setMapHidden(false)}>
-                <FarmIcon name={stage === "bed" ? "bed" : stage === "device" ? "controls" : "map"} />
-                {stage === "bed" && bed ? L(`${bed.label} 3D 보기`, `View ${place(bed.label)} in 3D`) : stage === "device" && stageDevice ? L(`${stageDevice.label} 3D 보기`, `View ${term(stageDevice.label)} in 3D`) : L("배치도 보기", "View layout")}
-              </button>
-              {(stage === "bed" || stage === "device") && <button onClick={showPlan}>{L("배치도로", "Back to layout")}</button>}
-            </div>
-          )}
-          {r.layout && (stage === "overview" || stage === "zone") && (() => {
-            // The SVG plan needs width; with the panel open on a tablet the list reads better.
-            const Plan = narrow || (tablet && stage === "zone") ? FarmPlanList : FarmPlan;
-            // The desk's tabs show on the wide main page; a phone and a zone page keep the plan alone.
-            const desk = !narrow && stage === "overview";
-            const tab: DeskTab = desk ? deskTab : "now";
-            const deviceFlags = desk ? planZones({ layout: r.layout!, snapshot, connected: r.connected, progress }).reduce((n, z) => n + z.devices.filter((d) => d.tone === "attention").length, 0) : 0;
-            const openAlerts = (snapshot?.alerts ?? []).filter((a) => a.status === "new").length;
-            if (desk && tab !== "now") {
-              return (
-                <div className="fm-desk" data-tab={tab}>
-                  <DeskTabs tab={tab} onTab={setDeskTab} attention={{ devices: deviceFlags, log: openAlerts }} />
-                  <div id="desk-body" className="fm-desk-body" role="tabpanel" aria-labelledby={`desk-tab-${tab}`}>
-                    {tab === "trend" && <TrendBoard layout={r.layout!} snapshot={snapshot} thresholds={thresholds} zoneLabel={zoneLabel} />}
-                    {tab === "devices" && <DeviceTable layout={r.layout!} snapshot={snapshot} connected={r.connected} progress={progress} zoneLabel={zoneLabel} onSelectDevice={(zoneId, key) => { setDeskTab("now"); chooseDevice(zoneId, key); }} />}
-                    {tab === "log" && <EventLog rows={logRows({ alerts: snapshot?.alerts ?? [], approvals: r.approvals, turns: r.turns, patrol: patrol.events }, zoneLabel, turnPlace, (q) => suggestions.find((s) => s.question === q)?.label ?? q)} />}
-                  </div>
+      <main className={`fm-world ${view !== "map" ? "is-section" : ""}`} tabIndex={-1}>
+        {/* Said on every screen while the farm's operation is paused or stopped: nothing here moves then. */}
+        <OperatingPanel farmId={r.farmId} compact />
+        {notice && !panelShown && view !== "settings" && notice}
+        <Guard name={L(`${screenName} 화면`, `The ${screenName} screen`)} at={`${view}|${stage}|${flat}`} onLeave={view === "map" && stage === "overview" ? undefined : goMain}>
+        {undrawn && !(ground && view === "map" && !placed) && waitingPage}
+        {ground && view === "map" && !placed && (
+          <div className="con-overview">
+            <Readouts layout={ground} snapshot={snapshot} thresholds={thresholds} connected={r.connected} selectedZone={selectedZone} turned={phone} failed={!snapshot && !connecting} mendedAt={mendedAt} onZone={selectZone} onReading={(key) => openSection("climate", { m: key })} />
+            {/* On a phone the brief comes right after the readings, then the beds. */}
+            {narrow && briefPanel}
+            {!r.layout ? waitingPage : <>
+              {!narrow && <PlanTools mode={wholeModel ? "model" : "plan"} onMode={(mode) => setParams(mode === "model" ? { v: "3d" } : {})} layers={layers} onLayers={setLayers} cameras={planCameras.length > 0} onWall={() => openSection("wall")} onNearModel={modelAhead} />}
+              {narrow ? step > 0 && (
+                <FarmPlanList
+                  layout={r.layout}
+                  snapshot={snapshot}
+                  connected={r.connected}
+                  selection={selection}
+                  selectedZone={selectedZone}
+                  selectedDevice={deviceStage}
+                  progress={progress}
+                  cycles={r.cycles}
+                  cropsRead={r.cyclesState === "ready"}
+                  plantScales={plantScales}
+                  onSelectBed={openBed}
+                  onSelectZone={selectZone}
+                  onSelectDevice={chooseDevice}
+                  onSelectManual={listManual}
+                />
+              ) : (
+                <div className="con-stagebox" onPointerOver={towardPlace} onFocus={towardPlace}>
+                  {wholeModel ? (
+                    <Coming fallback={modelWait}>
+                      <FarmModel
+                        // It asks once, as it opens, whether to move: opened again when that changes.
+                        key={String(still)}
+                        layout={r.layout}
+                        snapshot={snapshot}
+                        connected={r.connected}
+                        selectedZone={selectedZone}
+                        cycles={r.cycles}
+                        plantScales={plantScales}
+                        thresholds={thresholds}
+                        progress={progress}
+                        onSelectBed={openBed}
+                        onSelectZone={selectZone}
+                        onSelectDevice={chooseDevice}
+                        onFallback={() => setParams({})}
+                      />
+                    </Coming>
+                  ) : housePlan}
                 </div>
-              );
-            }
-            return (
-              <>
-              {desk && <DeskTabs tab={tab} onTab={setDeskTab} attention={{ devices: deviceFlags, log: openAlerts }} />}
-              {/* On a phone the zones' readings come first, then the brief, then the beds. */}
-              {narrow && <PlanReadouts layout={r.layout} snapshot={snapshot} connected={r.connected} selectedZone={selectedZone} onSelectZone={selectZone} phone />}
-              {narrow && briefPanel}
-              <Plan
-                readouts={Plan === FarmPlan || !narrow}
-                layout={r.layout}
-                snapshot={snapshot}
-                connected={r.connected}
-                selection={selection}
-                selectedZone={selectedZone}
-                selectedDevice={deviceStage}
-                progress={progress}
-                cycles={r.cycles}
-                plantScales={plantScales}
-                onSelectBed={(bedId) => {
-                  // A new bed opens on its lowest planted tier, so a bed planted only on tier 4 opens there.
-                  const tier = selection?.bedId === bedId ? selection.tier : bedAt(bedId)?.tier;
-                  if (tier !== undefined) choose({ bedId, tier });
-                }}
-                onSelectZone={selectZone}
-                onSelectDevice={chooseDevice}
-                cameras={planCameras}
-                onSelectCamera={(id) => { setCameraFocus(id); setView("camera"); }}
-                pins={pins}
-                route={briefTab === "work"}
-                activePin={hoverBrief}
-                onPinHover={setHoverBrief}
-                onPin={(id) => { const item = brief.find((i) => i.id === id); if (item) runBrief(item); }}
-              />
-              </>
-            );
-          })()}
-          {r.layout && mapLoaded ? (
-            <Suspense
-              fallback={
-                <div className="fm-map-message" role="status">
-                  {L("베드 모형 준비 중…", "Preparing the bed model…")}
-                </div>
-              }
+              )}
+            </>}
+            <RecentEvents rows={eventRows} count={narrow ? 5 : 3} state={r.recordsState} missing={worstOf(records, Object.values(LOG_FROM)) === "failed"} onAll={() => openSection("log")} onOpen={openEvent} />
+          </div>
+        )}
+        {r.layout && placed && (
+          <div className="con-stage">
+            <PlaceBar
+              trail={[
+                { label: L("현황", "Overview"), onGo: showPlan },
+                ...(stage !== "zone" && selectedZone ? [{ label: zoneLabel(selectedZone), onGo: () => selectZone(selectedZone) }] : []),
+              ]}
+              name={placeName}
             >
-              <FarmMap
-                layout={r.layout}
-                selection={selection}
-                selectedZoneId={selectedZone}
-                alertZoneIds={r.layout?.zones.filter(z=>alerts.some(a=>!a.zoneId||a.zoneId===z.id)).map(z=>z.id)??[]}
-                cycles={r.cycles}
-                plantScales={plantScales}
-                focus={focus}
-                compact={compactMap}
-                cues={stage === "bed" ? cues : null}
-                device={stage === "device" ? stageDeviceSpec : null}
-                tierFocus={stage === "bed" && tierZoom}
-                live={r.connected}
-                onCue={openCue}
-                onSelect={(s) => choose(s, stage === "bed" && s.bedId === selection?.bedId)}
-                onEquipment={() => open("devices")}
-                onFallback={showPlan}
-              />
-            </Suspense>
-          ) : !r.layout ? (
-            <div className="fm-empty">
-              <h2>{L("배치 정보 수신 중", "Receiving layout")}</h2>
-              <p>{r.error || L("배치 정보를 불러오고 있습니다.", "Loading layout information.")}</p>
-              <button className="fm-primary" onClick={() => void r.refresh()}>{L("다시 확인", "Check again")}</button>
-            </div>
-          ) : null}
-          {!mapHidden && (stage === "bed" || stage === "device") && (
-            <div className="fm-map-bar">
-              <span className="fm-map-chip">
-                {stage === "bed"
-                  ? L(`센서: ${zoneLabel(selectedZone)} 공용`, `Sensors: shared in ${zoneLabel(selectedZone)}`)
-                  : stageDeviceLevel && stageDevice ? `${zoneLabel(selectedZone)} / ${stageDevice.target === "air_temperature_sensor_reset" ? deviceStateText(stageDevice) : stageDeviceLevel.text}` : zoneLabel(selectedZone)}
-              </span>
-              {stage === "device" && stageReach && (
-                <span className="fm-map-chip">{L(`${stageReach}: ${zoneLabel(selectedZone)} 베드 ${stageBeds}개`, `${stageReach}: ${stageBeds} ${stageBeds === 1 ? "bed" : "beds"} in ${zoneLabel(selectedZone)}`)}</span>
+              {solo && narrow && !unknownDevice && <button type="button" className="con-btn" aria-expanded={phoneStage} onClick={() => setPhoneStage((v) => !v)}>{phoneStage ? L("3D 접기", "Hide 3D") : L("3D 보기", "View in 3D")}</button>}
+              {solo && !narrow && stage === "bed" && !flat && selection && (
+                <button type="button" className="con-btn" aria-pressed={tierZoom} onClick={() => setTierZoom((v) => !v)}>{L(`${selection.tier}단 크게 보기`, `Close-up of tier ${selection.tier}`)}</button>
               )}
-              {stage === "device" && stageDevice && progress[stageDevice.key] && (
-                <span className={`fm-map-chip is-${progress[stageDevice.key].state}`} role="status">{progressText(progress[stageDevice.key])}</span>
+              {solo && !narrow && !unknownDevice && (
+                <div className="con-seg" role="group" aria-label={L("보기", "View")}>
+                  <button type="button" aria-pressed={flat} onClick={() => setFlat(true)}>{L("배치도", "Plan")}</button>
+                  <button type="button" aria-pressed={!flat} onClick={() => setFlat(false)}>{L("3D 모형", "3D model")}</button>
+                </div>
               )}
-              {stage === "bed" && cycle && (
-                <span className="fm-map-chip" title={L("3D 작물 크기의 근거", "What the plant size in 3D is based on")}>
-                  {growthText(growthDisplay(cycle, Date.now(), guidePeriod[cropKey(cycle)]))}
-                </span>
-              )}
-              {stage === "bed" && tierZoom && selection && (
-                <button className="fm-map-whole" onClick={() => setTierZoom(false)}>{L(`${selection.tier}단 크게 보는 중, 베드 전체 보기`, `Tier ${selection.tier} close-up, view whole bed`)}</button>
-              )}
-              {narrow && <button className="fm-map-hide" onClick={() => setMapHidden(true)}>{L("접기", "Collapse")}</button>}
-            </div>
-          )}
-        </div>
+            </PlaceBar>
+            {solo && (!narrow || (phoneStage && !unknownDevice)) && (
+              <div className="con-stagebox">
+                {(flat || unknownDevice) && !narrow ? housePlan : (
+                  <Coming fallback={modelWait}>
+                    <FarmBench
+                      key={String(still)}
+                      layout={r.layout}
+                      selection={selection}
+                      device={stage === "device" ? stageDeviceSpec : null}
+                      cycles={r.cycles}
+                      plantScales={plantScales}
+                      cues={stage === "bed" ? cues : null}
+                      tierFocus={stage === "bed" && tierZoom}
+                      live={r.connected}
+                      onCue={openCue}
+                      onSelect={(s) => choose(s, stage === "bed" && s.bedId === selection?.bedId)}
+                      onFallback={() => { setFlat(true); setPhoneStage(false); }}
+                    >
+                      {(stageNotes.length > 0 || stageProgress) && (
+                        <ul className="con-stage-notes">
+                          {stageProgress && <li className={`is-${stageProgress.state}`} role="status">{progressText(stageProgress)}</li>}
+                          {stageNotes.map((text) => <li key={text}>{text}</li>)}
+                        </ul>
+                      )}
+                    </FarmBench>
+                  </Coming>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        <Coming fallback={<p className="con-empty" role="status">{L("화면을 여는 중", "Opening the screen")}</p>}>
         {view === "research" && (
           <ModuleMap
             onBack={showPlan}
@@ -1407,7 +1787,7 @@ export function FarmerWorkspace({
             onToggleTags={() => setShowModules((v) => !v)}
             onGo={(target) => {
               if (target === "plan") { showPlan(); return; }
-              if (target === "camera") { setView("camera"); return; }
+              if (target === "camera") { openSection("camera"); setCameraFocus("multiview"); return; }
               // Show it on a bed that has something to show: the first bed with a saved answer, else one in an alerted zone.
               const alertZone = alerts[0]?.zoneId;
               const answered = r.turns.map((t) => t.queryContext?.bedId).find(Boolean);
@@ -1419,21 +1799,24 @@ export function FarmerWorkspace({
             }}
           />
         )}
+        </Coming>
         {view === "library" && (
-          <Suspense fallback={<p className="fm-hint" role="status">{L("자료실을 여는 중…", "Opening the library…")}</p>}>
+          <Coming fallback={<p className="con-empty" role="status">{L("자료실을 여는 중", "Opening the library")}</p>}>
             <Library
               farmId={r.farmId}
               focus={libraryFocus}
               metricKeys={[...new Set((snapshot?.metrics ?? []).map((m) => m.key))]}
               metricLabel={(key) => term(snapshot?.metrics.find((m) => m.key === key)?.label ?? key)}
               onOpenReading={openReadingFromLibrary}
+              answerKept={(id) => r.turns.some((t) => t.responseId === id)}
               onOpenAnswer={openAnswerFromLibrary}
               placeOf={turnPlace}
             />
-          </Suspense>
+          </Coming>
         )}
+        <Coming fallback={<p className="con-empty" role="status">{L("화면을 여는 중", "Opening the screen")}</p>}>
         {view === "report" && (
-          <WeeklyReport farmId={r.farmId} layout={r.layout} cycles={r.cycles} cases={r.cases} approvals={r.approvals} onBack={() => setView("settings")} />
+          <WeeklyReport farmId={r.farmId} layout={r.layout} cycles={r.cycles} cases={r.cases} approvals={r.approvals} records={records} loading={connecting} onBack={leaveReport} back={reportBack(params).view === "log" ? L("기록", "Log") : L("설정", "Settings")} />
         )}
         {view === "settings" && (
           <Settings
@@ -1446,6 +1829,7 @@ export function FarmerWorkspace({
             contrast={contrast}
             setContrast={setContrast}
             privateRemote={privateRemote}
+            askPrivateRemote={consentLost ? readConsent : undefined}
             onPrivateRemote={togglePrivateRemote}
             notify={notify}
             notifyState={notifyState}
@@ -1453,613 +1837,119 @@ export function FarmerWorkspace({
             locationSummary={forecastNote(weather)}
             locationForm={locationForm}
             onLibrary={() => openLibrary()}
-            onReport={() => setView("report")}
+            onReport={() => openSection("report")}
+            onLog={() => openSection("log")}
+            onCamera={() => openSection("camera")}
+            links={{
+              server: `${live.text}. ${snapshot ? L(`${stamp(lastAt)}까지 받았습니다.`, `Received up to ${stamp(lastAt)}.`) : L("아직 받은 값이 없습니다.", "No values received yet.")}`,
+              source: sourceText(snapshot),
+              cameras: camerasText(feeds, `${cameraSummary(r.layout).text}.`),
+              cameraRecords: cameraRecordsText(patrol),
+              onServer: async () => {
+                await Promise.all([r.refreshLive(), r.refresh()]);
+                return !r.came("live") ? L("지금 값을 받지 못했습니다.", "The current values did not arrive.") : !r.came("full") ? L("일부를 받지 못했습니다.", "Some of it did not arrive.") : "";
+              },
+              onCameras: async () => {
+                const [video, kept] = await Promise.all([feeds.reload(), patrol.reload()]);
+                return !video && !kept ? L("영상과 기록을 받지 못했습니다.", "The video and the records did not arrive.") : !video ? L("영상을 받지 못했습니다.", "The video did not arrive.") : !kept ? L("기록을 받지 못했습니다.", "The records did not arrive.") : "";
+              },
+            }}
             onTour={startTour}
             onHome={onHome}
             devTools={devTools}
           />
         )}
-        {view === "camera" && (
-          <Suspense fallback={<p className="fm-camera-loading" role="status">{L("카메라 화면 준비 중…", "Preparing the camera screen…")}</p>}>
-            <CameraView farmId={r.farmId} layout={r.layout} selectedZone={selectedZone} zoneLabel={zoneLabel} patrol={patrol} feeds={feeds} focusCamera={cameraFocus} onAsk={(q, zone, bedId) => openChatWith(q, zone, bedId)} />
-          </Suspense>
+        </Coming>
+        {screen && (
+          <Coming fallback={<p className="con-empty" role="status">{L("화면을 여는 중", "Opening the screen")}</p>}>
+            {view === "climate" && <Climate {...screen} />}
+            {view === "equipment" && r.layout && <Equipment {...screen} />}
+            {view === "crops" && r.layout && <Crops {...screen} />}
+            {view === "log" && <EventBook {...screen} />}
+          </Coming>
         )}
-      </section>
+        {view === "camera" && (
+          <Coming fallback={<p className="con-empty" role="status">{L("카메라를 불러오는 중", "Loading the cameras")}</p>}>
+            <CameraView farmId={r.farmId} layout={r.layout} selectedZone={selectedZone} zoneLabel={zoneLabel} patrol={patrol} feeds={feeds} focusCamera={cameraFocus} onAsk={(q, zone, bedId) => openChatWith(q, zone, bedId)} params={params} setParams={setParams} />
+          </Coming>
+        )}
+        </Guard>
+      </main>
 
       {!narrow && briefPanel}
-      <aside className="fm-panel" aria-label={L("농장 작업 패널", "Farm work panel")} hidden={stage === "overview" || view !== "map"}>
-        <div className="fm-panel-head">
-          <div className="fm-panel-title">
-            <strong>{stage === "device" && stageDevice ? term(stageDevice.label) : label}</strong>
-            {stage === "device" && stageDevice && stageDeviceLevel ? (
-              <p className="fm-panel-status">
-                {stageDevice.target === "air_temperature_sensor_reset" ? (
-                  <span className={`fm-badge is-${sensorSuspect(stageDevice.zoneId) ? "warn" : "ok"}`}>{sensorSuspect(stageDevice.zoneId) ? L("점검", "Inspect") : L("정상", "Normal")}</span>
-                ) : (
-                  <span className={`fm-badge is-${stageDevice.health === "fault" || stageDevice.health === "offline" ? "warn" : stageDeviceLevel.on ? "ok" : "off"}`}>
-                    {stageDevice.health === "fault" ? L("점검", "Inspect") : stageDevice.health === "offline" ? L("무응답", "No response") : stageDeviceLevel.on ? L("가동", "Running") : L("정지", "Stopped")}
-                  </span>
-                )}
-                <span>{zoneLabel(selectedZone)} / {stageDevice.target === "air_temperature_sensor_reset" ? deviceStateText(stageDevice) : stageDeviceLevel.text}</span>
-              </p>
-            ) : (
-              <>
-                <p className="fm-panel-status">
-                  <span className={`fm-badge is-${zoneTone === "danger" ? "danger" : zoneTone === "attention" ? "warn" : "ok"}`}>{zoneTone === "danger" ? L("긴급", "Critical") : zoneTone === "attention" ? L("주의", "Warning") : L("정상", "Normal")}</span>
-                  {/* On a bed page a zone alert is the zone's, not the bed's: say whose it is. */}
-                  <span>{bed && zoneTone !== "ok" ? L(`${zoneLabel(selectedZone)} 공용: ${zoneStatus}`, `Shared in ${zoneLabel(selectedZone)}: ${zoneStatus}`) : zoneStatus}</span>
-                  {bed && (
-                    <span className="fm-panel-crop">
-                      {cycle ? L(`${cycle.crop} ${cycle.remaining_count}주`, `${term(cycle.crop)}, ${cycle.remaining_count} plants`) : L("재배 미등록", "No crop registered")}
-                      {(() => { const d = daysUntil(cycle?.planned_harvest_from); return d !== null && d <= 7 ? <em className="fm-dday">{d < 0 ? L("수확일 지남", "Harvest date passed") : d === 0 ? L("오늘 수확", "Harvest today") : L(`수확 D-${d}`, `Harvest D-${d}`)}</em> : null; })()}
-                    </span>
-                  )}
-                </p>
-              </>
-            )}
-          </div>
-          {stage === "bed" && bed && selection && (
-            <div className="fm-panel-nav" role="group" aria-label={L("이웃 베드", "Neighbouring beds")}>
-              <button disabled={!prevBed} aria-label={prevBed ? L(`이전: ${prevBed.label}`, `Previous: ${place(prevBed.label)}`) : L("이전 베드 없음", "No previous bed")} onClick={() => prevBed && choose({ bedId: prevBed.id, tier: selection.tier })}>
-                <FarmIcon name="back" />{prevBed ? place(prevBed.label.replace(/\s*베드$/, "")) : ""}
-              </button>
-              <button disabled={!nextBed} aria-label={nextBed ? L(`다음: ${nextBed.label}`, `Next: ${place(nextBed.label)}`) : L("다음 베드 없음", "No next bed")} onClick={() => nextBed && choose({ bedId: nextBed.id, tier: selection.tier })}>
-                {nextBed ? place(nextBed.label.replace(/\s*베드$/, "")) : ""}<FarmIcon name="chevron" />
-              </button>
-            </div>
-          )}
-        </div>
-        {bed && selection && (
-          <div className="fm-tier-row" role="group" aria-label={L(`${bed.label} 단 고르기`, `Choose a tier of ${place(bed.label)}`)}>
-            {[...bed.tiers].sort((a, b) => b.tier - a.tier).map((tier) => {
-              const tierCycle = r.cycles.find((c) => c.bed_id === bed.id && c.tier === tier.tier && c.status === "growing");
-              return (
-                <button
-                  key={tier.id}
-                  className="fm-tier-select"
-                  aria-pressed={selection.tier === tier.tier}
-                  aria-label={L(`${tier.tier}단, ${tierCycle ? `${tierCycle.crop} ${tierCycle.remaining_count}주` : "빈 단"}`, `Tier ${tier.tier}, ${tierCycle ? `${term(tierCycle.crop)}, ${tierCycle.remaining_count} plants` : "empty"}`)}
-                  onClick={() => choose({ bedId: bed.id, tier: tier.tier }, true)}
-                >
-                  <strong>{L(`${tier.tier}단`, `Tier ${tier.tier}`)}</strong>
-                  <span>{tierCycle ? L(`${tierCycle.remaining_count}주`, `${tierCycle.remaining_count} plants`) : L("빈 단", "Empty")}</span>
-                </button>
-              );
-            })}
-          </div>
+      <Guard name={L("작업 패널", "The work panel")} at={spot} quiet={!panelShown}>
+      {(panelShown || step > 1) && <WorkPanel
+        runtime={r}
+        farm={farm}
+        hidden={!panelShown}
+        onClose={narrow ? undefined : view === "equipment" ? clearPlace : stage === "zone" ? showPlan : undefined}
+        stage={stage}
+        tab={tab}
+        visited={visited}
+        onTab={open}
+        panelRef={panelRef}
+        selection={selection}
+        bed={bed}
+        cycle={cycle}
+        zoneId={selectedZone}
+        title={label}
+        zoneTone={zoneTone}
+        zoneStatus={zoneStatus}
+        metrics={metrics}
+        thresholds={thresholds}
+        zoneLabel={zoneLabel}
+        brief={brief}
+        advice={advice}
+        onBrief={runBrief}
+        onAsk={askBrief}
+        onReview={review}
+        onReader={setReader}
+        feed={bed && stage !== "device" ? feeds.live?.find((f) => f.bed_id === bed.id) : undefined}
+        prevBed={prevBed}
+        nextBed={nextBed}
+        onSelect={choose}
+        deviceKey={deviceStage}
+        deviceFocus={deviceFocus}
+        onDevice={(key) => { setDeviceFocus(`${key}#${Date.now()}`); open("devices"); }}
+        progress={progress}
+        sensorSuspect={sensorSuspect}
+        deviceStateText={deviceStateText}
+        allReadings={readingsOpen}
+        onAllReadings={setReadingsOpen}
+        expandedReading={expandedReading}
+        onExpandReading={setExpandedReading}
+        pending={pending}
+        executing={executing}
+        message={message}
+        unconfirmed={unconfirmed}
+        onResume={(p) => { if (!awaiting()) setPending({ ...p, uncertain: true }); }}
+        onAllow={() => (pending?.uncertain ? void recheck() : execute())}
+        onAgain={() => pending && putQuestion({ ...pending.draft, id: crypto.randomUUID() }, pending)}
+        onCancel={() => {
+          setPending(null);
+          void r.refreshRecords();
+        }}
+        onGiveUp={() => {
+          if (!pending?.refused || executionLock.current) return;
+          forgetControl(r.farmId, pending);
+          setPending(null);
+          setMessage(givenUpText());
+        }}
+        onError={setMessage}
+        notice={pending ? null : notice}
+        nudge={nudge && !chatOpen && !tourOpen && (
+          <NudgeNote item={nudge} zoneLabel={zoneLabel} onGo={() => { dismissNudge(); runBrief(nudge); }} onAsk={nudge.ask ? () => { dismissNudge(); askBrief(nudge); } : undefined} onClose={() => { dismissNudge(); document.querySelector<HTMLElement>(".con-panel:not([hidden]) [role='tab'][aria-selected='true']")?.focus({ preventScroll: true }); }} />
         )}
-        <div className="fm-tabs" role="tablist" aria-label={L("작업 단계", "Work steps")}>
-          {TABS.filter((t) => stage !== "device" || t.id !== "crop").map((t) => (
-            <button
-              key={t.id}
-              id={`tab-${t.id}`}
-              data-tab={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              aria-controls={`panel-${t.id}`}
-              onClick={() => open(t.id)}
-            >
-              <FarmIcon name={t.icon} />{tabLabel(t.id)}
-            </button>
-          ))}
-        </div>
-        <div className="fm-panel-body" ref={panelRef} tabIndex={-1}>
-          {notice}
-          {nudge && nudgeInline && !chatOpen && !tourOpen && (
-            <div className={`fm-nudge is-inline is-${nudge.tone}`} role="status" aria-live="polite">
-              <p><strong><AiMark />{nudge.what}</strong><span>{nudge.why}</span></p>
-              <div>
-                <button className="fm-primary" onClick={() => { dismissNudge(); runBrief(nudge); }}>{nudge.todo}</button>
-                {nudge.ask && <button onClick={() => { dismissNudge(); askBrief(nudge); }}>{L("AI에게 묻기", "Ask the AI")}</button>}
-                <button className="fm-nudge-close" aria-label={L("알림 닫기", "Dismiss")} onClick={dismissNudge}><FarmIcon name="close" /></button>
-              </div>
-            </div>
-          )}
-          {!pending && unconfirmed.length > 0 && (
-            <section className="fm-pending-work" aria-label={L("변경 결과 확인 필요", "Change results to check")}>
-              <strong><FarmIcon name="warning" />{L(`변경 결과 확인 필요 ${unconfirmed.length}건`, `${unconfirmed.length} change result${unconfirmed.length === 1 ? "" : "s"} to check`)}</strong>
-              {unconfirmed.map(p => (
-                <button key={p.requestId} onClick={()=>setPending({...p,uncertain:true})}>
-                  {(() => { const name = actuatorForControl(snapshot?.actuators ?? [], p.draft.target, p.draft.zoneId)?.label; return L(`${name ?? "설비"}, ${zoneLabel(p.draft.zoneId)} 결과 확인`, `Check result: ${name ? term(name) : "Equipment"}, ${zoneLabel(p.draft.zoneId)}`); })()}
-                </button>
-              ))}
-            </section>
-          )}
-          {pending && (
-            <section
-              className="fm-confirm"
-              role="region"
-              aria-label={L("변경 내용 확인", "Review change")}
-              tabIndex={-1}
-              ref={(e) => {
-                if (e && !e.contains(document.activeElement)) e.focus();
-              }}
-            >
-              <small>{L("변경 내용 확인", "Review change")}</small>
-              <ModuleTag id="gate" live={pending.uncertain ? L("응답을 받지 못한 요청이라 같은 요청 번호로 결과만 다시 확인합니다. 새 명령은 만들지 않습니다.", "This request got no reply, so only its result is rechecked under the same request number. No new command is made.") : L("'변경 허용'을 누르는 순간 장치와 경보 상태를 다시 읽고, 이 화면을 연 뒤 달라졌으면 실행하지 않습니다.", "Pressing 'Allow change' rereads device and alert status. If anything changed since this screen opened, nothing runs.")} />
-              <h2>
-                {pending.uncertain
-                  ? L("반영 여부를 확인하고 있습니다", "Checking whether the change was applied")
-                  : L("이 내용으로 변경할까요?", "Apply this change?")}
-              </h2>
-              <h3>
-                {term(
-                  actuatorForControl(
-                    snapshot?.actuators ?? [],
-                    pending.draft.target,
-                    pending.draft.zoneId,
-                  )?.label,
-                )}
-              </h3>
-              <p>
-                {L("적용 범위", "Scope")}: {zoneLabel(pending.draft.zoneId)},{" "}
-                {
-                  r.layout?.devices.find((d) => d.zone_id === pending.draft.zoneId && (d.key === pending.draft.target || snapshot?.actuators.find(a=>a.key===d.key&&a.zoneId===d.zone_id)?.target===pending.draft.target))?.affected_bed_ids.length ?? L("범위 확인 필요", "scope to be confirmed")
-                }
-                {L("개 베드", " beds")}
-              </p>
-              <p className="fm-confirm-change">
-                {controlStateText(
-                  pending.draft.beforeState ?? L("미보고", "Not reported"),
-                  pending.draft.target,
-                )}{" "}
-                →{" "}
-                <strong>
-                  {controlValueText(pending.draft.value, pending.draft.target)}
-                </strong>
-              </p>
-              <p>{farmWords(pending.draft.rationale, zoneLabel)}</p>
-              {!pending.uncertain && <ControlPreviewBox farmId={r.farmId} draft={pending.draft} />}
-              {message && <p role="alert">{message}</p>}
-              <button
-                className="fm-primary"
-                disabled={executing}
-                onClick={() => void execute()}
-              >
-                {executing
-                  ? L("장치 응답 확인 중…", "Waiting for device reply…")
-                  : pending.uncertain
-                    ? L("같은 요청의 결과 다시 확인", "Recheck result of the same request")
-                    : L("변경 허용", "Allow change")}
-              </button>
-              <button
-                disabled={executing}
-                onClick={() => {
-                  if (!pending.uncertain)
-                    forgetControl(r.farmId, pending);
-                  setPending(null);
-                  void r.refreshRecords();
-                }}
-              >
-                {pending.uncertain ? L("기록에서 계속 확인", "Keep checking in records") : L("취소", "Cancel")}
-              </button>
-            </section>
-          )}
-
-            <>
-              <section
-                className="fm-tabpanel"
-                role="tabpanel"
-                id="panel-state"
-                aria-labelledby="tab-state"
-                hidden={tab !== "state"}
-              >
-                {(() => {
-                  // The AI's judgement for this place: its zone's items, and this bed's own.
-                  const here = brief.filter((i) => i.anchor && i.anchor.zoneId === selectedZone && (i.anchor.kind !== "bed" || i.anchor.bedId === bed?.id) && (i.anchor.kind !== "camera" || !i.anchor.bedId || i.anchor.bedId === bed?.id));
-                  return here.length > 0 && (
-                    <AiBrief
-                      compact
-                      title={L("AI 판단", "AI judgement")}
-                      items={here.slice(0, 2)}
-                      advice={advice}
-                      active={null}
-                      watched=""
-                      onHover={() => undefined}
-                      onGo={runBrief}
-                      onAsk={askBrief}
-                      onDraft={review}
-                      zoneLabel={zoneLabel}
-                      onOpenSources={setReader}
-                    />
-                  );
-                })()}
-                {(() => {
-                  // The camera watching this bed: its live picture and the AI's line, a tap away from the camera page.
-                  const feed = bed && stage !== "device" ? feeds.live?.find((f) => f.bed_id === bed.id) : undefined;
-                  return feed && <BedCamera farmId={r.farmId} feed={feed} onOpen={() => { setCameraFocus(feed.id); setView("camera"); }} />;
-                })()}
-                <div className="fm-key-grid" aria-label={L("주요 값", "Key readings")}>
-                  {keyReadings(metrics).map((m) => {
-                    const rowKey = `${m.key}:${m.zoneId}`;
-                    return (
-                      <KeyTile
-                        key={rowKey}
-                        metric={m}
-                        issue={observationIssue(m, r.connected)}
-                        threshold={thresholds.find((t) => t.metric === m.key)}
-                        samples={sparklineSamples(snapshot?.telemetryByZone ?? {}, m.zoneId ?? selectedZone, m.key, snapshot?.metrics ?? [])}
-                        grade={zoneAlerts.some((a) => a.kind === "sensor_health" && a.severity === "critical") ? "danger" : undefined}
-                        onOpen={() => {
-                          setReadingsOpen(true);
-                          setExpandedReading(rowKey);
-                          requestAnimationFrame(() => document.getElementById(`fm-reading-${rowKey}`)?.scrollIntoView({ block: "nearest" }));
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                {metrics.length > 0 && (
-                  <p className="fm-footnote">
-                    {selectedZone ? L(`${zoneLabel(selectedZone)} 공용 센서 값이며 베드별 실측이 아닙니다.`, `Shared sensor values for ${zoneLabel(selectedZone)}, not measured per bed.`) : L("농장 전체 값입니다.", "Values for the whole farm.")}
-                  </p>
-                )}
-                {(() => {
-                  const others = otherProblemReadings(metrics, keyReadings(metrics));
-                  return others.length > 0 && (
-                    <button
-                      className="fm-wide fm-other-problems"
-                      onClick={() => {
-                        const rowKey = `${others[0].key}:${others[0].zoneId}`;
-                        setReadingsOpen(true);
-                        setExpandedReading(rowKey);
-                        requestAnimationFrame(() => document.getElementById(`fm-reading-${rowKey}`)?.scrollIntoView({ block: "nearest" }));
-                      }}
-                    >
-                      <FarmIcon name="warning" />{L(`다른 값 확인 필요 ${others.length}개`, `${others.length} other reading${others.length === 1 ? "" : "s"} to check`)} <span>{others.map((m) => term(m.label)).slice(0, 2).join(", ")}{others.length > 2 ? L(" 외", " and more") : ""}</span>
-                    </button>
-                  );
-                })()}
-                <details className="fm-all-readings" open={readingsOpen} onToggle={(e) => setReadingsOpen(e.currentTarget.open)}>
-                  <summary>{L(`관측 전체 ${metrics.length}개, 추이와 기준`, `All readings (${metrics.length}), trends and ranges`)}</summary>
-                <StabilityLine metrics={metrics} thresholds={thresholds} />
-                <div className="fm-reading-grid" aria-label={L("관측 전체", "All readings")}>
-                  {[...metrics]
-                    .sort((a, b) => {
-                      const priority = (m: typeof a) =>
-                        observationProblem([m])
-                          ? 3
-                          : m.status === "critical"
-                            ? 4
-                            : m.status === "warning"
-                              ? 2
-                              : 0;
-                      return priority(b) - priority(a);
-                    })
-                    .map((m) => {
-                      const rowKey = `${m.key}:${m.zoneId}`;
-                      const zoneId = m.zoneId ?? selectedZone;
-                      const related = relatedDeviceTargets(m.key)
-                        .map((target) => actuatorForControl(snapshot?.actuators ?? [], target, zoneId))
-                        .filter((d): d is NonNullable<typeof d> => Boolean(d))
-                        .map((d) => {
-                          const key = `${d.zoneId}:${d.target ?? d.key}`;
-                          return { key, label: term(d.label), onOpen: () => { setDeviceFocus(`${key}#${Date.now()}`); open("devices"); } };
-                        });
-                      return (
-                        <ReadingRow
-                          key={rowKey}
-                          id={`fm-reading-${rowKey}`}
-                          metric={m}
-                          issue={observationIssue(m, r.connected)}
-                          threshold={thresholds.find((t) => t.metric === m.key)}
-                          samples={sparklineSamples(snapshot?.telemetryByZone ?? {}, zoneId, m.key, snapshot?.metrics ?? [])}
-                          expanded={expandedReading === rowKey}
-                          onToggle={() => setExpandedReading((v) => (v === rowKey ? null : rowKey))}
-                          relatedDevices={related}
-                          scopeLabel={L(`${zoneLabel(zoneId)} 공용 센서, 베드별 실측 아님`, `Shared ${zoneLabel(zoneId)} sensor, not per bed`)}
-                          extra={<MetricReferenceBox farmId={r.farmId} metricKey={m.key} hasFarmRange={!!thresholds.find((t) => t.metric === m.key)} onOpen={setReader} />}
-                        />
-                      );
-                    })}
-                </div>
-                </details>
-                {!metrics.length && <p>{L("아직 받은 값이 없습니다.", "No readings received yet.")}</p>}
-                <BalancePanel
-                  indicator={snapshot?.derivedIndicators.find((i) => i.zoneId === selectedZone)}
-                  zoneMetrics={metrics}
-                />
-                <details className="fm-trend-disclosure">
-                  <summary>{L("환경 추이", "Environment trends")}</summary>
-                  <Trend runtime={r} zone={selectedZone ?? undefined} />
-                </details>
-              </section>
-
-              <section
-                className="fm-tabpanel"
-                role="tabpanel"
-                id="panel-devices"
-                aria-labelledby="tab-devices"
-                hidden={tab !== "devices"}
-              >
-                {visited.includes("devices") && (
-                  <>
-                    {(() => {
-                      // Where the last change in this zone stands: device reply awaited (4),
-                      // device replied and recovery being watched (5), or recovered (done).
-                      // Only a recent approval counts, so an old record does not sit on
-                      // "회복 확인" all day.
-                      const recent = r.approvals
-                        .filter((a) => (!selectedZone || a.zoneId === selectedZone) && a.createdAtIso && Date.now() - Date.parse(a.createdAtIso) < 30 * 60 * 1000)
-                        .sort((a, b) => Date.parse(b.createdAtIso!) - Date.parse(a.createdAtIso!))[0];
-                      const outcome = recent?.verification?.outcome ?? (recent?.executionStatus === "applied_to_simulator" ? "device_applied" : null);
-                      const step = executing ? 3
-                        : pending ? (pending.uncertain ? 3 : 1)
-                        : outcome === "device_pending" ? 3
-                        : outcome === "device_applied" || outcome === "recovery_pending" || outcome === "unrecovered" ? 4
-                        : outcome === "resolved" ? 5
-                        : 0;
-                      // Nothing in progress: no strip. It appears once a change is being checked.
-                      if (step === 0) return null;
-                      const CONTROL_STEPS = controlSteps();
-                      return (
-                        <Steps
-                          label={L("설비 조절 순서", "Equipment adjustment steps")}
-                          items={CONTROL_STEPS}
-                          completed={step}
-                          active={step >= CONTROL_STEPS.length ? null : step}
-                          now={step >= CONTROL_STEPS.length ? L("회복 확인 완료. 기록 탭에 저장됨", "Recovery confirmed. Saved in Records.") : undefined}
-                        />
-                      );
-                    })()}
-                    <p className="fm-footnote">
-                      {L("설비는 구역 단위로 움직입니다. 변경 전에 함께 영향을 받는 베드를 확인하세요.", "Equipment runs per zone. Before a change, check which beds it also affects.")}
-                    </p>
-                    <details className="fm-control-note">
-                      <summary>{L("조절 메모 (선택)", "Adjustment note (optional)")}</summary>
-                      <label>{L("사유", "Reason")}<input value={controlNote} onChange={e=>setControlNote(e.target.value)} maxLength={500}/></label>
-                    </details>
-                    {stage === "device" && stageDevice && (() => {
-                      // The readings this device moves, so the effect of a change has somewhere to show.
-                      const related = metrics.filter((m) => relatedDeviceTargets(m.key).includes(stageDevice.target as never));
-                      return related.length > 0 && (
-                        <div className="fm-device-readings">
-                          <h3>{L(`${stageDevice.label}${josa(stageDevice.label, "과", "와")} 관련된 관측`, `Readings related to the ${term(stageDevice.label).toLowerCase()}`)}</h3>
-                          <div className="fm-key-grid">
-                            {related.slice(0, 2).map((m) => (
-                              <KeyTile
-                                key={m.key}
-                                metric={m}
-                                issue={observationIssue(m, r.connected)}
-                                threshold={thresholds.find((t) => t.metric === m.key)}
-                                samples={sparklineSamples(snapshot?.telemetryByZone ?? {}, m.zoneId ?? selectedZone, m.key, snapshot?.metrics ?? [])}
-                                onOpen={() => { setReadingsOpen(true); setExpandedReading(`${m.key}:${m.zoneId}`); open("state"); }}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    {snapshot?.actuators
-                      .filter((d) => !selectedZone || !d.zoneId || d.zoneId === selectedZone)
-                      .sort((a, b) => Number(`${b.zoneId}:${b.target ?? b.key}` === deviceStage) - Number(`${a.zoneId}:${a.target ?? a.key}` === deviceStage))
-                      .map((d, index) => {
-                        const deviceKey = `${d.zoneId}:${d.target ?? d.key}`;
-                        const focused = deviceFocus?.startsWith(`${deviceKey}#`) ?? false;
-                        // The device on the stage is already named in the panel head: its controls show without a fold.
-                        const onStage = stage === "device" && deviceKey === deviceStage;
-                        // The server's pause during a room-temperature sensor alert, else only the readings this device moves (control-gate.ts).
-                        // An alert without a zone counts for zone A, as the server counts it.
-                        const hold = d.capability?.action === "recalibrate_air_temperature_sensor" ? null : controlHold(d.target, snapshot.metrics.filter((m) => m.zoneId === d.zoneId), snapshot.alerts.filter((a) => (a.zoneId ?? "zone-a") === d.zoneId), r.connected);
-                        const body = (
-                          <>
-                          <RepairControl farmId={r.farmId} instanceId={`${d.zoneId}:${d.target??d.key}`} label={`${zoneLabel(d.zoneId)}, ${term(d.label)}`} fault={d.health==="fault"} onChanged={r.refresh} />
-                          <DeviceControl
-                            device={d}
-                            bare={onStage}
-                            stateText={d.target === "air_temperature_sensor_reset" ? deviceStateText(d) : undefined}
-                            scope={(() => { const n = r.layout?.devices.find((x) => x.key === d.key && x.zone_id === d.zoneId)?.affected_bed_ids.length ?? 0; return L(`${zoneLabel(d.zoneId)}, ${n}개 베드`, `${zoneLabel(d.zoneId)}, ${n} bed${n === 1 ? "" : "s"}`); })()}
-                            progress={progress[d.key]}
-                            disabled={!r.connected || !snapshot.operationalControlAllowed || !d.zoneId || !!hold}
-                            disabledReason={
-                              !r.connected ? L("관측 연결을 먼저 확인하세요.", "Check the sensor connection first.")
-                              : !snapshot.operationalControlAllowed ? L("현재 입력 상태에서는 조절을 허용하지 않습니다.", "Adjustment is not allowed in the current input mode.")
-                              : hold?.zoneWide ? L(`${zoneLabel(d.zoneId)} 재배실 온도 센서 이상 경보가 켜져 있어, 경보가 풀릴 때까지 이 구역 설비 조작을 멈춥니다. 센서 재보정은 할 수 있습니다.`, `A room-temperature sensor alert is active in ${zoneLabel(d.zoneId)}, so its equipment stays paused until the alert clears. The sensor can still be recalibrated.`)
-                              : hold?.metric ? L(`${zoneLabel(d.zoneId)} ${term(hold.metric.label)} 값이 '${hold.issue}' 상태라 이 설비 변경을 잠시 막습니다. 센서를 점검하면 다시 열립니다.`, `${zoneLabel(d.zoneId)} ${term(hold.metric.label)} reads "${hold.issue}", so changes to this device are on hold until the sensor is checked.`)
-                              : hold ? L(`${zoneLabel(d.zoneId)}에서 받은 관측이 없어 이 설비 변경을 잠시 막습니다.`, `No readings from ${zoneLabel(d.zoneId)}, so changes to this device are on hold.`)
-                              : undefined
-                            }
-                            onReview={(v) => {
-                              try {
-                                review({...manualDraft(d, v), rationale: controlNote.trim() || "운영자가 선택한 설비 조절"});
-                              } catch (e) {
-                                setMessage(String(e));
-                              }
-                            }}
-                          />
-                          <details className="fm-device-detail">
-                            <summary>{L("장치 상세", "Device detail")}</summary>
-                            <p>
-                              {L("요청", "Requested")} {operationalStateText(d.desiredValue ?? L("미보고", "Not reported"))} / {L("보고", "Reported")}{" "}
-                              {operationalStateText(d.reportedValue ?? L("미보고", "Not reported"))} / {L("실제 출력", "Actual output")}{" "}
-                              {operationalStateText(d.effectiveValue ?? L("미보고", "Not reported"))}
-                            </p>
-                            <small>{formatSensorUpdateTime(d.feedbackAt ?? null)}</small>
-                          </details>
-                          </>
-                        );
-                        if (onStage) return <section key={deviceKey} className="fm-equipment is-stage" data-focused>{body}</section>;
-                        return (
-                          <Fragment key={focused ? deviceFocus! : deviceKey}>
-                            {stage === "device" && index === 1 && <h3 className="fm-subhead">{L("같은 구역 다른 설비", "Other equipment in this zone")}</h3>}
-                            <details className="fm-equipment" data-focused={focused || undefined} open={focused || undefined}>
-                              <summary>
-                                {term(d.label)}
-                                <em className={d.health === "fault" || (d.target === "air_temperature_sensor_reset" && sensorSuspect(d.zoneId)) ? "warn" : ""}>
-                                  {deviceStateText(d)}
-                                </em>
-                              </summary>
-                              {body}
-                            </details>
-                          </Fragment>
-                        );
-                      })}
-                    {!snapshot?.actuators.length && <p>{L("연결된 설비 정보를 기다리고 있습니다.", "Waiting for connected equipment information.")}</p>}
-                  </>
-                )}
-              </section>
-
-              <section
-                className="fm-tabpanel"
-                role="tabpanel"
-                id="panel-crop"
-                aria-labelledby="tab-crop"
-                hidden={tab !== "crop"}
-              >
-                {visited.includes("crop") && (
-                  <>
-                    {cycle && <HarvestTimeline cycle={cycle} />}
-                    {selection ? (
-                      <CropEditor
-                        key={selectionKey(selection)}
-                        farm={farm}
-                        selection={selection}
-                        cycle={cycle}
-                        layout={r.layout}
-                        cycles={r.cycles}
-                        onSave={r.refreshCrops}
-                      />
-                    ) : (
-                      <p className="fm-hint">{L("베드와 단을 선택하면 재배·수확을 기록할 수 있습니다.", "Select a bed and tier to record crops and harvests.")}</p>
-                    )}
-                    {selection && r.layout && (
-                      <details className="fm-helper">
-                        <summary><AiMark />{L("말로 기록", "Record by speaking")}</summary>
-                        <SpeakRecord bare farmId={r.farmId} layout={r.layout} cycles={r.cycles} bedId={selection.bedId} tier={selection.tier} allowRemote={privateRemote} onSaved={r.refreshCrops} />
-                      </details>
-                    )}
-                    {cycle && <HarvestGuideBox key={cycle.id} farmId={r.farmId} cycleId={cycle.id} onOpen={setReader} />}
-                    <details className="fm-schedule-list">
-                      <summary>{L(`수확 일정 (${plannedHarvests(r.cycles).length}건)`, `Harvest schedule (${plannedHarvests(r.cycles).length})`)}</summary>
-                      {plannedHarvests(r.cycles).map((c) => (
-                        <button
-                          className="fm-schedule"
-                          key={c.id}
-                          onClick={() => {
-                            choose({ bedId: c.bed_id, tier: c.tier });
-                            open("crop");
-                          }}
-                        >
-                          <strong>
-                            {(() => { const b = r.layout?.beds.find((x) => x.id === c.bed_id)?.label ?? ""; return L(`${b}, ${c.tier}단, ${c.crop}`, `${place(b)}, tier ${c.tier}, ${term(c.crop)}`); })()}
-                          </strong>
-                          <span>
-                            {c.planned_harvest_from}
-                            {c.planned_harvest_to ? ` ~ ${c.planned_harvest_to}` : ""}{L(`, 남은 ${c.remaining_count}주`, `, ${c.remaining_count} plants left`)}
-                          </span>
-                          <small>{(() => {const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);return (c.planned_harvest_to??c.planned_harvest_from??"")<today?L("예정일 경과. 현장 확인 필요", "Past planned date. Check on site"):c.planned_harvest_from===today?L("오늘 예정", "Planned today"):(c.planned_harvest_from??"")<today?L("수확 예정 기간", "In harvest window"):L("다가오는 일정", "Upcoming");})()}</small>
-                        </button>
-                      ))}
-                      {!plannedHarvests(r.cycles).length && (
-                        <p>{L("수확 예정일이 등록된 재배가 없습니다.", "No crops have a planned harvest date.")}</p>
-                      )}
-                      {r.cycles.filter((c) => c.status === "growing" && !c.planned_harvest_from).length > 0 && (
-                        <>
-                          <h4>{L("예정일 미등록", "No planned date")}</h4>
-                          {r.cycles
-                            .filter((c) => c.status === "growing" && !c.planned_harvest_from)
-                            .map((c) => (
-                              <button
-                                className="fm-schedule"
-                                key={c.id}
-                                onClick={() => {
-                                  choose({ bedId: c.bed_id, tier: c.tier });
-                                  open("crop");
-                                }}
-                              >
-                                <strong>
-                                  {(() => { const b = r.layout?.beds.find((x) => x.id === c.bed_id)?.label ?? ""; return L(`${b}, ${c.tier}단, ${c.crop}`, `${place(b)}, tier ${c.tier}, ${term(c.crop)}`); })()}
-                                </strong>
-                                <small>{L("수확 예정일 미등록", "Harvest date not registered")}</small>
-                              </button>
-                            ))}
-                        </>
-                      )}
-                    </details>
-                  </>
-                )}
-              </section>
-
-              <section
-                className="fm-tabpanel"
-                role="tabpanel"
-                id="panel-records"
-                aria-labelledby="tab-records"
-                hidden={tab !== "records"}
-              >
-                {visited.includes("records") && (
-                  <>
-                    <div className="fm-section-head">
-                      <h3>{selectedZone ? L(`${zoneLabel(selectedZone)} 기록`, `${zoneLabel(selectedZone)} records`) : L("농장 전체 기록", "Whole farm records")}</h3>
-                      {selectedZone && (
-                        <button onClick={() => {setSelection(null);setZoneFocus(null);}}>{L("전체 보기", "View all")}</button>
-                      )}
-                    </div>
-                    {r.cases
-                      .filter((c) => !selectedZone || !c.zoneId || c.zoneId === selectedZone)
-                      .map((c) => (
-                        <CaseCard key={c.id} record={c} farmId={r.farmId} />
-                      ))}
-                    {!r.cases.length && <p>{L("아직 경보 처리 기록이 없습니다.", "No alert handling records yet.")}</p>}
-                    {r.approvals.filter((a) => !selectedZone || a.zoneId === selectedZone).length > 0 && (
-                      <details className="fm-approval-list">
-                        <summary>{L("설비 조절 결과", "Equipment adjustment results")}</summary>
-                        {r.approvals
-                          .filter((a) => !selectedZone || a.zoneId === selectedZone)
-                          .map((a) => (
-                            <article className="fm-case" key={a.id}>
-                              <small>{a.createdAtIso ? formatSensorUpdateTime(a.createdAtIso) : a.createdAt}</small>
-                              <strong>{term(a.device)}</strong>
-                              <p>
-                                {L(`변경값 ${a.requestedValue}, ${zoneLabel(a.zoneId)}`, `Set to ${a.requestedValue}, ${zoneLabel(a.zoneId)}`)}
-                              </p>
-                              <p>
-                                {a.verification?.outcome === "resolved"
-                                  ? L("장치 반영과 환경 회복 확인", "Device change and recovery confirmed")
-                                  : a.executionStatus === "applied_to_simulator"
-                                    ? L("장치 응답 확인. 환경 회복과 구분", "Device replied. Recovery is tracked separately")
-                                    : a.status === "failed"
-                                      ? L("변경 결과 확인 필요", "Change result needs checking")
-                                      : L("장치 응답 확인 중", "Waiting for device reply")}
-                              </p>
-                              <small>{a.verification?.detail ?? a.failureReason ?? ""}</small>
-                              {a.executionStatus === "applied_to_simulator" && (a.executedAt ?? a.createdAtIso) && a.zoneId && seriesForTarget(a.target).slice(0, 1).map((s) => (
-                                <EffectChart key={s.field} points={snapshot?.telemetryByZone[a.zoneId!] ?? []} at={(a.executedAt ?? a.createdAtIso)!} field={s.field} label={s.label} unit={s.unit} />
-                              ))}
-                            </article>
-                          ))}
-                      </details>
-                    )}
-                    <RecentWork
-                      runtime={r}
-                      showPending={false}
-                      onResume={p => setPending({ ...p, uncertain: true })}
-                    />
-                  </>
-                )}
-              </section>
-            </>
-        </div>
-      </aside>
-      {/* The advisor is one tap away on every screen, and speaks up when something may have been missed. */}
-      {tourOpen && <Tutorial onClose={() => { setTourOpen(false); setTourSeen(true); }} />}
-      {nudge && !chatOpen && !tourOpen && !nudgeInline && (
-        <div className={`fm-nudge is-${nudge.tone}`} role="status" aria-live="polite">
-          <p><strong><AiMark />{nudge.what}</strong><span>{nudge.why}</span></p>
-          <div>
-            {nudge.ask && <button className="fm-primary" onClick={() => { dismissNudge(); askBrief(nudge); }}>{L("AI에게 묻기", "Ask the AI")}</button>}
-            <button className={nudge.ask ? undefined : "fm-primary"} onClick={() => { dismissNudge(); runBrief(nudge); }}>{nudge.todo}</button>
-            <button className="fm-nudge-close" aria-label={L("알림 닫기", "Dismiss")} onClick={dismissNudge}><FarmIcon name="close" /></button>
-          </div>
-        </div>
-      )}
-      <button ref={chatTrigger} className={`fm-fab ${chatOpen ? "is-open" : ""}`} aria-expanded={chatOpen} aria-controls="farm-chat" onClick={() => (chatOpen ? closeChat() : open("advisor"))} title={L("AI 농장 상담", "AI farm advisor")}>
-        <FarmIcon name={chatOpen ? "close" : "advisor"} />
-        <span>{chatOpen ? L("닫기", "Close") : L("AI 상담", "Ask AI")}</span>
-        {nudge && !chatOpen && !tourOpen && <i className="fm-fab-dot" aria-hidden="true" />}
-      </button>
-      <ChatPanel
+        privateRemote={privateRemote}
+        go={go}
+      />}
+      </Guard>
+      {tourOpen && <Guard name={L("사용법", "The tour")} at="tour" onShut={() => { setTourOpen(false); setTourSeen(true); }}><Coming fallback={null}><Tutorial onClose={() => { setTourOpen(false); setTourSeen(true); }} /></Coming></Guard>}
+      <Guard name={L("AI 상담", "The AI advisor")} at={String(chatOpen)} quiet={!chatOpen}>
+      <Coming fallback={chatOpen && <section id="farm-chat" className="fm-chat" aria-label={L("AI 상담", "Ask AI")}><p className="con-empty" role="status">{L("상담을 여는 중", "Opening the advisor")}</p></section>}>
+      {(chatOpen || step > 2) && <ChatPanel
         open={chatOpen}
+        whole={narrow}
         chatRef={chatRef}
         onClose={closeChat}
         label={label}
@@ -2072,21 +1962,24 @@ export function FarmerWorkspace({
         focusResponseId={focusAnswer}
         busy={r.busy}
         sending={sending}
-        error={r.error || message}
+        error={r.error || chatError}
+        unread={r.unreadAnswer}
+        live={{ snapshot, connected: r.connected }}
+        placeOf={turnPlace}
         suggestions={suggestions}
-        questionLabel={(q) => suggestions.find((s) => s.question === q)?.label ?? (lang !== "ko" ? brief.find((i) => i.ask === q)?.what : undefined) ?? q}
+        questionLabel={questionLabel}
         question={question}
         setQuestion={setQuestion}
-        onAsk={(q) => ask(q)}
-        onReview={review}
+        onAsk={sendQuestion}
+        onReview={reviewAt}
         onRecheck={(responseId) => {
-          setMessage("");
-          void r.recheck(responseId).catch((e) => setMessage(String(e.message)));
+          setChatError("");
+          void r.recheck(responseId).catch((e) => setChatError(String(e.message)));
         }}
         zoneLabel={zoneLabel}
         lang={lang}
         farmConsent={privateRemote}
-        onOpenSettings={() => { setChatOpen(false); setView("settings"); }}
+        onOpenSettings={() => { if (!wide) setChatOpen(false); openSection("settings"); }}
         onOpenLibrary={() => openLibrary()}
         onOpenSource={setReader}
         sources={sources}
@@ -2094,117 +1987,53 @@ export function FarmerWorkspace({
         setSourceIds={setSourceIds}
         loadSources={() => void loadSources()}
         sourceLoading={sourceLoading}
-      />
+      />}
+      </Coming>
+      </Guard>
+      {screen && r.layout && view === "wall" && (
+        <Guard name={L("벽걸이 화면", "The wall screen")} whole onLeave={goMain}>
+          <Coming fallback={null}><Wall {...screen} recordsState={r.recordsState} /></Coming>
+        </Guard>
+      )}
+      <Guard
+        name={alarmsOpen ? L("경보 목록", "The alert list") : keysOpen ? L("단축키 창", "The shortcut window") : L("찾기 창", "The search window")}
+        at={`${finderOpen}|${keysOpen}|${alarmsOpen}`}
+        onShut={() => { setFinderOpen(false); setKeysOpen(false); setAlarmsOpen(false); }}
+      >
+      {finderOpen && <Coming fallback={null}><Finder {...findable} commands={commands} onClose={() => setFinderOpen(false)} /></Coming>}
+      {keysOpen && <Coming fallback={null}><ShortcutHelp onClose={() => setKeysOpen(false)} /></Coming>}
+      {screen && alarmsOpen && (
+        <Coming fallback={null}>
+          <AlarmDesk
+            {...screen}
+            onClose={() => setAlarmsOpen(false)}
+            onAcknowledge={acknowledgeAlert}
+            onGo={(alert) => { setAlarmsOpen(false); const item = brief.find((i) => i.alertId === alert.id); if (item) runBrief(item); else if (alert.zoneId) selectZone(alert.zoneId); }}
+          />
+        </Coming>
+      )}
+      </Guard>
+      {narrow && (
+        <TabBar
+          items={navItems}
+          view={barView}
+          onView={(next) => (next === "library" ? openLibrary() : openSection(next))}
+          chatOpen={chatOpen}
+          onChat={() => (reader ? setReader(null) : chatOpen ? closeChat() : open("advisor"))}
+          onSettings={() => openSection("settings")}
+          onHelp={startTour}
+          onHome={onHome}
+        />
+      )}
       {reader && (
-        <DocReader
+        <Guard name={L("원문 창", "The source window")} at={reader.passages[0]?.documentId} onShut={() => setReader(null)}><Coming fallback={null}><DocReader
           farmId={r.farmId}
           target={reader}
           beside={chatOpen && !narrow}
           onClose={() => setReader(null)}
           onOpenLibrary={(documentId, quote) => openLibrary(documentId, quote)}
-        />
+        /></Coming></Guard>
       )}
-    </main>
-  );
-}
-function Trend({ runtime: r, zone }: { runtime: FarmRuntime; zone?: string }) {
-  const options = [
-    ["rootZoneTemperature", "근권 온도", "°C"],
-    ["temperature", "기온", "°C"],
-    ["humidity", "습도", "%"],
-    ["ec", "EC", "dS/m"],
-    ["substrateMoisture", "배지 수분", "%"],
-    ["irrigationFlow", "관수 유량", "L/min"],
-  ] as const;
-  const [key, setKey] = useState<string>("rootZoneTemperature");
-  const points = zone ? (r.snapshot?.telemetryByZone[zone] ?? []) : [];
-  if (!points.length) return <p>{L("이 구역의 추이 기록이 없습니다.", "No trend records for this zone.")}</p>;
-  const option = options.find((o) => o[0] === key)!;
-  const optionName = term(option[1]);
-  const values = points.map((p) => p[option[0]]),
-    min = Math.min(...values),
-    max = Math.max(...values);
-  return (
-    <figure className="fm-trend">
-      <label>
-        {L("환경 추이", "Environment trends")}
-        <select value={key} onChange={(e) => setKey(e.target.value)}>
-          {options.map((o) => (
-            <option key={o[0]} value={o[0]}>
-              {term(o[1])}
-            </option>
-          ))}
-        </select>
-      </label>
-      <svg viewBox="0 0 300 100" role="img" aria-label={L(`${optionName} 추이`, `${optionName} trend`)}>
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          points={values
-            .map(
-              (v, i) =>
-                `${(i / Math.max(1, values.length - 1)) * 300},${90 - ((v - min) / Math.max(1, max - min)) * 80}`,
-            )
-            .join(" ")}
-        />
-      </svg>
-      <figcaption>
-        {optionName} / {min.toFixed(1)}–{max.toFixed(1)} {option[2]}
-      </figcaption>
-      <small>
-        {points[0].time} – {points[points.length - 1].time}
-      </small>
-    </figure>
-  );
-}
-
-function CaseCard({
-  record: c,
-  farmId,
-}: {
-  record: OperationCase;
-  farmId: Farm["id"];
-}) {
-  const [error, setError] = useState("");
-  async function download() {
-    try {
-      const csv = await getOperationCaseCsv(farmId, c.incidentId),
-        url = URL.createObjectURL(
-          new Blob([csv], { type: "text/csv;charset=utf-8" }),
-        );
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `operation-${c.incidentId}.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) {
-      setError(String(e));
-    }
-  }
-  return (
-    <article className="fm-case">
-      <small>{L(operationCaseStatusLabel(c.status), ({ needs_action: "Needs a look", awaiting_approval: "Waiting for approval", monitoring: "Watching recovery", resolved: "Resolved", handoff: "On-site check needed" } as const)[c.status])}</small>
-      <strong>{backendText(c.title)}</strong>
-      <p>{c.status === "needs_action" ? L("해당 구역의 관측과 설비 출력을 확인하세요. 직접 조절하거나 AI 자문을 이용할 수 있습니다.", "Check this zone's readings and equipment output. You can adjust directly or ask the AI advisor.") : backendText(operationCaseSummary(c))}</p>
-      <ol className="fm-progress">
-        {operationCaseProgress(c).map((s) => (
-          <li key={s.id} className={s.state}>
-            {L(s.label, ({ "감지": "Detected", "확인": "Checked", "장치 조정": "Device change", "처리": "Handled", "정상 회복": "Recovered", "현장 점검": "On-site check", "회복": "Recovery" } as Record<string, string>)[s.label] ?? s.label)}
-          </li>
-        ))}
-      </ol>
-      <details>
-        <summary>{L("처리 과정과 근거", "Process and evidence")}</summary>
-        {c.timeline.map((t) => (
-          <p key={t.id}>
-            {backendText(t.title)}. {backendText(t.detail)}
-            <small>{formatSensorUpdateTime(t.occurredAt)}</small>
-          </p>
-        ))}
-        <button onClick={() => void download()}>{L("기록 내려받기", "Download record")}</button>
-      </details>
-      {error && <p role="alert">{error}</p>}
-    </article>
+    </div>
   );
 }

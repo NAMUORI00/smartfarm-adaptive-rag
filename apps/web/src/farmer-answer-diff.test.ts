@@ -43,9 +43,9 @@ test("rechecked units with identical wording are reported honestly", () => {
 });
 
 test("the sources line names at most two titles and counts the rest", () => {
-  assert.equal(sourcesLine([]), "근거: 관측만 사용");
-  assert.equal(sourcesLine(["고추냉이 재배 기준"]), "근거: 고추냉이 재배 기준");
-  assert.equal(sourcesLine(["a", "b", "c", "d"]), "근거: a, b 외 2");
+  assert.equal(sourcesLine([]), "측정값만 사용");
+  assert.equal(sourcesLine(["고추냉이 재배 기준"]), "고추냉이 재배 기준");
+  assert.equal(sourcesLine(["a", "b", "c", "d"]), "a, b 외 2건");
 });
 
 test("without a declaration, differing text marks the unit as rechecked and changed", () => {
@@ -78,8 +78,8 @@ test("retrieval summary speaks in farmer words and accepts both channel formats"
     assistantMessage: { id: "a", role: "assistant", content: "x", createdAt: "", searchPath: ["Dense", "Sparse"] },
   });
   assert.equal(retrievalSummary(withSources), "자료 2개, 의미 검색 + 낱말 검색 + 관계 근거");
-  assert.equal(retrievalSummary(turn("r7", null)), "참고 자료 없음. 관측만 사용");
-  assert.equal(unitLabel("evidence"), "관측 근거");
+  assert.equal(retrievalSummary(turn("r7", null)), "참고 자료 없음. 측정값만 사용");
+  assert.equal(unitLabel("evidence"), "읽은 측정값");
 });
 
 test("in English the answer meta lines are English", () => {
@@ -91,8 +91,9 @@ test("in English the answer meta lines are English", () => {
     assert.equal(revisionSummary(rev), "After the status change, 2 of 3 parts were rechecked and 1 revised.");
     assert.equal(revisionTally(rev), "2 rechecked / 1 revised / round 1");
     assert.equal(unitLabel("state"), "Status");
-    assert.equal(sourcesLine(["a", "b", "c"]), "Sources: a, b and 1 more");
     assert.equal(retrievalSummary(turn("r7", null)), "No sources. Readings only");
+    assert.equal(sourcesLine(["a", "b", "c"]), "a, b and 1 more");
+    assert.equal(sourcesLine([]), "Readings only");
   } finally {
     setLang("ko");
   }

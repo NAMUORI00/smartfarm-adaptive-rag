@@ -182,7 +182,7 @@ flowchart LR
 ![선택적 답변 수정 예: 근권 온도가 18 °C에서 22 °C로 바뀌면 세 부분 중 두 부분만 수정](images/study-revision-flow.png)
 
 - 현재 상태를 묻는 질문은 정상 범위 안의 작은 흔들림을 무시하고 범위 이탈, 품질 이상, 5분이 지난 관측, 장치와 경보 변화만 비교합니다. 재배 지식을 묻는 질문은 센서 값의 흔들림을 따라가지 않습니다.
-- 다른 구역의 변화는 답에 영향을 주지 않습니다(그림의 "B구역 값이 바뀌었다면 0/3"). 한 번 고친 뒤에도 값이 계속 바뀌면 고쳐 쓰지 않고 새로 질문하도록 안내합니다.
+- 다른 구역의 변화는 답에 영향을 주지 않습니다(그림의 '갱신된 답변' 표에서 B구역 열이 모두 '그대로'). 한 번 고친 뒤에도 값이 계속 바뀌면 고쳐 쓰지 않고 새로 질문하도록 안내합니다.
 - 테스트는 [`test_answer_review_core.py`](../services/api/tests/test_answer_review_core.py)에 있습니다. 이 코드는 제품에 쓰는 구조화 규칙이고, 자유 형식 LLM 문장을 부분 수정하는 성능을 검증한 것은 아닙니다.
 
 ### 4. 운영 대시보드
@@ -191,10 +191,12 @@ flowchart LR
 
 | 구성 | 위치 | 내용 |
 |---|---|---|
-| 농부 화면 | [`FarmerWorkspace.tsx`](../apps/web/src/farmer/FarmerWorkspace.tsx) | 배치도, 오른쪽 패널, 상담 창, 카메라, 자료실을 한 화면 흐름으로 연결 |
-| 2D 배치도 | [`FarmPlan.tsx`](../apps/web/src/farmer/FarmPlan.tsx) | SVG 온실 평면, 설비 상태와 배관 흐름, AI 우선순위 표시 |
-| 3D 모형 | [`FarmMap.tsx`](../apps/web/src/farmer/FarmMap.tsx), [`farm-models.ts`](../apps/web/src/farmer/farm-models.ts) | glTF 온실 모형(베드 18개 × 4단)과 코드로 만든 설비 모형. 장치 보고값에 따라 움직임 |
-| AI 브리핑 | [`ai-brief.ts`](../apps/web/src/farmer/ai-brief.ts) | 경보, 센서 교차 확인, 설비 보고, 카메라 기록, 재배 일정을 묶어 먼저 볼 곳의 순위를 정함 |
+| 화면 틀 | [`FarmerWorkspace.tsx`](../apps/web/src/farmer/FarmerWorkspace.tsx), [`route.ts`](../apps/web/src/farmer/console/route.ts) | 농장 값과 기록을 받아 화면 일곱 곳과 작업 패널, 상담 창에 나눠 줌. 보고 있는 자리가 주소에 남아 링크와 뒤로 가기로 다시 열림 |
+| 현황 | [`Readouts.tsx`](../apps/web/src/farmer/console/Readouts.tsx), [`Plan.tsx`](../apps/web/src/farmer/console/Plan.tsx) | 구역 계측표와 SVG 온실 배치도. 정상은 회색으로 두고 색은 경보와 고른 것에만 씀 |
+| 환경, 설비, 재배 | [`Climate.tsx`](../apps/web/src/farmer/console/Climate.tsx), [`Equipment.tsx`](../apps/web/src/farmer/console/Equipment.tsx), [`Crops.tsx`](../apps/web/src/farmer/console/Crops.tsx) | 두 구역의 추이와 재배 기준, 양액과 공기의 설비 계통도, 재배대와 수확 일정 |
+| 경보와 기록 | [`incidents.ts`](../apps/web/src/farmer/console/incidents.ts), [`EventBook.tsx`](../apps/web/src/farmer/console/EventBook.tsx) | 같은 고장에서 나온 감지를 한 건으로 묶고, 경보와 설비 변경과 재배 작업을 시간순 기록 하나로 모음 |
+| 3D 모형 | [`FarmModel.tsx`](../apps/web/src/farmer/FarmModel.tsx), [`FarmBench.tsx`](../apps/web/src/farmer/FarmBench.tsx), [`model/`](../apps/web/src/farmer/model) | 온실, 재배대(베드 18개 × 4단), 고추냉이, 설비 일곱 가지와 센서를 모두 코드로 그림(모형 파일 없음). 장치 보고값에 따라 움직임 |
+| AI 브리핑과 인수인계 | [`ai-brief.ts`](../apps/web/src/farmer/ai-brief.ts), [`handover-record.ts`](../apps/web/src/farmer/console/handover-record.ts) | 경보, 센서 교차 확인, 설비 보고, 카메라 기록, 재배 일정을 묶어 먼저 볼 곳의 순위를 정하고, 근무 한 번의 일을 인수인계 한 장으로 정리 |
 | 기록 재생 | [`replay.ts`](../apps/web/src/demo/replay.ts) | `VITE_DEMO_STATIC=1`로 빌드하면 API 요청을 모두 기록으로 답함. 기록 시각은 지금으로 옮기고 실시간 값은 10분 기록을 반복 |
 
 데모 기록과 GitHub Pages 배포는 [`demo`](https://github.com/NAMUORI00/smartfarm-adaptive-rag/tree/demo) 브랜치에 있습니다. 기록할 때 실제로 물어본 추천 질문과 카메라 판독, 연구 흐름 실행만 답이 나오고, 그 밖의 질문에는 기록에 없다는 안내가 나옵니다. 설비 조절과 카메라 확인 기록 닫기는 그 브라우저 안에서만 반영됩니다.

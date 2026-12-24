@@ -1,0 +1,251 @@
+/* Crops: the racks from the side, the harvest schedule, and the ledger.
+   Green is the crop. Amber is a harvest past its dates and nothing else here.
+   Blue is what the pointer or the keyboard is on. */
+.con-crops .con-body { background: var(--paper); }
+.con .con-crops .con-empty { padding-inline: 20px; }
+.con .con-crops-plain { color: var(--muted); }
+.con .con-crops-none { margin: 0; padding: 8px 20px 16px; color: var(--muted); }
+.con .con-tag.con-crops-open { background: var(--paper-3); color: var(--ink); }
+
+/* Readings have stopped: what was drawn from the last records fades, the words stay readable. */
+.con-crops.is-stale :is(.con-crops-draw, .con-crops-grown, .con-crops-late, .con-crops-cut) { opacity: 0.55; }
+.con-crops.is-stale .con-crops-table b { color: var(--muted); font-weight: 600; }
+
+.con .con-crops-due { font-size: var(--fs-1); }
+
+/* ------------------------------------------------------------- racks */
+.con-crops-split { display: grid; min-height: 100%; background: var(--paper); }
+.con-crops-split > aside { display: grid; align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); }
+.con-crops-split.is-beside > aside { grid-template-columns: minmax(0, 1fr); border-top: 0; border-left: 1px solid var(--line-strong); }
+.con-crops-racks { position: relative; min-width: 0; padding: 0 16px 10px 20px; background: var(--stage); }
+/* A long list of harvests scrolls beside the racks and leaves them standing. */
+.con-crops-split.is-beside > .con-crops-racks { position: sticky; top: 0; align-self: start; }
+.con-crops-split.is-beside { background: var(--stage); }
+.con-crops-split.is-beside > aside { background: var(--paper); }
+.con-crops-zone > header { display: flex; align-items: center; gap: 0 12px; height: 46px; color: var(--stage-muted); font-size: var(--fs-1); }
+.con .con-crops-zone h3 { flex: none; margin: 0; padding: 3px 8px; white-space: nowrap; background: var(--stage-run); color: var(--stage-on-run); font-size: var(--fs-1); font-weight: 700; line-height: 17px; }
+.con .con-crops-size { display: flex; align-items: center; gap: 6px 14px; margin: 0 0 0 auto; color: var(--stage-muted); font-size: var(--fs-1); }
+.con-crops-size span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.con .con-crops-size.is-bars { flex-wrap: wrap; gap: 2px 14px; margin: -2px 0 12px; }
+.con-crops-size i { width: 20px; height: 6px; }
+
+.con-crops-sheet { position: relative; }
+.con-crops-draw { position: absolute; inset: 0; pointer-events: none; }
+.con-crops-back { fill: var(--stage-fill); }
+.con-crops-lit { fill: var(--stage-on); }
+.con-crops-post { fill: var(--stage-fill); stroke: var(--stage-line); stroke-width: 1; }
+.con-crops-beam { fill: var(--stage-fill); stroke: var(--stage-line); stroke-width: 1; }
+.con-crops-rail { stroke: var(--stage-line); stroke-width: 1; }
+.con-crops-foot { stroke: var(--stage-line); stroke-width: 2; }
+.con-crops-rack.is-planted :is(.con-crops-post, .con-crops-beam, .con-crops-rail, .con-crops-foot) { stroke: var(--stage-muted); }
+.con-crops-floor { stroke: var(--stage-ink); stroke-width: 1; }
+.con-crops-bag { fill: var(--stage-fill-2); stroke: var(--stage-muted); stroke-width: 1; }
+.con-crops-stem { fill: none; stroke: var(--stage-ok); stroke-width: 0.8; }
+/* The outline goes under the fill, so leaves that meet read as one canopy. */
+.con-crops-leaf { fill: var(--stage-crop); stroke: var(--stage-ok); stroke-width: 1.6; paint-order: stroke; }
+.is-measured > .con-crops-leaf { fill: var(--stage-ok); }
+
+.con-crops-beds, .con-crops-shelf { position: absolute; left: 0; right: 0; }
+.con-crops-beds { top: 0; }
+.con-crops-beds > [style] { position: absolute; bottom: 7px; padding-left: 1px; color: var(--stage-muted); font-size: var(--fs-2); font-weight: 600; line-height: 1.2; }
+.con-crops-beds > .is-planted { color: var(--stage-ink); font-weight: 700; }
+.con-crops-shelf > [role="rowheader"] { position: absolute; left: 0; bottom: 4px; color: var(--stage-muted); font-size: var(--fs-1); }
+.con-crops-shelf > [role="gridcell"] { position: absolute; top: 0; bottom: 0; }
+.con .con-crops-tier { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; width: 100%; height: 100%; min-height: 0; padding: 4px 7px 0; border-radius: 0; background: none; font-size: var(--fs-1); font-weight: 400; line-height: 17px; text-align: left; }
+.con .con-crops-tier:hover:not(:disabled) { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.con .con-crops-tier:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.con-crops-tier > span:not(.con-crops-bare) { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--stage-muted); white-space: nowrap; }
+.con-crops-tier b { overflow: hidden; color: var(--stage-ink); font-weight: 700; text-overflow: ellipsis; }
+.con-crops-tier i { flex: none; color: var(--stage-ink); font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.con-crops-tier em { font-style: normal; }
+.con .con-crops-flag { padding: 0 5px; background: var(--stage-fill); box-shadow: inset 0 0 0 1px var(--stage-line); color: var(--stage-ink); font-size: var(--fs-1); font-style: normal; font-weight: 600; line-height: 18px; }
+.con .con-crops-flag.is-past { background: var(--stage-warn-fill); box-shadow: inset 0 0 0 1px var(--warn-line); color: var(--stage-warn); font-weight: 700; }
+.con-crops-bare { color: var(--accent-ink); font-weight: 600; opacity: 0; }
+:is(.con-crops-tier, .con-crops-bar):is(:hover, :focus-visible) > .con-crops-bare { opacity: 1; }
+
+/* The card beside a tier */
+.con-crops-card { position: absolute; z-index: 12; padding: 12px 14px; border: 1px solid var(--stage-ink); background: var(--paper); color: var(--ink); font-size: var(--fs-1); pointer-events: none; }
+.con-crops-card header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.con-crops-card header strong { font-size: var(--fs-3); }
+.con-crops-card header span { color: var(--muted); }
+.con .con-crops-card p { margin: 4px 0 0; font-weight: 600; }
+.con .con-crops-card p.is-warn { color: var(--warn); }
+.con-crops-card dl { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
+.con-crops-card dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.con-crops-card dt { flex: none; color: var(--muted); }
+.con-crops-card dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* The beds as a list, each tier a bar as on the plan */
+.con-crops-racks.is-list { padding: 0 16px 16px; }
+.con-crops-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.con-crops-list th { padding: 0; color: var(--stage-muted); font-size: var(--fs-1); font-weight: 600; text-align: left; }
+.con-crops-list thead th { padding-bottom: 6px; }
+.con-crops-list thead th:not(:first-child) { padding-left: 4px; }
+.con-crops-list th:first-child { width: 38px; }
+.con-crops-list tbody th { font-size: var(--fs-2); }
+.con-crops-list tbody tr.is-planted th { color: var(--stage-ink); font-weight: 700; }
+.con-crops-list td { height: 1px; padding: 0 0 4px 4px; }
+.con .con-crops-bar { display: grid; align-content: center; justify-items: start; gap: 1px; width: 100%; height: 100%; min-height: max(44px, var(--tap-2)); padding: 4px 4px 9px; border: 1px solid var(--stage-line); border-radius: 0; background: var(--stage-fill); color: var(--stage-ink); font-size: var(--fs-1); font-weight: 400; line-height: 17px; text-align: left; }
+.con .con-crops-bar:hover:not(:disabled) { border-color: var(--accent); background: var(--stage-fill); }
+.con .con-crops-bar.is-planted { position: relative; border-color: var(--stage-muted); background: var(--stage-on); }
+.con .con-crops-bar.is-planted:hover:not(:disabled) { border-color: var(--accent); background: var(--stage-on); }
+/* The crop's size along the foot of its tier: solid where it was measured, an outline where it follows the planting date. */
+.con-crops-bar.is-sized::before { content: ""; position: absolute; bottom: 0; left: 0; width: var(--size); min-width: 3px; height: 6px; }
+.con-crops-bar.is-sized::before, .con-crops-size i { background: var(--stage-crop); box-shadow: inset 0 0 0 1px var(--stage-ok); }
+.con-crops-bar.is-measured::before, .con-crops-size i.is-measured { background: var(--stage-ok); }
+/* A long name takes a second line: on a touch screen nothing would show the rest of it. */
+.con-crops-bar b { max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
+.con-crops-bar > span:not(.con-crops-bare) { white-space: nowrap; }
+
+/* ----------------------------------------------------------- summary */
+.con .con-crops-agenda h3, .con .con-crops-recent h3 { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0; padding: 4px 20px; font-size: var(--fs-3); font-weight: 700; }
+.con-crops-agenda { min-width: 0; }
+.con-crops-bucket { padding: 0 20px; border-top: 1px solid var(--line); }
+.con .con-crops-bucket h4 { display: flex; justify-content: space-between; margin: 0; padding: 10px 0; font-size: var(--fs-2); font-weight: 600; }
+.con-crops-bucket h4 span { color: var(--muted); font-weight: 400; }
+.con-crops-bucket ul { margin: 0; padding: 0 0 8px; list-style: none; }
+.con-crops-bucket li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.con .con-crops-spot { display: grid; flex: 1; justify-items: start; gap: 3px; min-height: 52px; margin-left: -8px; padding: 5px 0 5px 8px; background: none; color: var(--muted); font-size: var(--fs-1); font-weight: 400; line-height: 1.35; text-align: left; }
+.con .con-crops-spot:hover:not(:disabled) { background: var(--paper-2); }
+.con-crops-spot > span { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; font-variant-numeric: tabular-nums; }
+.con-crops-spot b { color: var(--ink); font-size: var(--fs-2); }
+.con-crops-bucket > .con-link { margin-top: -8px; }
+
+.con-crops-recent { min-width: 0; }
+.con .con-crops-recent h3 .con-link { justify-content: flex-end; min-width: var(--tap-2); }
+.con-crops-split.is-beside .con-crops-recent { border-top: 1px solid var(--line-strong); }
+.con-crops-recent table { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }
+.con-crops-recent :is(td, th) { padding: 9px 0; border-top: 1px solid var(--line); font-weight: 400; text-align: left; vertical-align: baseline; }
+.con-crops-recent :is(td, th):first-child { width: 64px; padding-left: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.con-crops-recent :is(td, th):last-child { padding-right: 20px; }
+.con-crops-recent th span { margin-left: 3px; color: var(--muted); font-size: var(--fs-1); }
+.con-crops-recent td:nth-child(3), .con-crops-recent tfoot td:nth-child(2) { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.con-crops-recent tbody td:nth-child(3) { padding-left: 10px; }
+.con-crops-recent tfoot td { border-top-color: var(--line-strong); }
+
+/* ---------------------------------------------------------- schedule */
+.con-crops-gantt { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-2); }
+.con-crops-gantt :is(th, td) { padding: 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.con-crops-gantt thead th { position: sticky; top: 0; z-index: 2; height: 51px; border-bottom-color: var(--line-strong); background: var(--paper); color: var(--muted); font-size: var(--fs-1); font-weight: 600; vertical-align: bottom; }
+.con-crops-gantt thead th:not(.con-crops-axis) { padding-bottom: 8px; }
+/* A group brought up by a link stops under the months. */
+.con-crops-gantt tbody { scroll-margin-top: 51px; }
+.con-crops-gantt :is(th, td):first-child { padding-left: 20px; }
+.con-crops-gantt :is(th, td):nth-child(3) { padding-left: 16px; }
+.con-crops-gantt :is(th, td):nth-child(4) { padding-right: 20px; text-align: right; }
+.con-crops-gantt tbody tr.is-link { cursor: pointer; }
+.con-crops-gantt tbody tr.is-link:hover { background: var(--paper-2); }
+.con .con-crops-gantt tbody th button:not(.con-btn) { display: grid; align-content: center; justify-items: start; gap: 1px; width: 100%; min-height: 52px; padding: 0; background: none; font-size: var(--fs-1); font-weight: 400; line-height: 1.35; text-align: left; }
+.con-crops-gantt tbody th b { font-size: var(--fs-2); }
+.con-crops-gantt tbody th button > span { color: var(--muted); }
+.con-crops-gantt svg { display: block; }
+.con-crops-phase th { position: relative; height: 34px; }
+.con .con-crops-gantt .con-crops-phase th { padding: 0 0 0 20px; background: var(--paper-2); text-align: left; }
+.con-crops-phase th > span { position: relative; z-index: 1; font-weight: 700; }
+.con .con-crops-phase small { display: inline; margin-left: 4px; color: var(--muted); font-size: var(--fs-1); font-weight: 400; }
+.con-crops-phase svg { position: absolute; top: 0; bottom: 0; }
+
+.con-crops-when text { fill: var(--ink); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-crops-axis text { fill: var(--muted); }
+.con-crops-axis text.is-year { fill: var(--ink); font-weight: 700; }
+.con-crops-axis text.con-crops-plate-text { fill: var(--stage-on-run); font-weight: 600; }
+.con-crops-plate { fill: var(--stage-run); }
+.con-crops-month { stroke: var(--grid); stroke-width: 1; }
+.con-crops-month.is-year { stroke: var(--line-strong); }
+.con-crops-today { stroke: var(--stage-run); stroke-width: 2; }
+.con-crops-grown { fill: var(--stage-crop); }
+.con-crops-lead { stroke: var(--line-strong); stroke-width: 1; }
+.con-crops-frame { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.con-crops-late { fill: var(--lamp-warn); }
+.con-crops-cut { fill: var(--stage-run); stroke: var(--paper); stroke-width: 1; }
+.con-crops-when text.is-muted { fill: var(--muted); }
+/* The dates stand clear of the month lines behind them. */
+.con-crops-when text.con-crops-date { font-weight: 600; paint-order: stroke; stroke: var(--paper); stroke-width: 6px; }
+.con-crops-gantt tr:hover text.con-crops-date { stroke: var(--paper-2); }
+
+.con .con-crops-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 12px 20px; color: var(--muted); font-size: var(--fs-1); }
+.con-crops-key span { display: inline-flex; align-items: center; gap: 7px; }
+.con-crops-key i { flex: none; width: 18px; height: 12px; }
+.con-crops-key .is-grown { background: var(--stage-crop); }
+.con-crops-key .is-frame { width: 12px; height: 16px; border: 1.5px solid var(--ink); }
+.con-crops-key .is-late { width: 10px; background: var(--lamp-warn); }
+.con-crops-key .is-cut { width: 4px; background: var(--stage-run); }
+.con-crops-when + .con-crops-recent { border-top: 1px solid var(--line-strong); }
+/* With room to spare the columns stay together at the left, so an eye does not have to cross the screen for a weight. */
+.con-crops-recent.is-wide table { table-layout: fixed; }
+.con-crops-recent.is-wide tbody :is(td, th):nth-child(n + 4) { padding-left: 28px; color: var(--muted); }
+
+/* The schedule on a phone: a line of words, the bar, the dates */
+.con-crops-when > .con-crops-axis { margin: 0 16px; }
+.con .con-crops-when h3 { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 16px; border-block: 1px solid var(--line); background: var(--paper-2); font-size: var(--fs-2); font-weight: 700; }
+.con-crops-when h3 span { color: var(--muted); font-weight: 400; }
+.con-crops-when ul { margin: 0; padding: 0; list-style: none; }
+.con-crops-when li { border-bottom: 1px solid var(--line); }
+.con-crops-when section > ul > li:last-child { border-bottom: 0; }
+.con .con-crops-line { display: grid; gap: 0; width: 100%; padding: 12px 16px; background: none; font-size: var(--fs-1); font-weight: 400; text-align: left; }
+.con-crops-line > span:first-child { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); white-space: nowrap; }
+.con-crops-line > span:first-child > span:not(:last-child), .con-crops-cards button > span > span:not(:last-child) { overflow: hidden; text-overflow: ellipsis; }
+.con-crops-line > span:first-child > :last-child { margin-left: auto; }
+.con-crops-line b { color: var(--ink); font-size: var(--fs-2); }
+.con-crops-dates { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1px 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A harvest that is due has its button beside the dates, and they stand in two lines to make room for it. */
+.con-crops-when li > .con-crops-line:not(:last-child) { padding-bottom: 0; }
+.con-crops-when li > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px 10px; font-size: var(--fs-1); }
+.con-crops-when li > div > .con-crops-dates { flex-direction: column; }
+
+/* ------------------------------------------------------------ ledger */
+.con .con-crops-table thead th { padding-block: 0; }
+.con .con-crops-table thead button { gap: 3px; min-height: max(42px, var(--tap-2)); margin-inline: -6px; padding: 0 6px; background: none; color: var(--muted); font-size: var(--fs-1); font-weight: 600; white-space: nowrap; }
+.con .con-crops-table thead button:hover { background: var(--paper-2); color: var(--ink); }
+.con .con-crops-table thead .is-num button { flex-direction: row-reverse; }
+.con .con-crops-table thead .is-on { color: var(--ink); font-weight: 700; }
+.con-crops-table thead .fm-icon { width: 14px; height: 14px; flex-basis: 14px; opacity: 0; }
+.con-crops-table thead button:is(:hover, .is-on) .fm-icon { opacity: 1; }
+.con-crops-table :is(th, td) { white-space: nowrap; }
+.con .con-crops-table.is-tight :is(th, td):not(:first-child) { padding-left: 6px; }
+.con .con-crops-table.is-tight :is(th, td):not(:last-child) { padding-right: 6px; }
+.con .con-crops-table tbody th { padding-block: 0; }
+.con .con-crops-table tbody th button { min-height: max(44px, var(--tap-2)); margin-left: -6px; padding: 0 6px; background: none; font-weight: 600; }
+.con-crops-records { table-layout: fixed; }
+.con .con-crops-table small { display: inline; margin-left: 4px; color: var(--muted); font-size: var(--fs-1); }
+
+.con .con-crops-fold { margin: 0; border: 0; border-bottom: 1px solid var(--line); }
+.con .con-crops-fold summary { gap: 10px; min-height: 48px; padding: 0 20px; font-size: var(--fs-2); font-weight: 700; }
+.con .con-crops-fold summary:hover { background: var(--paper-2); }
+.con-crops-fold summary span { color: var(--muted); font-weight: 400; }
+.con-crops-fold[open] summary { border-bottom: 1px solid var(--line); }
+.con .con-crops-fold > summary::after { content: none; }
+.con-crops-fold > summary .fm-icon { width: 16px; height: 16px; flex: none; margin-left: auto; color: var(--muted); transform: rotate(90deg); }
+.con-crops-fold[open] > summary .fm-icon { transform: rotate(-90deg); }
+
+.con .con-crops-order { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: var(--fs-2); }
+.con-crops-order span { flex: none; }
+.con .con-crops-order select { flex: 1; max-width: 320px; min-height: var(--tap-2); margin: 0; padding: 0 12px; border: 1px solid var(--line-strong); background: var(--paper); }
+.con-crops-cards { margin: 0; padding: 0; list-style: none; }
+.con-crops-cards li { border-bottom: 1px solid var(--line); }
+.con-crops-cards.is-plain li { padding: 12px 16px; }
+.con .con-crops-cards button { display: grid; gap: 8px; width: 100%; padding: 12px 16px; background: none; font-size: var(--fs-2); font-weight: 400; text-align: left; }
+.con .con-crops-cards button:hover { background: var(--paper-2); }
+.con-crops-cards li > span, .con-crops-cards button > span { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.con-crops-cards button > span { min-width: 0; white-space: nowrap; }
+.con-crops-cards button > span > :last-child { flex: none; margin-left: auto; }
+.con-crops-cards b { color: var(--ink); }
+.con-crops-cards dl { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3px 12px; width: 100%; margin: 0; font-size: var(--fs-1); }
+.con-crops-cards.is-row dl { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 1fr); }
+.con-crops-cards.is-plain dl { margin-top: 6px; }
+.con-crops-cards dl > div { display: flex; gap: 6px; }
+.con-crops-cards dt { flex: none; color: var(--muted); }
+.con-crops-cards dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 899px) {
+  .con .con-crops :is(.con-seg button, .con-btn, .con-link), .con .con-crops-order select { min-height: var(--tap-2); }
+  .con .con-crops :is(.con-crops-agenda, .con-crops-recent) h3, .con-crops-bucket, .con .con-crops-none, .con .con-crops-key, .con .con-crops-fold summary, .con .con-crops .con-empty { padding-inline: 16px; }
+  .con-crops-recent :is(td, th):first-child { padding-left: 16px; }
+  .con-crops-recent :is(td, th):last-child { padding-right: 16px; }
+}
+@media (max-width: 599px) {
+  .con-crops-split > aside { grid-template-columns: minmax(0, 1fr); }
+  .con-crops .con-head-tools { width: 100%; margin: 0; flex-wrap: nowrap; }
+  .con-crops .con-head-tools .con-seg { flex: 1; }
+  .con .con-crops .con-seg button { flex: 1 1 auto; justify-content: center; padding: 0 6px; }
+}

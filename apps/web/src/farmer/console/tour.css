@@ -1,0 +1,12 @@
+/* The first-visit tour: the page dims except the one thing being told about. */
+.con-tour { position: fixed; inset: 0; z-index: 90; }
+.con-tour-dim { position: fixed; inset: 0; background: var(--scrim); }
+.con-tour-spot { position: fixed; border-radius: var(--radius); box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px var(--scrim); pointer-events: none; }
+.con-tour-card { position: fixed; padding: 14px 20px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+.con .con-tour-card h2 { margin: 2px 0 6px; font-size: var(--fs-4); font-weight: 700; }
+.con .con-tour-card p { margin: 0; font-size: var(--fs-3); line-height: 1.55; }
+.con .con-tour-card .con-tour-count { color: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-tour-card > div { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.con .con-tour-skip { min-height: var(--tap-2); margin: 0 auto 0 -8px; padding: 0 8px; background: none; color: var(--muted); font-size: var(--fs-2); font-weight: 600; }
+.con .con-tour-skip:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.con-tour-spot { transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease; }
