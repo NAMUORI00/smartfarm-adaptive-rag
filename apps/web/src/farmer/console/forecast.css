@@ -1,0 +1,125 @@
+/* The forecast of the crop screen. The two greens are the crop's own: the deep
+   one is what even light plants give, the pale one reaches to what heavy ones
+   would. Ink marks the usual. */
+.con-fc { display: grid; min-height: 100%; }
+.con-fc-main { min-width: 0; }
+.con-fc.is-beside > .con-fc-side { border-left: 1px solid var(--line-strong); }
+.con-fc-part { padding: 0 20px 20px; border-top: 1px solid var(--line); }
+.con-fc.is-beside > .con-fc-side > .con-fc-part:first-child { border-top: 0; }
+.con .con-fc-part h3 { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; padding: 4px 0; font-size: var(--fs-3); font-weight: 700; }
+.con-fc-part h3 > span:not(.fm-ai) { color: var(--muted); font-size: var(--fs-2); font-weight: 400; }
+.con .con-fc-part h4 { display: flex; justify-content: space-between; margin: 0; padding: 12px 0 4px; font-size: var(--fs-2); font-weight: 600; }
+.con-fc-part h4 span { color: var(--muted); font-weight: 400; }
+.con .con-fc-note { padding-top: 10px; color: var(--muted); font-size: var(--fs-1); }
+
+/* The answer first */
+.con-fc-sum { display: grid; justify-items: start; gap: 14px; padding: 16px 20px 20px; }
+.con-fc-sum dl { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 0; }
+.con-fc-sum dl > div { display: grid; align-content: start; grid-template-columns: auto; }
+.con-fc-sum dt { color: var(--muted); font-size: var(--fs-1); }
+.con-fc-sum dd { margin: 0; font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.con-fc-sum dd b { font-size: var(--fs-4); font-weight: 700; }
+.con-fc-sum .is-lead dd:not(.is-note) b { font-size: var(--fs-5); line-height: 1.2; }
+.con-fc-sum dd:not(.is-note) { display: flex; align-items: baseline; gap: 5px; min-height: 34px; }
+.con-fc-sum dd.is-note { color: var(--muted); font-size: var(--fs-1); }
+
+.con .con-fc-from { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; color: var(--muted); font-size: var(--fs-1); }
+.con-fc-from b { color: var(--ink); font-weight: 600; }
+.con .con-fc-from .con-link { font-size: var(--fs-1); }
+
+/* Months */
+.con-fc-months { min-width: 0; overflow-x: auto; }
+.con-fc-months svg { display: block; }
+.con-fc-months text { fill: var(--muted); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.con-fc-months text.is-on { fill: var(--ink); font-weight: 700; }
+.con-fc-months text.con-fc-value { fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.con-fc-grid { stroke: var(--grid); stroke-width: 1; }
+.con-fc-base { stroke: var(--line-strong); stroke-width: 1; }
+.con-fc-sure { fill: var(--stage-ok); }
+.con-fc-may { fill: var(--stage-crop); }
+.con-fc-usual { stroke: var(--ink); stroke-width: 2; }
+.con-fc-hit { fill: transparent; }
+.con-fc-months .is-hot .con-fc-hit { fill: var(--accent); opacity: 0.08; }
+.con .con-fc-months .con-crops-key { padding: 4px 0 0 34px; }
+.con-crops-key .is-sure { height: 12px; background: var(--stage-ok); }
+.con-crops-key .is-may { height: 12px; background: var(--stage-crop); }
+.con-crops-key .is-usual { height: 0; border-top: 2px solid var(--ink); }
+
+/* Tiers */
+.con .con-fc-table { margin: 0 -20px; width: calc(100% + 40px); }
+.con .con-fc-table thead th { position: static; }
+.con .con-fc-table tbody th { padding-block: 0; }
+.con .con-fc-table tbody th button { display: grid; align-content: center; justify-items: start; gap: 1px; width: 100%; min-height: 56px; padding: 0; background: none; font-size: var(--fs-1); font-weight: 400; line-height: 1.35; text-align: left; }
+.con-fc-table tbody th b { font-size: var(--fs-2); }
+.con-fc-table tbody th button > span { color: var(--muted); }
+.con-table.con-fc-table tbody tr.is-hot { background: var(--accent-soft); }
+.con-fc-when b { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.con .con-fc-when small { display: block; color: var(--muted); font-size: var(--fs-1); }
+.con-fc-amount { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.con-fc-bar { flex: none; }
+.con-fc-table .is-num { white-space: nowrap; }
+.con-fc-act { width: 1%; text-align: right !important; }
+
+.con-fc-cards { margin: 0 -16px; padding: 0; list-style: none; }
+.con-fc-cards li { padding: 0 16px 10px; border-top: 1px solid var(--line); }
+.con .con-fc-cards li > button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; padding: 12px 0 6px; background: none; font-size: var(--fs-2); font-weight: 400; text-align: left; }
+.con-fc-cards li > button > span:first-child { display: flex; flex-wrap: wrap; gap: 0 7px; color: var(--muted); }
+.con-fc-cards li > button > span:first-child b { color: var(--ink); }
+.con-fc-cards .con-fc-kg { font-variant-numeric: tabular-nums; }
+.con-fc-cards li > button > svg { grid-column: 1 / -1; }
+.con-fc-cards li > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.con-fc-cards .con-fc-when b { font-size: var(--fs-2); }
+.con-fc-won { font-variant-numeric: tabular-nums; }
+
+/* What the sums rest on */
+.con-fc-basis:focus-visible { outline-offset: -2px; }
+.con-fc-basis > div { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px 40px; }
+.con-fc-choose { display: grid; align-content: start; justify-items: start; gap: 8px; }
+.con-fc-choose > span { font-size: var(--fs-2); font-weight: 600; }
+.con-fc-choose .con-form-field { width: 100%; max-width: 240px; }
+.con .con-fc-choose p { color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con .con-fc .con-seg button:disabled { background: var(--paper-2); color: var(--faint); cursor: not-allowed; }
+
+/* An order */
+.con-fc-ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 10px; }
+.con .con-fc-ask .con-form-field input { height: var(--tap); }
+.con-fc-answer { padding-top: 12px; }
+.con .con-fc-answer > p:not(.con-fc-verdict) { color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con-fc-verdict { display: grid; gap: 2px; padding: 10px 12px; background: var(--ok-soft); font-size: var(--fs-2); }
+.con-fc-verdict strong { color: var(--ok-ink); font-size: var(--fs-3); }
+.con-fc-verdict:is(.is-tight, .is-short) { background: var(--warn-soft); }
+.con-fc-verdict:is(.is-tight, .is-short) strong { color: var(--warn); }
+.con-fc-answer ul { margin: 0; padding: 0; list-style: none; }
+.con .con-fc-answer .con-crops-spot { display: flex; align-items: center; justify-content: space-between; width: calc(100% + 8px); min-height: var(--tap-2); }
+
+.con .con-fc-explain p { color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con .con-fc-explain .con-btn { margin: 10px 0 0; }
+.con .con-fc-explain .con-btn + p { margin-top: 8px; }
+
+.con-fc-season ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.con-fc-season li { display: grid; justify-items: start; gap: 2px; font-size: var(--fs-2); }
+.con-fc-season li > span { color: var(--muted); font-size: var(--fs-1); line-height: 1.55; }
+.con .con-fc-season .con-link { min-height: 32px; font-size: var(--fs-1); }
+.con-fc-season li.is-next { padding-top: 14px; border-top: 1px solid var(--line); }
+
+@media (max-width: 899px) {
+  .con-fc-part, .con-fc-sum { padding-inline: 16px; }
+  .con .con-fc-table { margin-inline: -16px; width: calc(100% + 32px); }
+  .con .con-fc-season .con-link { min-height: var(--tap-2); }
+}
+@media (max-width: 599px) {
+  .con-fc-basis > div { grid-template-columns: minmax(0, 1fr); }
+  .con-fc-sum { gap: 12px; }
+  .con-fc-sum .con-seg { display: flex; width: 100%; }
+  .con-fc-choose .con-seg { display: flex; width: 100%; }
+  .con-fc-choose .con-form-field { max-width: none; }
+  .con-fc-sum dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; width: 100%; }
+  .con-fc-sum .is-lead { grid-column: 1 / -1; }
+  .con .con-fc-months .con-crops-key { padding-left: 0; }
+}
+@media (forced-colors: active) {
+  .con-fc-sure { fill: CanvasText; }
+  .con-fc-may { fill: Canvas; stroke: CanvasText; }
+  .con-fc-usual { stroke: Highlight; }
+  .con-fc-verdict { border: 1px solid; }
+}

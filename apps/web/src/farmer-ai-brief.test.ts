@@ -216,3 +216,27 @@ test("a change without a result stands on the equipment's report, and cannot be 
   assert.equal(canHide({ go: "device", alertId: "a" }), false);
   assert.equal(isPutAway({ id: "harvest", go: "harvest" }, ["harvest"]), true);
 });
+
+test("a forecast of the day after tomorrow is said too, each kind once", () => {
+  const day = (date: string, t_max: number, t_min: number, precip_mm = 0) => ({ date, t_max, t_min, precip_mm, rh_max: 80 });
+  const weather = {
+    configured: true as const, available: true as const, label: "제주", latitude: 33.45, longitude: 126.56, source: "Open-Meteo", fetched_at: "2026-12-24T00:00:00Z", reference_only: true as const,
+    days: [day("2026-12-24", 12, 4), day("2026-12-25", 11, 8), day("2026-12-26", 9, 2, 35)],
+  };
+  const items = buildBrief({ ...quiet, thresholds: [{ metric: "air_temperature_c", lower: 6, upper: 20 }], weather });
+  assert.deepEqual(items.map((i) => i.what), ["모레 최저 2°C 예보", "모레 비 35mm 예보"]);
+});
+
+test("a reading on its way out is said before the alert, and an open alert says it alone", () => {
+  const found = { bound: "upper" as const, limit: 20, hours: 1.4, perHour: 0.8, zoneId: "zone-b", metric: { key: "air_temperature_c", label: "재배실 온도", unit: "°C", value: "18.9004" } };
+  const [item] = buildBrief({ ...quiet, outlooks: [found] });
+  assert.deepEqual([item.id, item.tone, item.what], ["outlook:zone-b:air_temperature_c", "info", "재배실 온도 약 1시간 반 뒤 상한"]);
+  assert.equal(item.why, "지금 18.9°C이고 한 시간에 0.8°C씩 오릅니다. 이대로면 약 1시간 반 뒤 기준 상한 20.0°C에 닿습니다.");
+  const alerts = [{ id: "farm-wasabi-a:zone-b:air_temperature_c:threshold:high", severity: "warning" as const, title: "온도 경보", detail: "", kind: "crop_risk" as const, zoneId: "zone-b" }];
+  assert.equal(buildBrief({ ...quiet, alerts, outlooks: [found] }).some((i) => i.id.startsWith("outlook:")), false);
+});
+
+test("a harvest that is due says what it may give", () => {
+  const cycles = [{ bed_id: "bed-10", tier: 1, crop: "고추냉이", remaining_count: 24, planned_harvest_from: "2026-09-18", planned_harvest_to: "2026-09-20", status: "growing" as const }];
+  assert.match(buildBrief({ ...quiet, cycles, expected: () => "0.96~1.9 kg" })[0].why, /예정일 09\.18~09\.20\. 예상 수확량 0\.96~1\.9 kg\. 수확했으면 기록을 남기세요\.$/);
+});

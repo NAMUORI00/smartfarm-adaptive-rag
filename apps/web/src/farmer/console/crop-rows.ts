@@ -12,7 +12,8 @@ const DAY = 86_400_000;
 /**
  * One planted tier, as every view of the crop screen lists it. It holds only
  * what is registered and recorded: dates, counts, a recorded growth where one
- * was written down, and the weights harvested. Nothing here is an estimate.
+ * was written down, and the weights harvested. Nothing here is an estimate;
+ * what the crops may give is worked out from it in crop-forecast.ts.
  */
 export type CropRow = {
   /** The crop cycle's own id. */
@@ -200,15 +201,24 @@ export function sortRows(rows: CropRow[], key: CropSort, down = false): CropRow[
 
 /* ----------------------------------------------------------------- CSV */
 /** The crop list as a file: growing tiers first, then the crops that ended. Dates stay as YYYY-MM-DD so a spreadsheet reads them. */
-export function cropCsv(rows: CropRow[], closed: ClosedCrop[]): string {
+type ExpectedRow = { row: Pick<CropRow, "id">; kg: { low: number; mid: number; high: number } | null; weight: { basis: string } | null };
+/** `forecast` adds what each tier may give, with what that rests on. */
+export function cropCsv(rows: CropRow[], closed: ClosedCrop[], forecast: readonly ExpectedRow[] = []): string {
   const iso = (at: string | null) => (at ? recordDay(at).replaceAll(".", "-") : null);
   const head = [
     L("베드", "Bed"), L("단", "Tier"), L("품종", "Cultivar"), L("부위", "Part"), L("정식일", "Planted"), L("며칠째", "Days"), L("심은 포기", "Plants set"), L("남은 포기", "Plants left"),
     L("자람 정도(%)", "Recorded growth (%)"), L("적은 날", "Recorded on"), L("수확 시작", "Harvest from"), L("수확 끝", "Harvest to"), L("상태", "State"), L("수확 합계(kg)", "Harvested (kg)"), L("끝난 날", "Ended"),
+    ...(forecast.length ? [L("예상 수확, 적으면(kg)", "Expected, low (kg)"), L("예상 수확, 보통(kg)", "Expected, usual (kg)"), L("예상 수확, 많으면(kg)", "Expected, high (kg)"), L("예상 근거", "Expected from")] : []),
   ];
+  const basis: Record<string, string> = { own: L("직접 적은 값", "Own figure"), records: L("이 농장 기록", "This farm's harvests"), guide: L("재배 자료 등급", "The guide's grades") };
+  const expected = (id: string) => {
+    if (!forecast.length) return [];
+    const f = forecast.find((x) => x.row.id === id);
+    return f?.kg ? [gram(f.kg.low), gram(f.kg.mid), gram(f.kg.high), basis[f.weight?.basis ?? ""] ?? null] : [null, null, null, null];
+  };
   const lines = [
-    ...rows.map((r) => [place(r.bed), r.tier, nameText(r), partText(r), r.plantedOn, r.days, r.initial, r.remaining, r.measured?.percent ?? null, iso(r.measured?.at ?? null), r.from, r.to, r.harvest.text, r.kg, null]),
-    ...closed.map((c) => [place(c.bed), c.tier, nameText(c), partText(c), c.plantedOn, null, c.initial, null, null, null, null, null, L(`끝남, ${c.reason}`, `Ended, ${c.reason}`), c.kg, iso(c.endedAt)]),
+    ...rows.map((r) => [place(r.bed), r.tier, nameText(r), partText(r), r.plantedOn, r.days, r.initial, r.remaining, r.measured?.percent ?? null, iso(r.measured?.at ?? null), r.from, r.to, r.harvest.text, r.kg, null, ...expected(r.id)]),
+    ...closed.map((c) => [place(c.bed), c.tier, nameText(c), partText(c), c.plantedOn, null, c.initial, null, null, null, null, null, L(`끝남, ${c.reason}`, `Ended, ${c.reason}`), c.kg, iso(c.endedAt), ...expected("")]),
   ];
   return csvText([head, ...lines]);
 }
