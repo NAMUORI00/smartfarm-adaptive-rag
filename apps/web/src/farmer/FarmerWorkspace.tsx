@@ -59,6 +59,7 @@ const Climate = later(() => import("./console/Climate"));
 const Equipment = later(() => import("./console/Equipment"));
 const Crops = later(() => import("./console/Crops"));
 const EventBook = later(() => import("./console/EventBook"));
+const Business = later(() => import("./console/Business"));
 const Wall = later(() => import("./console/Wall"));
 const Finder = later(() => import("./console/Finder"));
 const ShortcutHelp = later(() => import("./console/ShortcutHelp"));
@@ -110,6 +111,7 @@ import { setTheme, usePrefs } from "./Prefs";
 import { cameraCounts, cameraFinding, cameraLabel, loadDemoCameras } from "./demo-cameras";
 import { choiceKey, expectedKg, forecastQuestion, forecastRows, kgRange, partKey, readChoice } from "./console/crop-forecast";
 import { cropRows } from "./console/crop-rows";
+import { useOrderWatch } from "./console/order-watch";
 import { outlooks } from "./console/outlook";
 import { metricPrecision } from "./sensor-links";
 import { buildBrief, isPutAway, mendedItems, placeAndTitle, townName } from "./ai-brief";
@@ -788,6 +790,7 @@ export function FarmerWorkspace({
   // While the first replies are still coming in, the order changes with each of them: nothing is numbered for good and nothing is news.
   const readsDue = connecting || r.cyclesState === "loading" || r.recordsState === "loading" || (!feeds.list && !feeds.error);
   const gathering = readsDue || patrol.status === "idle" || patrol.status === "loading";
+  const watchedOrders = useOrderWatch(r.farmId, r.layout, r.cycles, r.cyclesState === "ready", today);
   const forecastChoice = readChoice(kept.get(choiceKey(r.farmId)));
   const ranked = briefOrder(buildBrief({
     connected: r.connected || connecting,
@@ -815,6 +818,7 @@ export function FarmerWorkspace({
     weather,
     outlooks: r.connected ? outlooks(snapshot, thresholds, metricPrecision) : [],
     expected: (bedId, tier) => { const c = r.cycles.find((x) => x.bed_id === bedId && x.tier === tier && x.status === "growing"), e = c && expectedKg(c, r.cycles, forecastChoice); return e ? kgRange(e.kg) : null; },
+    orders: watchedOrders,
     settling: Object.keys(progress).filter((key) => progress[key].state === "settling"),
   }));
   // One job, one number, all day: in both lists, on the plan and on the wall.
@@ -1193,6 +1197,7 @@ export function FarmerWorkspace({
     switch (item.go) {
       case "reconnect": void r.refresh(); return;
       case "ask": askBrief(item); return;
+      case "order": openSection("business", { v: "orders" }); return;
       case "sensor":
       case "device":
         if (item.ref === "outlook" && a) { go.reading(item.id.split(":")[2], a.zoneId); return; }
@@ -1483,7 +1488,7 @@ export function FarmerWorkspace({
               </details>
   );
   // A fault is said until it clears or is put away. The page that has nothing to draw says it by itself.
-  const undrawn = !r.layout && (["map", "equipment", "crops", "wall"].includes(view) || (!ground && ["climate", "log"].includes(view)));
+  const undrawn = !r.layout && (["map", "equipment", "crops", "business", "wall"].includes(view) || (!ground && ["climate", "log"].includes(view)));
   const lost = undrawn && !connecting;
   const trouble = r.error && r.error !== putAway && !lost ? faultText(r.error) : "";
   const waitingPage = (
@@ -1603,6 +1608,8 @@ export function FarmerWorkspace({
     ...(screen ? [{ id: "alarms", label: L("경보 보기", "See alerts"), run: () => setAlarmsOpen(true) }] : []),
     { id: "handover", label: L("인수인계 쓰기", "Write the shift handover"), run: () => { goMain(); openBriefTab("handover"); } },
     { id: "forecast", label: L("예상 수확량 보기", "See the expected harvest"), run: () => openSection("crops", { v: "forecast" }) },
+    { id: "sale", label: L("판매나 지출 적기", "Write down a sale or a cost"), run: () => openSection("business", { v: "books" }) },
+    { id: "orders", label: L("납품 예정 보기", "See the deliveries ahead"), run: () => openSection("business", { v: "orders" }) },
     { id: "work", label: L("오늘 작업 보기", "See today's work"), run: () => { goMain(); openBriefTab("work"); } },
     { id: "report", label: L("주간 보고서 보기", "See the weekly report"), run: () => openSection("report") },
     { id: "wall", label: L("벽걸이 화면 열기", "Open the wall screen"), keys: "W", run: () => openSection("wall") },
@@ -1881,6 +1888,7 @@ export function FarmerWorkspace({
             {view === "equipment" && r.layout && <Equipment {...screen} />}
             {view === "crops" && r.layout && <Crops {...screen} />}
             {view === "log" && <EventBook {...screen} />}
+            {view === "business" && r.layout && <Business {...screen} />}
           </Coming>
         )}
         {view === "camera" && (

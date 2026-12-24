@@ -30,6 +30,7 @@ export function sections({ devices, cameras, alerts, quiet = [] }: { devices: nu
     { id: "camera", label: L("카메라", "Cameras"), icon: "camera", count: cameras + quiet.length, warn: true, countLabel: [cameras > 0 && L(`확인 전 기록 ${cameras}건`, `${cameras} open ${cameras === 1 ? "record" : "records"}`), quiet.length > 0 && quietText(quiet)].filter(Boolean).join(", ") },
     { id: "log", label: L("기록", "Log"), icon: "records", count: alerts, countLabel: L(`확인하지 않은 경보 ${alerts}건`, `${alerts} ${alerts === 1 ? "alert" : "alerts"} not seen`) },
     { id: "library", label: L("자료실", "Library"), icon: "book" },
+    { id: "business", label: L("경영", "Business"), icon: "money" },
   ];
 }
 

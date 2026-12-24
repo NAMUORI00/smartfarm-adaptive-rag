@@ -16,6 +16,7 @@ import type { ZoneOutlook } from "./console/outlook.ts";
 import { quietItem } from "./console/camera-quiet.ts";
 import type { QuietCamera } from "./console/camera-quiet.ts";
 import type { Standing } from "./console/day-marks.ts";
+import type { WatchedOrder } from "./console/order-watch.ts";
 
 /**
  * The AI brief: what the farmer most wants to know first — where the problem
@@ -33,9 +34,9 @@ export type BriefAnchor =
   | { kind: "device"; zoneId: string; deviceKey: string }
   | { kind: "camera"; zoneId: string; cameraId: string; bedId: string | null };
 /** Where the judgement came from; shown as small tags so the reasoning is visible. */
-export type BriefSource = "sensor" | "device" | "camera" | "records" | "advice" | "guides" | "weather";
+export type BriefSource = "sensor" | "device" | "camera" | "records" | "advice" | "guides" | "weather" | "orders";
 /** What the primary button does. */
-export type BriefGo = "reconnect" | "sensor" | "device" | "zone" | "harvest" | "camera" | "advice" | "pending" | "ask";
+export type BriefGo = "reconnect" | "sensor" | "device" | "zone" | "harvest" | "camera" | "advice" | "pending" | "ask" | "order";
 
 export type BriefItem = {
   id: string;
@@ -104,6 +105,8 @@ export type BriefInput = {
   outlooks?: readonly ZoneOutlook[];
   /** What a tier may give, in words: "0.96~1.9 kg" (console/crop-forecast.ts). */
   expected?: (bedId: string, tier: number) => string | null;
+  /** Deliveries that are near, or that the harvest will not cover (console/order-watch.ts). */
+  orders?: readonly WatchedOrder[];
   /** Devices still applying a change a moment ago (device-progress.ts): not yet a difference. */
   settling?: string[];
 };
@@ -423,6 +426,22 @@ export function buildBrief(input: BriefInput): BriefItem[] {
       ),
       todo: L("수확 기록", "Record harvest"), ask: "고추냉이 수확 시기", askAt: { zoneId: bed.zone_id, bedId },
       ...(past && { late: L(`${state.days}일 지남`, `${state.days} ${state.days === 1 ? "day" : "days"} late`) }),
+    });
+  }
+
+  // What is promised to somebody: near its day, or more than the harvest is likely to give.
+  for (const o of input.orders ?? []) {
+    const name = term(o.part), kg = Math.round(o.kg * 100) / 100, gap = o.missing === null ? null : Math.round(o.missing * 100) / 100, late = o.days < 0, close = late || o.days <= 1 || (!!gap && o.days <= 3), by = shortPeriod(o.by, o.by, now);
+    items.push({
+      id: `order:${o.id}`, tone: close ? "attention" : "info", priority: close ? 57 : gap ? 41 : 35, go: "order", sources: ["orders"], anchor: null,
+      what: L(`${name} ${kg} kg 납품 ${late ? "날짜 지남" : o.days === 0 ? "오늘" : gap && o.days > 3 ? "모자람" : `D-${o.days}`}`, `${kg} kg of ${name} ${late ? "was due" : o.days === 0 ? "due today" : gap && o.days > 3 ? "will run short" : `due in ${o.days} ${o.days === 1 ? "day" : "days"}`}`),
+      why: [
+        L(`내는 날은 ${by}입니다.`, `It is due ${by}.`),
+        late ? L("냈으면 납품 끝을 눌러 장부에 적으세요.", "If it was delivered, mark it so it goes into the books.")
+          : gap ? L(`그날까지 거둘 양으로는 보통 ${gap} kg이 모자랍니다. 날짜나 양을 미리 상의하세요.`, `The harvest by then usually falls ${gap} kg short. Talk about the day or the weight in time.`)
+          : gap === 0 ? L("거둘 양은 됩니다. 어느 단을 거둘지 납품 화면에 있습니다.", "The harvest will do. The orders view says which tiers.") : "",
+      ].filter(Boolean).join(" "),
+      todo: L("납품 보기", "See the order"), ask: null, ...(late && { late: L(`${-o.days}일 지남`, `${-o.days} ${o.days === -1 ? "day" : "days"} late`) }),
     });
   }
 

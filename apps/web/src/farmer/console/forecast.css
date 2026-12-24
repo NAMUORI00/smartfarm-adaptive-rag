@@ -123,3 +123,5 @@
   .con-fc-usual { stroke: Highlight; }
   .con-fc-verdict { border: 1px solid; }
 }
+.con .con-fc-answer .con-fc-hurt { padding-top: 8px; color: var(--warn) !important; font-weight: 600; }
+.con-fc-answer > .con-btn { margin-top: 12px; }
